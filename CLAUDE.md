@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Build:**
 ```bash
-go build -o ./tmp/main ./cmd/main.go
+go build -o ./tmp/main ./cmd/owo
 ```
 
 **Run (development):**
@@ -14,6 +14,11 @@ go build -o ./tmp/main ./cmd/main.go
 docker-compose up air
 # or directly with air:
 air -c .air.toml
+```
+
+**Test:**
+```bash
+go test -race ./...
 ```
 
 **Format templates:**
@@ -27,22 +32,23 @@ docker build -t owo .
 docker-compose -f docker-compose.image.yml up
 ```
 
-There are no Go tests in this project.
-
 ## Architecture
 
 **owo** is a file-based portfolio web server written in Go. It reads a directory of uploaded files and renders them as a dynamic website.
 
-### Layered structure (`internal/`)
+### Packages (`internal/`)
 
-- **Controller** (`controller.go`) — HTTP router; distinguishes static/resource routes and delegates to handler
-- **Handler** (`handler.go`) — business logic; coordinates repository and renderer, converts markdown to HTML
-- **Repository** (`repository.go`) — filesystem access; classifies files (image/text/directory/other), discovers metadata and static assets
-- **Renderer** (`renderer.go`) — renders Go `html/template` pages from props
+- **config** (`config.go`) — reads env once, applies defaults and validates values
+- **content** — `Resource`/`Kind`/`Meta`/`Static` model, file `Store`, classification, `.meta`, transliteration and safe path resolution
+- **site** — page model and `Service` through its `Reader` port
+- **render** — parses templates once from `TEMPLATES_DIR`, converts markdown to HTML, renders pages
+- **imagecache** — image resize, disk cache, semaphore and `Clear`
+- **server** — HTTP routing, handlers, Content-Type, backup, cache clear and `slog` logging
+- **cmd/owo/main.go** — config loading, component wiring, `http.Server` timeouts and graceful shutdown
 
 ### Data flow
 
-HTTP request → Controller → Handler → Repository (reads files) → Renderer (renders template) → HTTP response
+HTTP request → server → site (through `content.Store`) → render → HTTP response; image resize → imagecache.
 
 ### File system conventions
 
@@ -56,14 +62,17 @@ Portfolio items live under `PUBLIC_DIR` (production: `/var/www/owo/uploads`, dev
 - `fragments/` — head, header, content, footer partials
 - `components/` — card, iframe, html, image, code, hr
 
-In production, templates are loaded from `/var/www/owo/templates`. In dev, from `./web/templates` (symlink or direct path).
+Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default). Local runs without the container use `TEMPLATES_DIR=web/templates`.
 
 ### Key environment variables
 
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3000` | HTTP server port |
-| `PUBLIC_DIR` | — | Path to uploads directory |
+| `PUBLIC_DIR` | `/var/www/owo/uploads` | Path to uploads directory |
+| `STATIC_DIR` | `/var/www/owo/static` | Path to application static files |
+| `CACHE_DIR` | `/var/www/owo/cache` | Path to image resize cache |
+| `TEMPLATES_DIR` | `/var/www/owo/templates` | Path to page templates |
 | `TZ` | `Europe/Moscow` | Timezone |
 
 ### Deployment

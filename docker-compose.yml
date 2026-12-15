@@ -12,6 +12,10 @@ services:
     environment:
       - PORT=8080
       - TZ=Europe/Moscow
+      - PUBLIC_DIR=/var/www/owo/uploads
+      - STATIC_DIR=/var/www/owo/static
+      - CACHE_DIR=/var/www/owo/cache
+      - TEMPLATES_DIR=/var/www/owo/templates
     command: air -c .air.toml
 
   # owo:

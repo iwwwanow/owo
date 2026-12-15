@@ -2,7 +2,7 @@ FROM golang:1.24.6 AS builder
 WORKDIR /app
 COPY . .
 RUN go mod download
-RUN CGO_ENABLED=0 go build -o /server ./cmd/main.go
+RUN CGO_ENABLED=0 go build -o /server ./cmd/owo
 
 FROM alpine:3.22.1
 WORKDIR /app
@@ -36,7 +36,10 @@ EXPOSE 22 8080
 
 ENV PORT=8080 \
 	TZ=Europe/Moscow \
-	PUBLIC_DIR=/var/www/owwo/shared \
+	PUBLIC_DIR=/var/www/owo/uploads \
+	STATIC_DIR=/var/www/owo/static \
+	CACHE_DIR=/var/www/owo/cache \
+	TEMPLATES_DIR=/var/www/owo/templates \
 	LANG=C.UTF-8
 
 # TODO: for what?

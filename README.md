@@ -41,7 +41,10 @@ docker run -d \
 | Variable | Default | Description |
 |---|---|---|
 | `PORT` | `3000` | HTTP server port |
-| `PUBLIC_DIR` | — | Path to uploads directory |
+| `PUBLIC_DIR` | `/var/www/owo/uploads` | Path to uploads directory |
+| `STATIC_DIR` | `/var/www/owo/static` | Path to application static files |
+| `CACHE_DIR` | `/var/www/owo/cache` | Path to image resize cache |
+| `TEMPLATES_DIR` | `/var/www/owo/templates` | Path to page templates |
 | `TZ` | `Europe/Moscow` | Timezone |
 
 ## Directory structure
@@ -72,7 +75,7 @@ uploads/
 | `GET /backup` | Download zip archive of all uploads |
 | `POST /cache/clear` | Clear image resize cache |
 
-Resize cache is stored at `/var/www/owo/cache/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP.
+Resize cache is stored at `CACHE_DIR/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP.
 
 ```sh
 # examples
@@ -103,8 +106,14 @@ Inside `index.js`, card links are available as `a[href$=".mp4"]`, `a[href$=".png
 docker-compose up air
 ```
 
+Run locally without the container (uses local development paths):
+
+```sh
+TEMPLATES_DIR=web/templates PUBLIC_DIR=./test/uploads STATIC_DIR=./web/static CACHE_DIR=./tmp/cache go run ./cmd/owo
+```
+
 Build:
 
 ```sh
-go build -o ./tmp/main ./cmd/main.go
+go build -o ./tmp/main ./cmd/owo
 ```
