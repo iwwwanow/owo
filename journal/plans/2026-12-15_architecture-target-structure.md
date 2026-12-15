@@ -12,7 +12,7 @@ topics: [architecture, go, refactor]
 4. [x] Выделить `internal/site`: модель страницы и сервис через порт `Reader` — `go test -race ./internal/site`; приёмка: props страницы совпадают с golden-кейсами текущего handler.
 5. [x] Выделить `internal/render`: парсинг шаблонов один раз при старте и markdown→HTML — `go test -race ./internal/render`; приёмка: HTML совпадает с текущим, `TEMPLATES_DIR` читается из конфига.
 6. [x] Выделить `internal/imagecache`: ресайз, дисковый кэш, семафор, `Clear` — `go test -race ./internal/imagecache`; приёмка: пути кэша и ошибки совпадают с текущими.
-7. [ ] Перенести `internal/server`: роутинг, хендлеры, Content-Type, backup, cache/clear, 404/500, slog — `go test -race ./internal/server`; приёмка: HTTP-контракт роутов прежний, 100% statement.
+7. [x] Перенести `internal/server`: роутинг, хендлеры, Content-Type, backup, cache/clear, 404/500, slog — `go test -race ./internal/server`; приёмка: HTTP-контракт роутов прежний, 100% statement.
 8. [ ] Собрать `cmd/owo/main.go`: `config.Load`, конструкторы, `http.Server` с таймаутами и graceful shutdown — `go build ./... && go test -race ./cmd/owo`; приёмка: wiring и shutdown покрыты тестами.
 9. [ ] Удалить старый пакет `internal` и обновить Dockerfile/air/compose/README под новые env — `go vet ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: `total: (statements) 100.0%`, опечатка `PUBLIC_DIR` исправлена.
 10. [ ] Обновить журнал и закоммитить breaking change — `git log -1 --stat`; приёмка: коммит `refactor(architecture)!:` с `BREAKING CHANGE`, ветка готова к мажорному релизу.
@@ -23,7 +23,7 @@ topics: [architecture, go, refactor]
 
 ## Контекст и ограничения
 
-- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–6 выполнены; остальные открыты.
+- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–7 выполнены; остальные открыты.
 - **Целевая структура** (подтверждена в backlog): `internal/config`, `internal/content/{resource,classify,paths,meta,store}.go`, `internal/site/{model,service}.go`, `internal/render/{markdown,renderer}.go`, `internal/imagecache/cache.go`, `internal/server/{server,resource,static,backup,cache,respond}.go`, `cmd/owo/main.go`.
 - **Зависимости:** `server` → `site`, `render`, `imagecache`, `content`; `render` → `site`; `site` → `content` только типами через свой порт `Reader`. `site` не импортирует `render`: модель страницы отдаёт исходный markdown/данные, `render` делает markdown→HTML и рендер шаблона.
 - **Env и дефолты:** `PORT=3000`, `PUBLIC_DIR=/var/www/owo/uploads`, `STATIC_DIR=/var/www/owo/static`, `CACHE_DIR=/var/www/owo/cache`, `TEMPLATES_DIR=/var/www/owo/templates`. Для `air` без контейнера нужен `TEMPLATES_DIR=web/templates`; опечатка `PUBLIC_DIR=/var/www/owwo/shared` в Dockerfile исправляется в фазе 9.
@@ -88,11 +88,12 @@ topics: [architecture, go, refactor]
 - Проверка/приёмка: `go test -race -coverprofile=coverage.out ./internal/imagecache` — 100% statement, общий `total: (statements) 100.0%`.
 - Откат: revert фазы.
 
-### 7. Server
+### 7. Server (сделано)
 
-- `internal/server`: `ProcessRequest`/роутер, resource/static/resize/backup/cache-clear хендлеры, `respond.go` с Content-Type и маппингом 404/500, recovery middleware, логирование через `slog`; `server → site, render, imagecache, content`.
-- `backup` и `cache/clear` переносятся с тем же поведением, включая 204, zip-заголовки и текущее логирование ошибок (через `slog` без изменения ответа).
-- Проверка/приёмка: `httptest`-тесты контракта всех роутов, редиректов, Content-Type, 404/500, recovery — зелёные, 100% statement.
+- `internal/server`: `Server` и `Handler` (mux с `/` + recovery middleware), `processRequest` — resource/static/resize/backup/cache-clear роутинг, `resource.go` (редиректы `.meta/index.link` и `.link`, рендер страницы), `static.go` (uploads static, ресайз, `/static/*` через `content.SafeJoin`), `backup.go`, `cache.go`, `respond.go` (Content-Type и HTML-ответ).
+- Логирование panic и ошибок backup переведено на `slog` (`nil` logger заменяется на `slog.Default`), ответы роутов, коды и заголовки сохранены; traversal-пути отклоняются 404.
+- `backup` и `cache/clear` перенесены с прежним поведением: 204, zip-заголовки, 500 при ошибке очистки, логирование ошибок backup без изменения ответа.
+- Проверка/приёмка: `httptest`-тесты контракта всех роутов, редиректов, Content-Type, 404/500, recovery, traversal и backup-ошибок — зелёные; `go test -race -coverprofile=coverage.out ./internal/server` — 100% statement, общий `total: (statements) 100.0%`.
 - Откат: revert фазы.
 
 ### 8. Entrypoint
