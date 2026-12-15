@@ -1,0 +1,144 @@
+package render
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/iwwwanow/owo/internal/site"
+)
+
+func writeTestFile(t *testing.T, path, content string) {
+	t.Helper()
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("mkdir for %s: %v", path, err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatalf("write %s: %v", path, err)
+	}
+}
+
+func repoTemplatesDir(t *testing.T) string {
+	t.Helper()
+
+	dir, err := filepath.Abs(filepath.Join("..", "..", "web", "templates"))
+	if err != nil {
+		t.Fatalf("abs templates path: %v", err)
+	}
+	return dir
+}
+
+func writeTemplateSet(t *testing.T, dir string, overrides map[string]string) {
+	t.Helper()
+
+	for _, name := range templateFiles {
+		content, ok := overrides[name]
+		if !ok {
+			content = ""
+		}
+		writeTestFile(t, filepath.Join(dir, name), content)
+	}
+}
+
+func TestNew(t *testing.T) {
+	t.Run("success", func(t *testing.T) {
+		renderer, err := New(repoTemplatesDir(t))
+		if err != nil {
+			t.Fatalf("New error: %v", err)
+		}
+		if renderer == nil || renderer.tmpl == nil {
+			t.Fatal("New returned empty renderer")
+		}
+	})
+
+	t.Run("missing template", func(t *testing.T) {
+		if _, err := New(t.TempDir()); err == nil {
+			t.Fatal("expected missing template error")
+		}
+	})
+
+	t.Run("parse error", func(t *testing.T) {
+		dir := t.TempDir()
+		writeTemplateSet(t, dir, map[string]string{
+			"pages/resource.page.html.tmpl": "{{",
+		})
+		if _, err := New(dir); err == nil {
+			t.Fatal("expected parse error")
+		}
+	})
+}
+
+func TestRenderResourcePage(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	props := site.PageData{
+		Header: site.Header{Title: "example.test"},
+		Page: site.Page{
+			Title:       "Page title",
+			Description: "Page description",
+			Html:        "embed.html",
+			Css:         "style.css",
+			Js:          "app.js",
+		},
+		Resource: site.Resource{
+			Type:     "html",
+			Markdown: []byte("# hello\n"),
+		},
+		Resources: []site.ChildResource{
+			{ID: "card-a", Path: "a", Title: "A", Cover: "a.png", IsDir: true},
+		},
+		HiddenResources: []site.ChildResource{
+			{ID: "card-hidden", Path: ".hidden", Title: ".hidden"},
+		},
+		Sections: []site.Section{
+			{Label: "Section", Slug: "section", Resources: []site.ChildResource{{ID: "card-b", Path: "b", Title: "B"}}},
+		},
+	}
+
+	out, err := renderer.RenderResourcePage(props)
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	for _, want := range []string{
+		"<title>Page title</title>",
+		`<meta name="description" content="Page description" />`,
+		"<h5>example.test</h5>",
+		`href="/style.css?static"`,
+		`src="/app.js?static"`,
+		`<iframe src="embed.html?static"`,
+		`<h1 id="hello">hello</h1>`,
+		`id="card-a"`,
+		"card__dir-badge",
+		`id="grid-hidden"`,
+		`id="grid-section"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered page missing %q\n%s", want, page)
+		}
+	}
+}
+
+func TestRenderResourcePageExecuteError(t *testing.T) {
+	dir := t.TempDir()
+	writeTemplateSet(t, dir, map[string]string{
+		"index.html.tmpl": "{{ .MissingField }}",
+	})
+	renderer, err := New(dir)
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderer.RenderResourcePage(site.PageData{})
+	if err == nil {
+		t.Fatalf("expected execute error, got output %q", out)
+	}
+	if out != "" {
+		t.Errorf("error output = %q, want empty", out)
+	}
+}

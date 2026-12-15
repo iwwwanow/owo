@@ -1,0 +1,83 @@
+package render
+
+import (
+	"bytes"
+	"html/template"
+	"path/filepath"
+
+	"github.com/iwwwanow/owo/internal/site"
+)
+
+var templateFiles = []string{
+	"index.html.tmpl",
+	"pages/resource.page.html.tmpl",
+
+	"fragments/head.fragment.html.tmpl",
+	"fragments/header.fragment.html.tmpl",
+	"fragments/content.fragment.html.tmpl",
+	"fragments/footer.fragment.html.tmpl",
+
+	"components/card.component.html.tmpl",
+	"components/iframe.component.html.tmpl",
+	"components/html.component.html.tmpl",
+	"components/image.component.html.tmpl",
+	"components/code.component.html.tmpl",
+	"components/hr.component.html.tmpl",
+	"components/video.component.html.tmpl",
+}
+
+type Renderer struct {
+	tmpl *template.Template
+}
+
+type resourceProps struct {
+	Type        string
+	ContentPath string
+	HtmlContent template.HTML
+	Content     string
+}
+
+type pageProps struct {
+	Header          site.Header
+	Page            site.Page
+	Resource        resourceProps
+	Resources       []site.ChildResource
+	HiddenResources []site.ChildResource
+	Sections        []site.Section
+}
+
+func New(templatesDir string) (*Renderer, error) {
+	files := make([]string, 0, len(templateFiles))
+	for _, name := range templateFiles {
+		files = append(files, filepath.Join(templatesDir, name))
+	}
+
+	tmpl, err := template.ParseFiles(files...)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Renderer{tmpl: tmpl}, nil
+}
+
+func (r *Renderer) RenderResourcePage(page site.PageData) (template.HTML, error) {
+	props := pageProps{
+		Header: page.Header,
+		Page:   page.Page,
+		Resource: resourceProps{
+			Type:        page.Resource.Type,
+			ContentPath: page.Resource.ContentPath,
+			HtmlContent: MarkdownToHTML(page.Resource.Markdown),
+			Content:     page.Resource.Content,
+		},
+		Resources:       page.Resources,
+		HiddenResources: page.HiddenResources,
+		Sections:        page.Sections,
+	}
+
+	var buf bytes.Buffer
+	if err := r.tmpl.Execute(&buf, props); err != nil {
+		return "", err
+	}
+	return template.HTML(buf.String()), nil
+}
