@@ -1,4 +1,8 @@
-# API / Routes
+---
+status: open
+topics: [api, routes, docs]
+---
+# 2026-12-15 — API / Routes
 
 ## Страницы ресурсов
 
