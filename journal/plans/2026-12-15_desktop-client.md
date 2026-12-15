@@ -1,4 +1,8 @@
-# Desktop-клиент — планирование
+---
+status: open
+topics: [desktop, windows, sftp]
+---
+# 2026-12-15 — Desktop-клиент (Windows): планирование
 
 ## Windows-клиент
 

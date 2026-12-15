@@ -43,5 +43,5 @@ WebKit не легче: Playwright-сборка WebKit под Linux тянет G
 
 ## См. также
 
-- `docs/backlog/2026-10-10_owo-services-architecture-draft.md` — черновик архитектуры (Bun-воркер, очередь, API, Svelte UI, конфиг)
-- `docs/backlog/2026-10-10_client-side-prerender.md` — пререндер силами посетителей
+- `journal/backlog/2026-10-10_owo-services-architecture-draft.md` — черновик архитектуры (Bun-воркер, очередь, API, Svelte UI, конфиг)
+- `journal/backlog/2026-10-10_client-side-prerender.md` — пререндер силами посетителей

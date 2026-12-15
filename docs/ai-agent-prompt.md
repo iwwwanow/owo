@@ -136,6 +136,7 @@ docker build -t owo .
 
 ## Что сейчас в работе
 
-- Roadmap: `docs/roadmap.md`
+- Roadmap: `journal/plans/2026-04-01_roadmap-v2.md`
+- Планирование: `journal/planning.md`
 - Стилистика: `docs/styling-guide.md`
 - Архитектура (dev): `docs/dev/`

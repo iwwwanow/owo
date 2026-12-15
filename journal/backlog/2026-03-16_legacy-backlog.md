@@ -1,3 +1,9 @@
+---
+status: open
+topics: [legacy, backlog]
+---
+# 2026-03-16 — Старый бэклог (чеклист)
+
 - [ ] username.owo.ru - бесплатный домент с лимитом на хранение
 
 - [ ] github link preview

@@ -1,4 +1,8 @@
-# Frames Hover Effect — Planning
+---
+status: open
+topics: [ui, frames-hover]
+---
+# 2026-05-11 — Frames hover effect
 
 ## Что делаем
 
