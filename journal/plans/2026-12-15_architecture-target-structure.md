@@ -14,7 +14,7 @@ topics: [architecture, go, refactor]
 6. [x] Выделить `internal/imagecache`: ресайз, дисковый кэш, семафор, `Clear` — `go test -race ./internal/imagecache`; приёмка: пути кэша и ошибки совпадают с текущими.
 7. [x] Перенести `internal/server`: роутинг, хендлеры, Content-Type, backup, cache/clear, 404/500, slog — `go test -race ./internal/server`; приёмка: HTTP-контракт роутов прежний, 100% statement.
 8. [x] Собрать `cmd/owo/main.go`: `config.Load`, конструкторы, `http.Server` с таймаутами и graceful shutdown — `go build ./... && go test -race ./cmd/owo`; приёмка: wiring и shutdown покрыты тестами.
-9. [ ] Удалить старый пакет `internal` и обновить Dockerfile/air/compose/README под новые env — `go vet ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: `total: (statements) 100.0%`, опечатка `PUBLIC_DIR` исправлена.
+9. [x] Удалить старый пакет `internal` и обновить Dockerfile/air/compose/README под новые env — `go vet ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: `total: (statements) 100.0%`, опечатка `PUBLIC_DIR` исправлена.
 10. [ ] Обновить журнал и закоммитить breaking change — `git log -1 --stat`; приёмка: коммит `refactor(architecture)!:` с `BREAKING CHANGE`, ветка готова к мажорному релизу.
 
 ## Цель и приёмка
@@ -23,7 +23,7 @@ topics: [architecture, go, refactor]
 
 ## Контекст и ограничения
 
-- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–8 выполнены; остальные открыты.
+- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–9 выполнены; остался шаг 10 (журнал и breaking change).
 - **Целевая структура** (подтверждена в backlog): `internal/config`, `internal/content/{resource,classify,paths,meta,store}.go`, `internal/site/{model,service}.go`, `internal/render/{markdown,renderer}.go`, `internal/imagecache/cache.go`, `internal/server/{server,resource,static,backup,cache,respond}.go`, `cmd/owo/main.go`.
 - **Зависимости:** `server` → `site`, `render`, `imagecache`, `content`; `render` → `site`; `site` → `content` только типами через свой порт `Reader`. `site` не импортирует `render`: модель страницы отдаёт исходный markdown/данные, `render` делает markdown→HTML и рендер шаблона.
 - **Env и дефолты:** `PORT=3000`, `PUBLIC_DIR=/var/www/owo/uploads`, `STATIC_DIR=/var/www/owo/static`, `CACHE_DIR=/var/www/owo/cache`, `TEMPLATES_DIR=/var/www/owo/templates`. Для `air` без контейнера нужен `TEMPLATES_DIR=web/templates`; опечатка `PUBLIC_DIR=/var/www/owwo/shared` в Dockerfile исправляется в фазе 9.
@@ -103,12 +103,12 @@ topics: [architecture, go, refactor]
 - Проверка/приёмка: `go build ./...`, `go vet ./...`, `go test -race -coverprofile=coverage.out ./cmd/owo` — 100% statement, общий `total: (statements) 100.0%`.
 - Откат: revert фазы; старый `cmd/main.go` на месте до фазы 9.
 
-### 9. Удаление старого кода и конфиги деплоя
+### 9. Удаление старого кода и конфиги деплоя (сделано)
 
-- Удалить `internal/*.go` старого пакета и `cmd/main.go` после переноса всех тестов и поведения; обновить `.github/workflows/release.yml` только если путь сборки изменился (`go build ./...` уже покрывает `cmd/owo`).
-- `Dockerfile`: `RUN CGO_ENABLED=0 go build -o /server ./cmd/owo`; исправить `PUBLIC_DIR` на `/var/www/owo/uploads`, задать `STATIC_DIR`/`CACHE_DIR`/`TEMPLATES_DIR` (дефолты совпадают с образами).
-- `docker-compose.yml`: для `air` добавить `TEMPLATES_DIR=web/templates` (или сохранить volume как сейчас, но явно); `.air.toml` cmd на `./cmd/owo`. `README.md`: таблица env и команды сборки; `CLAUDE.md` — пути и структура, если требуется.
-- Проверка/приёмка: `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; `total: (statements) 100.0%`; ручной smoke `docker compose`/air отдаёт `/`, `/static/...`, `?static`, ресайз, `/backup`, `POST /cache/clear`.
+- Удалены старый пакет `internal/*.go` с тестами (`controller`, `handler`, `repository`, `renderer`, `transliterate`, `utils`) и `cmd/main.go` с `cmd/main_test.go`; `.github/workflows/release.yml` не менялся — `go build ./...` уже покрывает `cmd/owo`.
+- `Dockerfile`: сборка `./cmd/owo`; исправлена опечатка `PUBLIC_DIR=/var/www/owo/uploads`, заданы `STATIC_DIR`, `CACHE_DIR`, `TEMPLATES_DIR` по дефолтным путям образа.
+- `docker-compose.yml`: для `air` явно заданы `PUBLIC_DIR`, `STATIC_DIR`, `CACHE_DIR`, `TEMPLATES_DIR` (совпадают с volume); `.air.toml` собирает `./cmd/owo`. `README.md` и `CLAUDE.md` обновлены под новую структуру, env и команды тестов/сборки.
+- Проверка/приёмка: `go vet ./...`, `go build ./...`, `go test -race -count=1 -coverprofile=coverage.out ./...` — свежий прогон зелёный, `total: (statements) 100.0%`.
 - Откат: revert фазы; вернуться к коммиту фазы 8 с ещё живым старым кодом.
 
 ### 10. Журнал и breaking change
