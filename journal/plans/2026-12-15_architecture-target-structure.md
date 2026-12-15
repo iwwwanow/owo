@@ -13,7 +13,7 @@ topics: [architecture, go, refactor]
 5. [x] Выделить `internal/render`: парсинг шаблонов один раз при старте и markdown→HTML — `go test -race ./internal/render`; приёмка: HTML совпадает с текущим, `TEMPLATES_DIR` читается из конфига.
 6. [x] Выделить `internal/imagecache`: ресайз, дисковый кэш, семафор, `Clear` — `go test -race ./internal/imagecache`; приёмка: пути кэша и ошибки совпадают с текущими.
 7. [x] Перенести `internal/server`: роутинг, хендлеры, Content-Type, backup, cache/clear, 404/500, slog — `go test -race ./internal/server`; приёмка: HTTP-контракт роутов прежний, 100% statement.
-8. [ ] Собрать `cmd/owo/main.go`: `config.Load`, конструкторы, `http.Server` с таймаутами и graceful shutdown — `go build ./... && go test -race ./cmd/owo`; приёмка: wiring и shutdown покрыты тестами.
+8. [x] Собрать `cmd/owo/main.go`: `config.Load`, конструкторы, `http.Server` с таймаутами и graceful shutdown — `go build ./... && go test -race ./cmd/owo`; приёмка: wiring и shutdown покрыты тестами.
 9. [ ] Удалить старый пакет `internal` и обновить Dockerfile/air/compose/README под новые env — `go vet ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: `total: (statements) 100.0%`, опечатка `PUBLIC_DIR` исправлена.
 10. [ ] Обновить журнал и закоммитить breaking change — `git log -1 --stat`; приёмка: коммит `refactor(architecture)!:` с `BREAKING CHANGE`, ветка готова к мажорному релизу.
 
@@ -23,7 +23,7 @@ topics: [architecture, go, refactor]
 
 ## Контекст и ограничения
 
-- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–7 выполнены; остальные открыты.
+- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–8 выполнены; остальные открыты.
 - **Целевая структура** (подтверждена в backlog): `internal/config`, `internal/content/{resource,classify,paths,meta,store}.go`, `internal/site/{model,service}.go`, `internal/render/{markdown,renderer}.go`, `internal/imagecache/cache.go`, `internal/server/{server,resource,static,backup,cache,respond}.go`, `cmd/owo/main.go`.
 - **Зависимости:** `server` → `site`, `render`, `imagecache`, `content`; `render` → `site`; `site` → `content` только типами через свой порт `Reader`. `site` не импортирует `render`: модель страницы отдаёт исходный markdown/данные, `render` делает markdown→HTML и рендер шаблона.
 - **Env и дефолты:** `PORT=3000`, `PUBLIC_DIR=/var/www/owo/uploads`, `STATIC_DIR=/var/www/owo/static`, `CACHE_DIR=/var/www/owo/cache`, `TEMPLATES_DIR=/var/www/owo/templates`. Для `air` без контейнера нужен `TEMPLATES_DIR=web/templates`; опечатка `PUBLIC_DIR=/var/www/owwo/shared` в Dockerfile исправляется в фазе 9.
@@ -96,11 +96,11 @@ topics: [architecture, go, refactor]
 - Проверка/приёмка: `httptest`-тесты контракта всех роутов, редиректов, Content-Type, 404/500, recovery, traversal и backup-ошибок — зелёные; `go test -race -coverprofile=coverage.out ./internal/server` — 100% statement, общий `total: (statements) 100.0%`.
 - Откат: revert фазы.
 
-### 8. Entrypoint
+### 8. Entrypoint (сделано)
 
-- `cmd/owo/main.go`: `config.Load(os.Getenv)`, конструкторы `content.NewStore`, `site.NewService`, `render.New`, `imagecache.New`, `server.New`; `http.Server` с `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`; graceful shutdown по `SIGINT`/`SIGTERM` с таймаутом; ошибки старта и shutdown логируются и дают exit code 1.
-- Тесты `cmd/owo/main_test.go`: успешный wiring, ошибки конфига/шаблонов, shutdown, тестопригодные подмены без реального listen.
-- Проверка/приёмка: `go build ./...`, `go test -race ./cmd/owo` — 100% statement.
+- `cmd/owo/main.go`: `config.Load(getenv)`, конструкторы `content.NewStore`, `site.NewService`, `render.New`, `imagecache.New`, `server.New`; `http.Server` с `ReadHeaderTimeout=5s`, `ReadTimeout=30s`, `WriteTimeout=30s`, `IdleTimeout=60s`; graceful shutdown по `SIGINT`/`SIGTERM` с таймаутом `10s`; ошибки старта и shutdown логируются через `slog` и дают exit code 1.
+- Тесты `cmd/owo/main_test.go`: успешный wiring с проверкой env→каталоги, адреса, таймаутов и реальных роутов через handler; ошибки конфига/шаблонов; ветки `serve` (listen nil/error/`ErrServerClosed`, shutdown success/error, ошибка listen после shutdown, deadline контекста); дефолтные обёртки `ListenAndServe`/`Shutdown`.
+- Проверка/приёмка: `go build ./...`, `go vet ./...`, `go test -race -coverprofile=coverage.out ./cmd/owo` — 100% statement, общий `total: (statements) 100.0%`.
 - Откат: revert фазы; старый `cmd/main.go` на месте до фазы 9.
 
 ### 9. Удаление старого кода и конфиги деплоя
