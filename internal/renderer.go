@@ -7,9 +7,7 @@ import (
 	"path/filepath"
 )
 
-const (
-	templatesDir = "web/templates"
-)
+var templatesDir = "web/templates"
 
 type Renderer struct {
 	templates map[string]*template.Template

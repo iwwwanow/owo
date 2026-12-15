@@ -21,11 +21,14 @@ const (
 	fileTypeOther = "other"
 )
 
-const (
+var (
 	// TODO env
-	UploadsDir       = "/var/www/owo/uploads"
-	StaticDir        = "/var/www/owo/static"
-	CacheDir         = "/var/www/owo/cache"
+	UploadsDir = "/var/www/owo/uploads"
+	StaticDir  = "/var/www/owo/static"
+	CacheDir   = "/var/www/owo/cache"
+)
+
+const (
 	MetaDirName      = ".meta"
 	PreviewMaxLength = 50
 )

@@ -19,10 +19,17 @@ func recoveryMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+var (
+	newRenderer   = internal.NewRenderer
+	getServerPort = internal.GetServerPort
+	launchServer  = internal.LaunchServer
+	rootMux       = http.DefaultServeMux
+)
+
 func main() {
 
 	repository := internal.NewRepository()
-	renderer, err := internal.NewRenderer()
+	renderer, err := newRenderer()
 	if err != nil {
 		fmt.Printf("Renderer not initialized")
 		return
@@ -30,9 +37,9 @@ func main() {
 	handler := internal.NewHandler(*renderer, *repository)
 	controller := internal.NewController(*handler)
 
-	port := internal.GetServerPort()
+	port := getServerPort()
 
-	http.HandleFunc("/", recoveryMiddleware(controller.ProcessRequest()))
+	rootMux.HandleFunc("/", recoveryMiddleware(controller.ProcessRequest()))
 
-	internal.LaunchServer(port)
+	launchServer(port)
 }

@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+var filepathRel = filepath.Rel
+
 type Controller struct {
 	handler Handler
 }
@@ -133,7 +135,7 @@ func (controller *Controller) handleBackupRoute(res http.ResponseWriter, req *ht
 		if err != nil || info.IsDir() {
 			return err
 		}
-		rel, err := filepath.Rel(UploadsDir, path)
+		rel, err := filepathRel(UploadsDir, path)
 		if err != nil {
 			return err
 		}
