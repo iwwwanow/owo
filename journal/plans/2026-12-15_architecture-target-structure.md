@@ -8,7 +8,7 @@ topics: [architecture, go, refactor]
 
 1. [x] Создать ветку от `master` и зафиксировать план переноса — `git switch -c refactor/architecture-target-structure`; приёмка: ветка чистая, план и ссылка в `planning.md` на месте.
 2. [x] Выделить `internal/config`: однократное чтение env и валидация — `go test -race -coverprofile=coverage.out ./internal/config && go tool cover -func=coverage.out`; приёмка: 100% statement, дефолты и ошибки покрыты, роуты не меняются.
-3. [ ] Перенести `internal/content`: модель, классификация, `.meta`, пути и файловый `Store` — `go test -race ./internal/content`; приёмка: 100% statement, ответы и ошибки совпадают с текущими.
+3. [x] Перенести `internal/content`: модель, классификация, `.meta`, пути и файловый `Store` — `go test -race ./internal/content`; приёмка: 100% statement, ответы и ошибки совпадают с текущими.
 4. [ ] Выделить `internal/site`: модель страницы и сервис через порт `Reader` — `go test -race ./internal/site`; приёмка: props страницы совпадают с golden-кейсами текущего handler.
 5. [ ] Выделить `internal/render`: парсинг шаблонов один раз при старте и markdown→HTML — `go test -race ./internal/render`; приёмка: HTML совпадает с текущим, `TEMPLATES_DIR` читается из конфига.
 6. [ ] Выделить `internal/imagecache`: ресайз, дисковый кэш, семафор, `Clear` — `go test -race ./internal/imagecache`; приёмка: пути кэша и ошибки совпадают с текущими.
@@ -23,7 +23,7 @@ topics: [architecture, go, refactor]
 
 ## Контекст и ограничения
 
-- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–2 выполнены; остальные открыты.
+- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–3 выполнены; остальные открыты.
 - **Целевая структура** (подтверждена в backlog): `internal/config`, `internal/content/{resource,classify,paths,meta,store}.go`, `internal/site/{model,service}.go`, `internal/render/{markdown,renderer}.go`, `internal/imagecache/cache.go`, `internal/server/{server,resource,static,backup,cache,respond}.go`, `cmd/owo/main.go`.
 - **Зависимости:** `server` → `site`, `render`, `imagecache`, `content`; `render` → `site`; `site` → `content` только типами через свой порт `Reader`. `site` не импортирует `render`: модель страницы отдаёт исходный markdown/данные, `render` делает markdown→HTML и рендер шаблона.
 - **Env и дефолты:** `PORT=3000`, `PUBLIC_DIR=/var/www/owo/uploads`, `STATIC_DIR=/var/www/owo/static`, `CACHE_DIR=/var/www/owo/cache`, `TEMPLATES_DIR=/var/www/owo/templates`. Для `air` без контейнера нужен `TEMPLATES_DIR=web/templates`; опечатка `PUBLIC_DIR=/var/www/owwo/shared` в Dockerfile исправляется в фазе 9.
@@ -58,11 +58,12 @@ topics: [architecture, go, refactor]
 - Проверка/приёмка: `go test -race -coverprofile=coverage.out ./...` зелёный, общий `total: (statements) 100.0%`; старые роуты и `cmd/main.go` не менялись.
 - Откат: revert коммита фазы; поведение v1.12.2 не затронуто.
 
-### 3. Content
+### 3. Content (сделано)
 
 - Модель `Resource`, `Kind`, `Meta`, `Static`; классификация по расширениям; чтение `.meta` и cover-файлов; ссылки `.link` и наследование cover; транслитерация и резолв сегментов; безопасный резолв путей в пределах `PUBLIC_DIR`; файловый `Store` с операциями чтения/листинга/чтения markdown/ссылками.
-- Перенести характеристические тесты из `internal` в `internal/content`; `server`/`site` получают данные только через `Store`.
-- Проверка/приёмка: `go test -race -coverprofile=coverage.out ./internal/content` — 100%, все старые кейсы классификации/меты/ссылок/транслитерации и safe-resolve зелёные.
+- Добавлены `internal/content/{resource,classify,paths,meta,store}.go` и `*_test.go`: `Classify`, `IsVideoExt`, `TransliterateToLatin`, `TransliteratePathSegments`, `ResolveTransliteratedPath` (с отклонением `..`), `SafeJoin`, модель `.meta`/cover, `Store` (`Root`, `Resource`, `Children`, `ResourceLink`, `FileLinkTarget`, `ReadFile`).
+- Характеристические кейсы старого `internal` перенесены в `internal/content`; старые тесты `internal` остаются до фазы 9, чтобы не уронить их покрытие; `server`/`site` получают данные только через `Store`.
+- Проверка/приёмка: `go test -race -coverprofile=coverage.out ./internal/content` — 100%, общий `total: (statements) 100.0%`, все старые кейсы классификации/меты/ссылок/транслитерации и новые safe-resolve/safe-join кейсы зелёные.
 - Откат: revert фазы; старые пакеты продолжают работать.
 
 ### 4. Site
