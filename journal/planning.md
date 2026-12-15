@@ -31,7 +31,7 @@
 ## Архитектура
 
 - [ ] архитектурная схема: domain, app, infra (adapters, presentation/view)
-- [ ] архитектурный рефакторинг к целевой структуре (`config`, `content`, `site`, `render`, `imagecache`, `server`, `cmd/owo`)
+- [x] архитектурный рефакторинг к целевой структуре (`config`, `content`, `site`, `render`, `imagecache`, `server`, `cmd/owo`)
   - План: journal/plans/2026-12-15_architecture-target-structure.md (шаг 10 из 10)
 
 ---

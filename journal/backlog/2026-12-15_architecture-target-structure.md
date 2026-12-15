@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [architecture, go, refactor]
 ---
 # 2026-12-15 — Целевая структура owo
@@ -24,3 +24,9 @@ internal/server/{server,resource,static,backup,cache,respond}.go
 - Архитектурный рефакторинг коммитится как breaking change (Conventional Commits с `!`/`BREAKING CHANGE`) и выпускается мажорной версией через semantic-release; в `master` попадает отдельной веткой после релиза с тестами.
 - Дефолты env подтверждены: `PORT=3000`, `PUBLIC_DIR=/var/www/owo/uploads`, `STATIC_DIR=/var/www/owo/static`, `CACHE_DIR=/var/www/owo/cache`, `TEMPLATES_DIR=/var/www/owo/templates`. Опечатка `PUBLIC_DIR=/var/www/owwo/shared` в Dockerfile исправляется при переезде; для `air` без контейнера нужен `TEMPLATES_DIR=web/templates`.
 - Связанный план тестов и CI: `journal/plans/2026-12-15_test-coverage-and-ci.md`.
+
+## Реализация (2026-12-15)
+
+- Выполнен план `journal/plans/2026-12-15_architecture-target-structure.md` (шаги 1–10) в ветке `refactor/architecture-target-structure` от `master` (`v1.12.2`): пакеты `config`, `content`, `site`, `render`, `imagecache`, `server` и entrypoint `cmd/owo/main.go`; старые `internal/*.go` и `cmd/main.go` удалены, Dockerfile/air/compose/README/CLAUDE обновлены под env.
+- Все пакеты и `cmd/owo` покрыты тестами на 100% statement; `go vet ./...`, `go build ./...` и `go test -race -count=1 -coverprofile=coverage.out ./...` зелёные. HTTP-контракт валидных роутов сохранён; `..`/абсолютные пути теперь отклоняются через safe-resolve/`SafeJoin` (404).
+- Финальный breaking-коммит `refactor(architecture)!: complete target package layout` с `BREAKING CHANGE:` готовит мажорный релиз при слиянии ветки в `master`. Слияние, релиз и smoke прод-образа не выполнялись.

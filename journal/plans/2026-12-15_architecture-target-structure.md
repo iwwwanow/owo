@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [architecture, go, refactor]
 ---
 # 2026-12-15 — Архитектурный рефакторинг owo к целевой структуре
@@ -15,7 +15,7 @@ topics: [architecture, go, refactor]
 7. [x] Перенести `internal/server`: роутинг, хендлеры, Content-Type, backup, cache/clear, 404/500, slog — `go test -race ./internal/server`; приёмка: HTTP-контракт роутов прежний, 100% statement.
 8. [x] Собрать `cmd/owo/main.go`: `config.Load`, конструкторы, `http.Server` с таймаутами и graceful shutdown — `go build ./... && go test -race ./cmd/owo`; приёмка: wiring и shutdown покрыты тестами.
 9. [x] Удалить старый пакет `internal` и обновить Dockerfile/air/compose/README под новые env — `go vet ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: `total: (statements) 100.0%`, опечатка `PUBLIC_DIR` исправлена.
-10. [ ] Обновить журнал и закоммитить breaking change — `git log -1 --stat`; приёмка: коммит `refactor(architecture)!:` с `BREAKING CHANGE`, ветка готова к мажорному релизу.
+10. [x] Обновить журнал и закоммитить breaking change — `git log -1 --stat`; приёмка: коммит `refactor(architecture)!:` с `BREAKING CHANGE`, ветка готова к мажорному релизу.
 
 ## Цель и приёмка
 
@@ -23,11 +23,11 @@ topics: [architecture, go, refactor]
 
 ## Контекст и ограничения
 
-- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–9 выполнены; остался шаг 10 (журнал и breaking change).
+- **Статус:** завершено (2026-12-15). Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2); шаги 1–10 выполнены, финальный breaking-коммит готовит мажорный релиз при слиянии в `master`.
 - **Целевая структура** (подтверждена в backlog): `internal/config`, `internal/content/{resource,classify,paths,meta,store}.go`, `internal/site/{model,service}.go`, `internal/render/{markdown,renderer}.go`, `internal/imagecache/cache.go`, `internal/server/{server,resource,static,backup,cache,respond}.go`, `cmd/owo/main.go`.
 - **Зависимости:** `server` → `site`, `render`, `imagecache`, `content`; `render` → `site`; `site` → `content` только типами через свой порт `Reader`. `site` не импортирует `render`: модель страницы отдаёт исходный markdown/данные, `render` делает markdown→HTML и рендер шаблона.
 - **Env и дефолты:** `PORT=3000`, `PUBLIC_DIR=/var/www/owo/uploads`, `STATIC_DIR=/var/www/owo/static`, `CACHE_DIR=/var/www/owo/cache`, `TEMPLATES_DIR=/var/www/owo/templates`. Для `air` без контейнера нужен `TEMPLATES_DIR=web/templates`; опечатка `PUBLIC_DIR=/var/www/owwo/shared` в Dockerfile исправляется в фазе 9.
-- **Текущее состояние:** весь функционал покрыт характеристическими тестами (`internal/*_test.go`, `cmd/main_test.go`, 100% statement), CI job `test` проверяет vet/build/race/100% coverage перед release и docker. Старый код в `internal/*.go` и `cmd/main.go` пока не перенесён.
+- **Текущее состояние:** код перенесён в `cmd/owo` и `internal/{config,content,site,render,imagecache,server}`, старые `internal/*.go` и `cmd/main.go` удалены; тесты всех пакетов дают 100% statement, CI job `test` по-прежнему проверяет vet/build/race/100% coverage перед release и docker.
 - **Вне области:** авторизация и лимиты `/backup` и `/cache/clear` (`journal/backlog/2026-12-15_backup-cache-hardening.md`), Swagger/OpenAPI (`journal/backlog/2026-12-15_swagger-api-docs.md`), новые UI/контент-фичи.
 - **Тесты:** только stdlib `testing`/`httptest`/`t.TempDir`, без новых зависимостей. Покрытие не снижается ни на одной фазе; characterization-кейсы переносятся в новые пакеты, а не удаляются.
 
@@ -111,11 +111,11 @@ topics: [architecture, go, refactor]
 - Проверка/приёмка: `go vet ./...`, `go build ./...`, `go test -race -count=1 -coverprofile=coverage.out ./...` — свежий прогон зелёный, `total: (statements) 100.0%`.
 - Откат: revert фазы; вернуться к коммиту фазы 8 с ещё живым старым кодом.
 
-### 10. Журнал и breaking change
+### 10. Журнал и breaking change (сделано)
 
-- Обновить `journal/backlog/2026-12-15_architecture-target-structure.md` (статус/остаток), `journal/planning.md`, добавить запись дневника по фактическим результатам.
-- Коммит финальной фазы с `refactor(architecture)!:` и `BREAKING CHANGE:` (новая структура пакетов и env-контракт) для мажорного релиза при слиянии в `master`.
-- Проверка/приёмка: `git log -1` содержит `BREAKING CHANGE`; ветка запушена; CI на ветке не запускается (триггер только `master`) — тесты прогнаны локально идентичной командой CI.
+- Обновлены `journal/backlog/2026-12-15_architecture-target-structure.md` (статус `done` и итоговая сводка), `journal/planning.md` (пункт закрыт), план отмечен `done`; добавлена запись дневника `journal/diary/2026-12-15_architecture-target-structure.md`.
+- Финальный коммит ветки — `refactor(architecture)!: complete target package layout` с телом `BREAKING CHANGE:` (новая структура пакетов, env-контракт и удаление старого пакета `internal` / `cmd/main.go`), чтобы semantic-release при слиянии в `master` выпустил мажорную версию.
+- Проверка/приёмка: `git log -1` содержит `BREAKING CHANGE`; ветка `refactor/architecture-target-structure` запушена в `origin`; CI на ветке не запускается (триггер только `master`) — тесты прогнаны локально командой CI (`go vet`, `go build`, `go test -race -coverprofile=coverage.out ./...`).
 - Откат: revert/удаление ветки до слияния в `master`; тег не переписывать без согласия владельца.
 
 ## Риски и открытые вопросы
