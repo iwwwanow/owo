@@ -20,8 +20,18 @@ jobs:
           go-version-file: go.mod
       - name: Vet
         run: go vet ./...
+      - name: Build
+        run: go build ./...
       - name: Test
         run: go test -race -coverprofile=coverage.out ./...
+      - name: Check coverage
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {print $NF}')
+          echo "total coverage: $total"
+          if [ "$total" != "100.0%" ]; then
+            echo "coverage must be 100.0%, got $total" >&2
+            exit 1
+          fi
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v4
