@@ -1,4 +1,8 @@
-# owo — дизайн страниц (prompt-1)
+---
+status: open
+topics: [ui, homepage, design]
+---
+# 2026-04-01 — Дизайн страниц (prompt-1)
 
 > Источник: `.claude/prompts/prompt-1.html` — Figma-экспорт. Три экрана 1920×1080px.
 
