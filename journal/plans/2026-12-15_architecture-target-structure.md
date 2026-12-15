@@ -10,7 +10,7 @@ topics: [architecture, go, refactor]
 2. [x] Выделить `internal/config`: однократное чтение env и валидация — `go test -race -coverprofile=coverage.out ./internal/config && go tool cover -func=coverage.out`; приёмка: 100% statement, дефолты и ошибки покрыты, роуты не меняются.
 3. [x] Перенести `internal/content`: модель, классификация, `.meta`, пути и файловый `Store` — `go test -race ./internal/content`; приёмка: 100% statement, ответы и ошибки совпадают с текущими.
 4. [x] Выделить `internal/site`: модель страницы и сервис через порт `Reader` — `go test -race ./internal/site`; приёмка: props страницы совпадают с golden-кейсами текущего handler.
-5. [ ] Выделить `internal/render`: парсинг шаблонов один раз при старте и markdown→HTML — `go test -race ./internal/render`; приёмка: HTML совпадает с текущим, `TEMPLATES_DIR` читается из конфига.
+5. [x] Выделить `internal/render`: парсинг шаблонов один раз при старте и markdown→HTML — `go test -race ./internal/render`; приёмка: HTML совпадает с текущим, `TEMPLATES_DIR` читается из конфига.
 6. [ ] Выделить `internal/imagecache`: ресайз, дисковый кэш, семафор, `Clear` — `go test -race ./internal/imagecache`; приёмка: пути кэша и ошибки совпадают с текущими.
 7. [ ] Перенести `internal/server`: роутинг, хендлеры, Content-Type, backup, cache/clear, 404/500, slog — `go test -race ./internal/server`; приёмка: HTTP-контракт роутов прежний, 100% statement.
 8. [ ] Собрать `cmd/owo/main.go`: `config.Load`, конструкторы, `http.Server` с таймаутами и graceful shutdown — `go build ./... && go test -race ./cmd/owo`; приёмка: wiring и shutdown покрыты тестами.
@@ -23,7 +23,7 @@ topics: [architecture, go, refactor]
 
 ## Контекст и ограничения
 
-- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–4 выполнены; остальные открыты.
+- **Статус:** в работе. Ветка `refactor/architecture-target-structure` от `master` (`23388525`, после v1.12.2). Фазы 1–5 выполнены; остальные открыты.
 - **Целевая структура** (подтверждена в backlog): `internal/config`, `internal/content/{resource,classify,paths,meta,store}.go`, `internal/site/{model,service}.go`, `internal/render/{markdown,renderer}.go`, `internal/imagecache/cache.go`, `internal/server/{server,resource,static,backup,cache,respond}.go`, `cmd/owo/main.go`.
 - **Зависимости:** `server` → `site`, `render`, `imagecache`, `content`; `render` → `site`; `site` → `content` только типами через свой порт `Reader`. `site` не импортирует `render`: модель страницы отдаёт исходный markdown/данные, `render` делает markdown→HTML и рендер шаблона.
 - **Env и дефолты:** `PORT=3000`, `PUBLIC_DIR=/var/www/owo/uploads`, `STATIC_DIR=/var/www/owo/static`, `CACHE_DIR=/var/www/owo/cache`, `TEMPLATES_DIR=/var/www/owo/templates`. Для `air` без контейнера нужен `TEMPLATES_DIR=web/templates`; опечатка `PUBLIC_DIR=/var/www/owwo/shared` в Dockerfile исправляется в фазе 9.
@@ -74,11 +74,11 @@ topics: [architecture, go, refactor]
 - Проверка/приёмка: `go test -race -coverprofile=coverage.out ./internal/site` — 100% statement, общий `total: (statements) 100.0%`.
 - Откат: revert фазы.
 
-### 5. Render
+### 5. Render (сделано)
 
-- `internal/render/markdown.go` — markdown→HTML с прежними расширениями и `target="_blank"`; `renderer.go` — типы шаблонов и рендер, парсинг шаблонов один раз при создании из `TEMPLATES_DIR`.
-- Убрать `GetTemplateInstance` с повторным parse и неиспользуемую map `NewRenderer`; ошибки парсинга/исполнения возвращаются как сейчас.
-- Проверка/приёмка: HTML полной страницы и golden-подстроки совпадают; 100% statement; тесты ошибок glob/parse/execute.
+- `internal/render/markdown.go` — `MarkdownToHTML` с прежними расширениями и `target="_blank"`; `renderer.go` — `Renderer` и `New(templatesDir)`, парсинг фиксированного списка шаблонов один раз при создании из `TEMPLATES_DIR`.
+- Рендер принимает `site.PageData`, конвертирует `Resource.Markdown` в `template.HTML` и передаёт данные в шаблоны; `GetTemplateInstance` с повторным parse и неиспользуемая map `NewRenderer` в новом пакете не воспроизводятся, ошибки парсинга/исполнения возвращаются.
+- Проверка/приёмка: HTML полной страницы на реальных шаблонах и golden-подстроки совпадают; 100% statement; тесты успешного парсинга, отсутствующего файла, parse-ошибки и execute-ошибки.
 - Откат: revert фазы.
 
 ### 6. Imagecache
