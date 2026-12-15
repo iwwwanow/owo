@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [testing, ci, go, release]
 ---
 # 2026-12-15 — Тестовое покрытие и CI-гейт для owo
@@ -13,7 +13,7 @@ topics: [testing, ci, go, release]
 5. [x] Добавить в CI job `test` (vet, тесты с race, coverage) перед `release` и `docker` — push в `master`; приёмка: падение теста останавливает release и docker.
 6. [x] Закрыть оставшиеся непокрытые строки тестами и включить `go build ./...` в job `test` — `go test -race -coverprofile=coverage.out ./...`; приёмка: `total: (statements) 100.0%`.
 7. [x] Включить порог 100% coverage в CI-гейт — `go tool cover -func=coverage.out`; приёмка: гейт краснеет при <100%, зелёный на `master`.
-8. [ ] Выпустить новую версию с тестами — merge в `master`, semantic-release; приёмка: тег и docker-образ выходят только после зелёного `test`.
+8. [x] Выпустить новую версию с тестами — merge в `master`, semantic-release; приёмка: тег и docker-образ выходят только после зелёного `test`.
 
 ## Цель и приёмка
 
