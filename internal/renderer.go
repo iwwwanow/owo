@@ -73,7 +73,6 @@ func NewRenderer() (*Renderer, error) {
 	}
 
 	for _, file := range files {
-		fmt.Printf(file)
 		name := filepath.Base(file)
 		tmpl, err := template.ParseFiles(file)
 		if err != nil {
