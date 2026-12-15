@@ -7,12 +7,12 @@ topics: [testing, ci, go, release]
 ## Порядок работ
 
 1. [x] Разблокировать Go-тесты: исправить vet-ошибку в рендерере — `go vet ./... && go test ./...`; приёмка: пакеты собираются, vet проходит.
-2. [ ] Покрыть тестами транслитерацию, пути, классификацию, `.meta`, ссылки и ресайз текущего кода — `go test -race -coverprofile=coverage.out ./internal`; приёмка: характеризующие кейсы, поведение совпадает с текущим.
-3. [ ] Покрыть тестами сборку props, markdown и рендер страниц на реальных шаблонах — `go test ./internal`; приёмка: HTML и props совпадают с текущим поведением.
-4. [ ] Покрыть тестами все роуты, static, редиректы, `/backup`, `/cache/clear` и `cmd/main.go` через httptest — `go test ./...`; приёмка: контракт роутов прежний.
+2. [x] Покрыть тестами транслитерацию, пути, классификацию, `.meta`, ссылки и ресайз текущего кода — `go test -race -coverprofile=coverage.out ./internal`; приёмка: характеризующие кейсы, поведение совпадает с текущим.
+3. [x] Покрыть тестами сборку props, markdown и рендер страниц на реальных шаблонах — `go test ./internal`; приёмка: HTML и props совпадают с текущим поведением.
+4. [x] Покрыть тестами все роуты, static, редиректы, `/backup`, `/cache/clear` и `cmd/main.go` через httptest — `go test ./...`; приёмка: контракт роутов прежний.
 5. [x] Добавить в CI job `test` (vet, тесты с race, coverage) перед `release` и `docker` — push в `master`; приёмка: падение теста останавливает release и docker.
-6. [ ] Закрыть оставшиеся непокрытые строки тестами и включить `go build ./...` в job `test` — `go test -race -coverprofile=coverage.out ./...`; приёмка: `total: (statements) 100.0%`.
-7. [ ] Включить порог 100% coverage в CI-гейт — `go tool cover -func=coverage.out`; приёмка: гейт краснеет при <100%, зелёный на `master`.
+6. [x] Закрыть оставшиеся непокрытые строки тестами и включить `go build ./...` в job `test` — `go test -race -coverprofile=coverage.out ./...`; приёмка: `total: (statements) 100.0%`.
+7. [x] Включить порог 100% coverage в CI-гейт — `go tool cover -func=coverage.out`; приёмка: гейт краснеет при <100%, зелёный на `master`.
 8. [ ] Выпустить новую версию с тестами — merge в `master`, semantic-release; приёмка: тег и docker-образ выходят только после зелёного `test`.
 
 ## Цель и приёмка
@@ -24,9 +24,9 @@ topics: [testing, ci, go, release]
 ## Контекст и ограничения
 
 - **Статус:** согласовано — порядок работ (сначала тесты текущего функционала, затем CI-гейт и релиз, архитектура отдельно), 100% statement, CI job `test` в `release.yml`, триггер только push в `master` без `pull_request`, `if` на `release`. Дефолты env подтверждены и записаны в `journal/backlog/2026-12-15_architecture-target-structure.md`.
-- Репозиторий `/home/iwwwanow/Projects/iwwwanow_owo`; работа идёт в ветке `refactor/test-coverage-ci` от `master`, последний тег `v1.12.1`. В ветке незакоммичены vet-fix в `internal/renderer.go` и job `test` в `.github/workflows/release.yml`; попытка переезда в `internal/config` и `internal/content` откатана.
-- Тестов нет: `*_test.go` отсутствуют; vet-ошибка `internal/renderer.go:76` (`fmt.Printf(file)` — non-constant format string в Go 1.24) исправлена; `package.json` test = `exit 1`.
-- CI `.github/workflows/release.yml`: триггер push в `master`; добавлен job `test` (checkout, `actions/setup-go@v5` с `go-version-file: go.mod`, `go vet ./...`, `go test -race -coverprofile=coverage.out ./...`, выгрузка `coverage.out` артефактом), `release` получил `needs: test` и `if: github.event_name == 'push'`, `docker` зависит от `release`. Порог покрытия и `go build ./...` в job пока не добавлены. Dockerfile собирает `./cmd/main.go` на `golang:1.24.6`, `go.mod` — `go 1.24.0`.
+- Репозиторий `/home/iwwwanow/Projects/iwwwanow_owo`; работа идёт в ветке `refactor/test-coverage-ci` от `master`, последний тег `v1.12.1`. Vet-fix в `internal/renderer.go` и job `test` закоммичены (`5f353dd5`), журнальные файлы — `7013aed4`; попытка переезда в `internal/config` и `internal/content` откатана.
+- Тесты добавлены: `internal/*_test.go` и `cmd/main_test.go` покрывают 100% statement; временные фикстуры создаются в `t.TempDir()`, тесты не опираются на `test/uploads`. Для тестопригодности без смены поведения: `UploadsDir`/`StaticDir`/`CacheDir` и `templatesDir` стали переменными с прежними значениями, в `cmd/main.go` добавлены подменяемые `newRenderer`/`getServerPort`/`launchServer`/`rootMux`, в `controller.go` — `filepathRel` для проверки недостижимой ошибки `filepath.Rel`; `package.json` test = `exit 1`.
+- CI `.github/workflows/release.yml`: триггер push в `master`; job `test` (checkout, `actions/setup-go@v5` с `go-version-file: go.mod`, `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...`, проверка `total` из `go tool cover -func=coverage.out` на `100.0%`, выгрузка `coverage.out` артефактом), `release` получил `needs: test` и `if: github.event_name == 'push'`, `docker` зависит от `release`. Dockerfile собирает `./cmd/main.go` на `golang:1.24.6`, `go.mod` — `go 1.24.0`.
 - Текущие пути зашиты константами в `internal/repository.go:26-28` (`/var/www/owo/uploads`, `/var/www/owo/static`, `/var/www/owo/cache`); `renderer.go` использует `web/templates/*.html`, а `utils.go` — жёсткий список `/var/www/owo/templates/*.tmpl`; `README.md` уже документирует `PUBLIC_DIR`, но код его не читает; Dockerfile задаёт опечатку `PUBLIC_DIR=/var/www/owwo/shared`.
 - `docker-compose.yml` монтирует `./test/uploads`, `./web/static`, `./web/templates` в `/var/www/owo/{uploads,static,templates}`, Dockerfile копирует `web/static` и `web/templates` в те же `/var/www/owo/*`.
 - Существующие `test/uploads` — демо-контент, тесты на него не опираются: фикстуры кладутся в `testdata` пакета или создаются в `t.TempDir()`.

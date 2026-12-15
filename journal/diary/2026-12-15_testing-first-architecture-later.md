@@ -6,10 +6,11 @@ topics: [testing, ci, architecture, go]
 
 ## Что сделано
 
-- Ветка `refactor/test-coverage-ci` (от `master`, последний тег `v1.12.1`): исправлена vet-ошибка `internal/renderer.go:76` — удалён debug-вывод `fmt.Printf(file)` (non-constant format string в Go 1.24); `internal/renderer.go` — незакоммиченное изменение.
-- В `.github/workflows/release.yml`: триггер только `push` в `master`; добавлен job `test` (`actions/checkout@v4.3.1`, `actions/setup-go@v5` с `go-version-file: go.mod`, `go vet ./...`, `go test -race -coverprofile=coverage.out ./...`, выгрузка `coverage.out` через `actions/upload-artifact@v4` с `if-no-files-found: ignore`); job `release` получил `needs: test` и `if: github.event_name == 'push'`; `docker` остаётся `needs: release`. Файл — незакоммиченное изменение.
+- Ветка `refactor/test-coverage-ci` (от `master`, последний тег `v1.12.1`): исправлена vet-ошибка `internal/renderer.go:76` — удалён debug-вывод `fmt.Printf(file)` (non-constant format string в Go 1.24).
+- В `.github/workflows/release.yml`: триггер только `push` в `master`; job `test` (`actions/checkout@v4.3.1`, `actions/setup-go@v5` с `go-version-file: go.mod`, `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...`, гейт `total = 100.0%` через `go tool cover -func=coverage.out`, выгрузка `coverage.out` через `actions/upload-artifact@v4`); job `release` получил `needs: test` и `if: github.event_name == 'push'`; `docker` остаётся `needs: release`.
+- Написаны характеризующие тесты текущего поведения: `internal/transliterate_test.go`, `repository_test.go`, `handler_test.go`, `renderer_test.go`, `controller_test.go`, `utils`-кейсы в `renderer_test.go`, `cmd/main_test.go`; покрытие 100.0% statement по `cmd` и `internal`, `go test -race` зелёный. Для тестопригодности без смены поведения пути `UploadsDir`/`StaticDir`/`CacheDir` и `templatesDir` стали переменными, в `cmd/main.go` добавлены подменяемые `newRenderer`/`getServerPort`/`launchServer`/`rootMux`, в `controller.go` — `filepathRel` для проверки недостижимой ошибки `filepath.Rel`.
 - Попытка преждевременного архитектурного переезда откачена: созданные `internal/config/config.go` и `internal/content/{resource,classify,paths,meta,store}.go` удалены вместе с директориями; архитектурных изменений в коде не осталось.
-- План `journal/plans/2026-12-15_test-coverage-and-ci.md` переписан под новый порядок работ; в `journal/backlog/2026-12-15_architecture-target-structure.md` добавлен раздел «Решения (2026-12-15)». Подробности — в плане и backlog; контекст разбора — `journal/diary/2026-12-15_architecture-review-and-test-plan.md`. Коммитов не делали.
+- План `journal/plans/2026-12-15_test-coverage-and-ci.md` обновлён (фазы 1–7 выполнены, остался выпуск версии); в `journal/backlog/2026-12-15_architecture-target-structure.md` добавлен раздел «Решения (2026-12-15)». Коммиты: `5f353dd5` (CI job + vet-fix), `7013aed4` (журнал), поверх — коммит с тестами и CI-гейтом.
 
 ## Решения и причины
 
@@ -21,7 +22,8 @@ topics: [testing, ci, architecture, go]
 ## Проверки
 
 - `go vet ./...` — проходит.
-- `go test ./...` — проходит; у `github.com/iwwwanow/owo/cmd` и `github.com/iwwwanow/owo/internal` выводится `[no test files]`.
+- `go build ./...` — проходит.
+- `go test -race -coverprofile=coverage.out ./...` — зелёный, `cmd` и `internal` — 100.0% statements, `total: (statements) 100.0%`.
 - `grep -Rni '\bbeta\b' . --exclude-dir=.git` — совпадений нет.
 - Директории `internal/config` и `internal/content` отсутствуют после отката.
 
@@ -29,11 +31,10 @@ topics: [testing, ci, architecture, go]
 
 - Смешивание покрытия тестами с переносом пакетов привело к преждевременному архитектурному рефакторингу; правильный порядок — сначала тесты текущего кода, CI и релиз, затем отдельная ветка с breaking change.
 - В `internal/renderer.go` остались debug-выводы `fmt.Println("log on renderer")` и `fmt.Println("convertMDToHTML")` — в этой сессии не трогали.
-- Правки в коде и CI в ветке пока не закоммичены; журнальные файлы в `journal/` untracked/изменены и не закоммичены.
+- В `internal/controller.go` ветка ошибки `filepath.Rel` недостижима через `filepath.Walk`; она оставлена и покрыта через подменяемый `filepathRel`, чтобы не менять поведение и достичь 100% statement.
+- `archive/zip` буферизует запись через `bufio.Writer`, поэтому ошибка `zw.Create` в backup проявляется только при переполнении буфера на множестве файлов — кейс покрыт 300 файлами и падающим `ResponseWriter`.
 
 ## Остаток
 
-- Покрыть тестами текущий функционал `internal` и `cmd/main.go` до 100% statement: транслитерация/пути, классификация, `.meta`, ссылки, ресайз/кэш, сборка props/markdown/рендер, HTTP-роуты через httptest, `/backup`, `/cache/clear`, `cmd/main.go`; при необходимости — минимальная тестопригодность без смены архитектуры.
-- Добавить в job `test` `go build ./...` и порог 100% coverage по `go tool cover -func=coverage.out`.
-- Выпустить новую версию с тестами; затем отдельной веткой — архитектурный рефакторинг как breaking change (мажорный релиз).
+- Влить `refactor/test-coverage-ci` в `master` и запушить, чтобы semantic-release выпустил версию с тестами (фаза 8 плана); затем отдельной веткой — архитектурный рефакторинг как breaking change (мажорный релиз).
 - Отдельные задачи `backup-cache-hardening` и `swagger-api-docs` остаются в backlog.
