@@ -38,13 +38,14 @@ type resourceProps struct {
 }
 
 type pageProps struct {
-	Header          site.Header
-	Page            site.Page
-	Config          site.Config
-	Resource        resourceProps
-	Resources       []site.ChildResource
-	HiddenResources []site.ChildResource
-	Sections        []site.Section
+	Header           site.Header
+	Page             site.Page
+	Config           site.Config
+	Resource         resourceProps
+	Resources        []site.ChildResource
+	DemotedResources []site.ChildResource
+	HiddenResources  []site.ChildResource
+	Sections         []site.Section
 }
 
 func New(templatesDir string) (*Renderer, error) {
@@ -72,9 +73,10 @@ func (r *Renderer) RenderResourcePage(page site.PageData) (template.HTML, error)
 			HtmlContent: MarkdownToHTML(page.Resource.Markdown),
 			Content:     page.Resource.Content,
 		},
-		Resources:       page.Resources,
-		HiddenResources: page.HiddenResources,
-		Sections:        page.Sections,
+		Resources:        page.Resources,
+		DemotedResources: page.DemotedResources,
+		HiddenResources:  page.HiddenResources,
+		Sections:         page.Sections,
 	}
 
 	var buf bytes.Buffer

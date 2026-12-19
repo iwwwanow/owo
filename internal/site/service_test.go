@@ -247,7 +247,7 @@ func TestResourcePageContentPaths(t *testing.T) {
 			if props.Resource.Content != "raw" {
 				t.Errorf("Resource.Content = %q", props.Resource.Content)
 			}
-			if props.Resources == nil || props.HiddenResources == nil || props.Sections == nil {
+			if props.Resources == nil || props.DemotedResources == nil || props.HiddenResources == nil || props.Sections == nil {
 				t.Errorf("slices should be initialized: %+v", props)
 			}
 		})
@@ -308,6 +308,257 @@ func TestResourcePageHiddenItemsConfig(t *testing.T) {
 	}
 	if len(hiddenPage.HiddenResources) != 1 || hiddenPage.HiddenResources[0].Title != "child.txt" {
 		t.Fatalf("hidden page HiddenResources = %+v, want inherited child.txt", hiddenPage.HiddenResources)
+	}
+}
+
+func TestResourcePageNamingMarkersAndOrdering(t *testing.T) {
+	reader := &fakeReader{
+		resources: map[string]content.Resource{
+			"root": {Name: "root", Path: "root", Kind: content.KindDir},
+		},
+		children: map[string][]content.Resource{
+			"root": {
+				{Name: "!featured", Path: "root/!featured", Kind: content.KindDir},
+				{Name: "!link.link", Path: "root/!link.link", Kind: content.KindLink, LinkTarget: "target"},
+				{Name: "!top.txt", Path: "root/!top.txt", Kind: content.KindText},
+				{Name: "!.dotname", Path: "root/!.dotname", Kind: content.KindText},
+				{Name: "!folder", Path: "root/!folder", Kind: content.KindDir},
+				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: content.KindText},
+				{Name: "#link.link", Path: "root/#link.link", Kind: content.KindLink, LinkTarget: "target"},
+				{Name: "#old", Path: "root/#old", Kind: content.KindDir},
+				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
+				{Name: "a-folder", Path: "root/a-folder", Kind: content.KindDir},
+				{Name: "z-folder", Path: "root/z-folder", Kind: content.KindDir},
+				{Name: "alpha.txt", Path: "root/alpha.txt", Kind: content.KindText},
+				{Name: "zeta.txt", Path: "root/zeta.txt", Kind: content.KindText},
+			},
+		},
+	}
+
+	props := NewService(reader).ResourcePage("root", "host", Config{})
+
+	if len(props.Resources) != 9 {
+		t.Fatalf("Resources = %+v, want 9", props.Resources)
+	}
+	wantOrder := []struct {
+		title    string
+		path     string
+		id       string
+		isDir    bool
+		expanded bool
+		divider  bool
+	}{
+		{"featured", "root/%21featured", "card-root-%21featured", true, true, false},
+		{"link", "root/%21link.link", "card-root-%21link.link", false, true, false},
+		{"top.txt", "root/%21top.txt", "card-root-%21top.txt", false, true, false},
+		{".dotname", "root/%21.dotname", "card-root-%21.dotname", false, true, false},
+		{"folder", "root/%21folder", "card-root-%21folder", true, true, false},
+		{"a-folder", "root/a-folder", "card-root-a-folder", true, false, false},
+		{"z-folder", "root/z-folder", "card-root-z-folder", true, false, false},
+		{"alpha.txt", "root/alpha.txt", "card-root-alpha.txt", false, false, true},
+		{"zeta.txt", "root/zeta.txt", "card-root-zeta.txt", false, false, false},
+	}
+	for i, want := range wantOrder {
+		got := props.Resources[i]
+		if got.Title != want.title || got.Path != want.path || got.ID != want.id ||
+			got.IsDir != want.isDir || got.Expanded != want.expanded || got.DividerBefore != want.divider {
+			t.Errorf("Resources[%d] = %+v, want title=%q path=%q id=%q isDir=%v expanded=%v divider=%v",
+				i, got, want.title, want.path, want.id, want.isDir, want.expanded, want.divider)
+		}
+	}
+
+	if len(props.DemotedResources) != 3 {
+		t.Fatalf("DemotedResources = %+v, want 3", props.DemotedResources)
+	}
+	wantDemoted := []struct {
+		title string
+		path  string
+		id    string
+		isDir bool
+	}{
+		{"bottom.txt", "root/%23bottom.txt", "card-root-%23bottom.txt", false},
+		{"link", "root/%23link.link", "card-root-%23link.link", false},
+		{"old", "root/%23old", "card-root-%23old", true},
+	}
+	for i, want := range wantDemoted {
+		got := props.DemotedResources[i]
+		if got.Title != want.title || got.Path != want.path || got.ID != want.id || got.IsDir != want.isDir || got.Expanded {
+			t.Errorf("DemotedResources[%d] = %+v, want %+v", i, got, want)
+		}
+	}
+
+	if len(props.HiddenResources) != 1 || props.HiddenResources[0].Title != ".hidden" {
+		t.Fatalf("HiddenResources = %+v, want only .hidden", props.HiddenResources)
+	}
+}
+
+func TestResourcePageDividerOnlyBetweenDirsAndFiles(t *testing.T) {
+	reader := &fakeReader{
+		resources: map[string]content.Resource{
+			"files": {Name: "files", Path: "files", Kind: content.KindDir},
+			"dirs":  {Name: "dirs", Path: "dirs", Kind: content.KindDir},
+			"mixed": {Name: "mixed", Path: "mixed", Kind: content.KindDir},
+		},
+		children: map[string][]content.Resource{
+			"files": {
+				{Name: "b.txt", Path: "files/b.txt", Kind: content.KindText},
+				{Name: "a.txt", Path: "files/a.txt", Kind: content.KindText},
+			},
+			"dirs": {
+				{Name: "b", Path: "dirs/b", Kind: content.KindDir},
+				{Name: "a", Path: "dirs/a", Kind: content.KindDir},
+			},
+			"mixed": {
+				{Name: "dir", Path: "mixed/dir", Kind: content.KindDir},
+				{Name: "file.txt", Path: "mixed/file.txt", Kind: content.KindText},
+			},
+		},
+	}
+	service := NewService(reader)
+
+	files := service.ResourcePage("files", "host", Config{})
+	if len(files.Resources) != 2 || files.Resources[0].DividerBefore || files.Resources[1].DividerBefore {
+		t.Errorf("files-only dividers = %+v, want none", files.Resources)
+	}
+	dirs := service.ResourcePage("dirs", "host", Config{})
+	if len(dirs.Resources) != 2 || dirs.Resources[0].DividerBefore || dirs.Resources[1].DividerBefore {
+		t.Errorf("dirs-only dividers = %+v, want none", dirs.Resources)
+	}
+	mixed := service.ResourcePage("mixed", "host", Config{})
+	if len(mixed.Resources) != 2 || mixed.Resources[0].Title != "dir" || mixed.Resources[0].DividerBefore ||
+		mixed.Resources[1].Title != "file.txt" || !mixed.Resources[1].DividerBefore {
+		t.Errorf("mixed resources = %+v, want dir then file with divider", mixed.Resources)
+	}
+}
+
+func TestResourcePageSectionMarkersAndSeparation(t *testing.T) {
+	reader := &fakeReader{
+		resources: map[string]content.Resource{
+			"root": {Name: "root", Path: "root", Kind: content.KindDir},
+		},
+		children: map[string][]content.Resource{
+			"root": {
+				{Name: "_!x", Path: "root/_!x", Kind: content.KindDir},
+				{Name: "_plain", Path: "root/_plain", Kind: content.KindDir},
+				{Name: "plain.txt", Path: "root/plain.txt", Kind: content.KindText},
+			},
+			"root/_!x": {
+				{Name: ".skip.txt", Path: "root/_!x/.skip.txt", Kind: content.KindText},
+				{Name: "!boost.txt", Path: "root/_!x/!boost.txt", Kind: content.KindText},
+				{Name: "#demote.txt", Path: "root/_!x/#demote.txt", Kind: content.KindText},
+				{Name: "sub", Path: "root/_!x/sub", Kind: content.KindDir},
+				{Name: "note.txt", Path: "root/_!x/note.txt", Kind: content.KindText},
+			},
+			"root/_plain": {},
+		},
+	}
+
+	props := NewService(reader).ResourcePage("root", "host", Config{})
+	if len(props.Sections) != 2 {
+		t.Fatalf("Sections = %+v, want 2", props.Sections)
+	}
+	section := props.Sections[0]
+	if section.Label != "!x" {
+		t.Errorf("section.Label = %q, want !x", section.Label)
+	}
+	if len(section.Resources) != 3 {
+		t.Fatalf("section.Resources = %+v, want 3", section.Resources)
+	}
+	if got := section.Resources[0]; got.Title != "boost.txt" || !got.Expanded || got.DividerBefore {
+		t.Errorf("section boost = %+v", got)
+	}
+	if got := section.Resources[1]; got.Title != "sub" || !got.IsDir || got.Expanded || got.DividerBefore {
+		t.Errorf("section dir = %+v", got)
+	}
+	if got := section.Resources[2]; got.Title != "note.txt" || !got.DividerBefore || got.Expanded {
+		t.Errorf("section file = %+v", got)
+	}
+	if len(section.Demoted) != 1 || section.Demoted[0].Title != "demote.txt" {
+		t.Fatalf("section.Demoted = %+v, want demote.txt", section.Demoted)
+	}
+	plain := props.Sections[1]
+	if len(plain.Resources) != 0 || plain.Demoted == nil || len(plain.Demoted) != 0 {
+		t.Errorf("plain section = %+v, want empty initialized slices", plain)
+	}
+	if len(props.Resources) != 1 || props.Resources[0].Title != "plain.txt" {
+		t.Fatalf("page Resources = %+v, want plain.txt", props.Resources)
+	}
+}
+
+func TestResourcePageUnderscoreMovesDemotedAndResetsExpanded(t *testing.T) {
+	reader := &fakeReader{
+		resources: map[string]content.Resource{
+			"root": {Name: "_root", Path: "root", Kind: content.KindDir},
+		},
+		children: map[string][]content.Resource{
+			"root": {
+				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
+				{Name: "!top.txt", Path: "root/!top.txt", Kind: content.KindText},
+				{Name: "note.txt", Path: "root/note.txt", Kind: content.KindText},
+				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: content.KindText},
+			},
+		},
+	}
+
+	props := NewService(reader).ResourcePage("root", "host", Config{})
+	if len(props.Resources) != 0 || len(props.DemotedResources) != 0 {
+		t.Fatalf("visible lists = %+v / %+v, want empty", props.Resources, props.DemotedResources)
+	}
+	if len(props.HiddenResources) != 4 {
+		t.Fatalf("HiddenResources = %+v, want 4", props.HiddenResources)
+	}
+	want := []struct {
+		title    string
+		expanded bool
+	}{
+		{".hidden", false},
+		{"top.txt", false},
+		{"note.txt", false},
+		{"bottom.txt", false},
+	}
+	for i, w := range want {
+		if got := props.HiddenResources[i]; got.Title != w.title || got.Expanded != w.expanded {
+			t.Errorf("HiddenResources[%d] = %+v, want title=%q expanded=%v", i, got, w.title, w.expanded)
+		}
+	}
+}
+
+func TestResourcePageMarkersWithHideItems(t *testing.T) {
+	reader := &fakeReader{
+		resources: map[string]content.Resource{
+			"root": {Name: "root", Path: "root", Kind: content.KindDir},
+		},
+		children: map[string][]content.Resource{
+			"root": {
+				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
+				{Name: "!top.txt", Path: "root/!top.txt", Kind: content.KindText},
+				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: content.KindText},
+				{Name: "plain.txt", Path: "root/plain.txt", Kind: content.KindText},
+			},
+		},
+	}
+	service := NewService(reader)
+
+	shown := service.ResourcePage("root", "host", Config{HideItems: false})
+	if len(shown.HiddenResources) != 1 || shown.HiddenResources[0].Title != ".hidden" {
+		t.Fatalf("HideItems false HiddenResources = %+v", shown.HiddenResources)
+	}
+	if len(shown.Resources) != 2 || shown.Resources[0].Title != "top.txt" || shown.Resources[1].Title != "plain.txt" {
+		t.Fatalf("HideItems false Resources = %+v", shown.Resources)
+	}
+	if len(shown.DemotedResources) != 1 || shown.DemotedResources[0].Title != "bottom.txt" {
+		t.Fatalf("HideItems false DemotedResources = %+v", shown.DemotedResources)
+	}
+
+	hidden := service.ResourcePage("root", "host", Config{HideItems: true})
+	if len(hidden.HiddenResources) != 0 {
+		t.Fatalf("HideItems true HiddenResources = %+v, want empty", hidden.HiddenResources)
+	}
+	if len(hidden.Resources) != 2 || hidden.Resources[0].Title != "top.txt" || hidden.Resources[1].Title != "plain.txt" {
+		t.Fatalf("HideItems true Resources = %+v", hidden.Resources)
+	}
+	if len(hidden.DemotedResources) != 1 || hidden.DemotedResources[0].Title != "bottom.txt" {
+		t.Fatalf("HideItems true DemotedResources = %+v", hidden.DemotedResources)
 	}
 }
 

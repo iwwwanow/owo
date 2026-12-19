@@ -122,6 +122,98 @@ func TestRenderResourcePage(t *testing.T) {
 			t.Errorf("rendered page missing %q\n%s", want, page)
 		}
 	}
+	if strings.Contains(page, `<hr text="footer" />`) {
+		t.Errorf("rendered page without files has unexpected divider\n%s", page)
+	}
+}
+
+func TestRenderResourcePageNamingMarkers(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	props := site.PageData{
+		Resources: []site.ChildResource{
+			{ID: "card-boost", Path: "%21boost.txt", Title: "boost.txt", Expanded: true},
+			{ID: "card-dir", Path: "dir", Title: "dir", IsDir: true},
+			{ID: "card-file", Path: "file.txt", Title: "file.txt", DividerBefore: true},
+		},
+		DemotedResources: []site.ChildResource{
+			{ID: "card-demoted", Path: "%23old.txt", Title: "old.txt"},
+		},
+		HiddenResources: []site.ChildResource{
+			{ID: "card-hidden", Path: ".hidden", Title: ".hidden"},
+		},
+		Sections: []site.Section{
+			{
+				Label: "Section",
+				Slug:  "section",
+				Resources: []site.ChildResource{
+					{ID: "card-sdir", Path: "sdir", Title: "sdir", IsDir: true},
+					{ID: "card-sfile", Path: "sfile.txt", Title: "sfile.txt", DividerBefore: true},
+				},
+				Demoted: []site.ChildResource{
+					{ID: "card-sdemoted", Path: "%23sold.txt", Title: "sold.txt"},
+				},
+			},
+		},
+	}
+
+	out, err := renderer.RenderResourcePage(props)
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	for _, want := range []string{
+		`<a id="card-boost" class="card__wrapper border_light card--span-2" href="/%21boost.txt">`,
+		`<a id="card-dir" class="card__wrapper border_light" href="/dir">`,
+		`<a id="card-file" class="card__wrapper border_light" href="/file.txt">`,
+		`id="grid-demoted" class="grid grid--hidden"`,
+		`<a id="card-demoted" class="card__wrapper border_light" href="/%23old.txt">`,
+		`id="grid-section-demoted" class="grid grid--hidden"`,
+		`<a id="card-sdemoted" class="card__wrapper border_light" href="/%23sold.txt">`,
+		`id="grid-hidden" class="grid grid--hidden"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered page missing %q\n%s", want, page)
+		}
+	}
+	if got := strings.Count(page, `<hr text="footer" />`); got != 2 {
+		t.Errorf("divider count = %d, want 2\n%s", got, page)
+	}
+	if strings.Index(page, `id="grid-section"`) > strings.Index(page, `id="grid-demoted"`) ||
+		strings.Index(page, `id="grid-demoted"`) > strings.Index(page, `id="grid-hidden"`) {
+		t.Errorf("grid order wrong: section/demoted/hidden\n%s", page)
+	}
+	dirIndex := strings.Index(page, `id="card-dir"`)
+	fileIndex := strings.Index(page, `id="card-file"`)
+	dividerIndex := strings.Index(page[dirIndex:fileIndex], `<hr text="footer" />`)
+	if dividerIndex < 0 {
+		t.Errorf("missing divider between directory and file\n%s", page)
+	}
+}
+
+func TestRenderResourcePageOnlyDemoted(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderer.RenderResourcePage(site.PageData{
+		DemotedResources: []site.ChildResource{{ID: "card-demoted", Path: "%23old.txt", Title: "old.txt"}},
+	})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	if strings.Contains(page, `id="grid-common"`) {
+		t.Errorf("only-demoted page should not render grid-common\n%s", page)
+	}
+	if !strings.Contains(page, `id="grid-demoted" class="grid grid--hidden"`) ||
+		!strings.Contains(page, `id="card-demoted"`) {
+		t.Errorf("only-demoted page missing demoted grid/card\n%s", page)
+	}
 }
 
 func TestRenderResourcePageConfigTemplate(t *testing.T) {
