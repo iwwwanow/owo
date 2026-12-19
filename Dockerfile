@@ -10,7 +10,7 @@ WORKDIR /app
 RUN apk add --no-cache \
 	git \
 	openssh \
-	&& echo "root:root" | chpasswd \
+	tini \
 	&& mkdir -p /var/run/sshd \
 	&& mkdir -p /root/.ssh \
 	&& chmod 700 /root/.ssh
@@ -46,4 +46,4 @@ ENV PORT=8080 \
 # VOLUME ["/var/www/owo/shared"]
 
 # CMD ["sh", "-c", "/usr/sbin/sshd -D & /app/server"]
-ENTRYPOINT ["/entrypoint.sh"]
+ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
