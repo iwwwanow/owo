@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [security, backup, cache, http]
 ---
 # 2026-12-19 — hardening /backup и /cache/clear
@@ -8,15 +8,15 @@ topics: [security, backup, cache, http]
 
 ## Порядок работ
 
-1. [ ] Создать ветку от свежего `master` — `git fetch origin && git switch -c fix/backup-cache-hardening origin/master`; приёмка: ветка от `origin/master`, в ней только план и ссылка в мастер-плане.
-2. [ ] Добавить env защиты и лимитов в конфиг с валидацией — `go test ./internal/config`; приёмка: `ADMIN_TOKEN`, `BACKUP_MAX_BYTES`, `BACKUP_MAX_FILES` читаются, невалидные значения дают ошибку старта, 100% coverage.
-3. [ ] Закрыть `/backup` и `/cache/clear` Bearer-токеном и ограничить методы — `go test ./internal/server`; приёмка: без/с неверным токеном 401, при незаданном `ADMIN_TOKEN` 404, неверный метод и `HEAD /backup` 405, 100% coverage.
-4. [ ] Пересоздавать `CACHE_DIR` после очистки — `go test ./internal/imagecache ./internal/server`; приёмка: после `POST /cache/clear` каталог существует и пуст, ответ 204, ошибка 500.
-5. [ ] Ввести лимиты `/backup`: размер, число файлов, один параллельный архив — `go test ./internal/server`; приёмка: сверх лимита 413, параллельный запрос 429, валидный архив содержит файлы.
-6. [ ] Учесть `WriteTimeout` сервера для длинного `/backup` — `go test ./internal/server`; приёмка: дедлайн записи продлевается только на время ответа `/backup`, `ErrNotSupported` в тестах не ломает обработчик.
-7. [ ] Обновить контейнерный smoke и документацию — `bash -n scripts/smoke-container.sh`; приёмка: smoke с `ADMIN_TOKEN` качает `/backup` и очищает кэш, без токена получает 401, `README.md`/`CLAUDE.md` обновлены.
-8. [ ] Прогнать Go-проверки, сборку образа и smoke — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./... && docker build -t owo . && ./scripts/smoke-container.sh owo:latest`; приёмка: всё зелёное, `total: (statements) 100.0%`.
-9. [ ] Обновить журнал, влить ветку в `master` и запушить — `git status`; приёмка: backlog и дневник обновлены, ссылка на план в мастер-плане есть, `origin/master` актуален, CI зелёный.
+1. [x] Создать ветку от свежего `master` — `git fetch origin && git switch -c fix/backup-cache-hardening origin/master`; приёмка: ветка от `origin/master`, в ней только план и ссылка в мастер-плане.
+2. [x] Добавить env защиты и лимитов в конфиг с валидацией — `go test ./internal/config`; приёмка: `ADMIN_TOKEN`, `BACKUP_MAX_BYTES`, `BACKUP_MAX_FILES` читаются, невалидные значения дают ошибку старта, 100% coverage.
+3. [x] Закрыть `/backup` и `/cache/clear` Bearer-токеном и ограничить методы — `go test ./internal/server`; приёмка: без/с неверным токеном 401, при незаданном `ADMIN_TOKEN` 404, неверный метод и `HEAD /backup` 405, 100% coverage.
+4. [x] Пересоздавать `CACHE_DIR` после очистки — `go test ./internal/imagecache ./internal/server`; приёмка: после `POST /cache/clear` каталог существует и пуст, ответ 204, ошибка 500.
+5. [x] Ввести лимиты `/backup`: размер, число файлов, один параллельный архив — `go test ./internal/server`; приёмка: сверх лимита 413, параллельный запрос 429, валидный архив содержит файлы.
+6. [x] Учесть `WriteTimeout` сервера для длинного `/backup` — `go test ./internal/server`; приёмка: дедлайн записи продлевается только на время ответа `/backup`, `ErrNotSupported` в тестах не ломает обработчик.
+7. [x] Обновить контейнерный smoke и документацию — `bash -n scripts/smoke-container.sh`; приёмка: smoke с `ADMIN_TOKEN` качает `/backup` и очищает кэш, без токена получает 401, `README.md`/`CLAUDE.md` обновлены.
+8. [x] Прогнать Go-проверки, сборку образа и smoke — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./... && docker build -t owo . && ./scripts/smoke-container.sh owo:latest`; приёмка: всё зелёное, `total: (statements) 100.0%`.
+9. [x] Обновить журнал, влить ветку в `master` и запушить — `git status`; приёмка: backlog и дневник обновлены, ссылка на план в мастер-плане есть, `origin/master` актуален, CI зелёный.
 
 ## Цель и приёмка
 
