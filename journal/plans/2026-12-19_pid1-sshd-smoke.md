@@ -15,7 +15,7 @@ topics: [docker, sshd, sftp, stability]
 5. [x] Добавить контейнерный smoke-скрипт — `bash -n scripts/smoke-container.sh`; приёмка: скрипт проверяет HTTP, SSH/SFTP по ключу, host keys, зомби и перезапуск, создаёт и удаляет временные ключи/каталоги.
 6. [x] Прогнать Go-проверки и сборку образа — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./... && docker build -t owo .`; приёмка: всё зелёное, `total: (statements) 100.0%`.
 7. [x] Прогнать smoke образа — `./scripts/smoke-container.sh owo:latest`; приёмка: все проверки smoke зелёные, тестовые контейнеры и временные файлы удалены.
-8. [ ] Обновить журнал, влить ветку в `master` и запушить — `git status`; приёмка: backlog и дневник обновлены, ссылка на план в мастер-плане есть, `origin/master` актуален, CI зелёный.
+8. [x] Обновить журнал, влить ветку в `master` и запушить — `git status`; приёмка: backlog и дневник обновлены, ссылка на план в мастер-плане есть, `origin/master` актуален, CI зелёный.
 
 ## Цель и приёмка
 
