@@ -66,6 +66,21 @@ uploads/
         └── cover.jpg     # directory cover image
 ```
 
+## Uploads config
+
+Optional `config.json`, `config.yaml`, or `config.yml` in the root of `PUBLIC_DIR` controls global behavior. If several exist, the first in order `config.json` > `config.yaml` > `config.yml` is used. Config files are not shown as cards in the root listing.
+
+```yaml
+# config.yaml
+hide-items: true
+```
+
+| Key | Default | Description |
+|---|---|---|
+| `hide-items` | `false` | Do not render `.`-prefixed resources in the hidden resources block |
+
+Only the kebab-case key `hide-items` is accepted; unknown keys and wrong value types are config errors. A missing or empty config uses defaults. On a parse or validation error the server logs a warning and serves pages with defaults; edits apply on the next request without a restart. The effective config is available to page templates as `.Config`; default templates do not render it.
+
 ## URL and query parameters
 
 | URL pattern | Description |

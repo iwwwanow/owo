@@ -51,6 +51,9 @@ func (s *Store) Children(resource Resource) []Resource {
 
 	var children []Resource
 	for _, entry := range entries {
+		if resource.Path == "" && IsConfigFile(entry.Name()) {
+			continue
+		}
 		childResourcePath := filepath.Join(resource.Path, entry.Name())
 		child := s.Resource(childResourcePath)
 

@@ -100,7 +100,7 @@ func TestResourcePageBuildsProps(t *testing.T) {
 	}
 
 	service := NewService(reader)
-	props := service.ResourcePage("docs", "example.com:8080")
+	props := service.ResourcePage("docs", "example.com:8080", Config{})
 
 	if props.Header.Title != "example.com:8080" {
 		t.Errorf("Header.Title = %q", props.Header.Title)
@@ -187,7 +187,7 @@ func TestResourcePageRootUnderscoreMovesResourcesToHidden(t *testing.T) {
 		},
 	}
 
-	props := NewService(reader).ResourcePage("root", "host")
+	props := NewService(reader).ResourcePage("root", "host", Config{})
 	if len(props.Resources) != 0 {
 		t.Errorf("Resources = %+v, want empty", props.Resources)
 	}
@@ -214,7 +214,7 @@ func TestResourcePageMarkdownReadError(t *testing.T) {
 		readErrors: map[string]error{"missing.md": errors.New("read failed")},
 	}
 
-	props := NewService(reader).ResourcePage("docs", "host")
+	props := NewService(reader).ResourcePage("docs", "host", Config{})
 	if props.Resource.Type != "html" {
 		t.Errorf("Resource.Type = %q, want html", props.Resource.Type)
 	}
@@ -237,7 +237,7 @@ func TestResourcePageContentPaths(t *testing.T) {
 				},
 			}
 
-			props := NewService(reader).ResourcePage("dir", "host")
+			props := NewService(reader).ResourcePage("dir", "host", Config{})
 			if props.Resource.Type != string(kind) {
 				t.Errorf("Resource.Type = %q, want %q", props.Resource.Type, kind)
 			}
@@ -254,6 +254,63 @@ func TestResourcePageContentPaths(t *testing.T) {
 	}
 }
 
+func TestResourcePageHiddenItemsConfig(t *testing.T) {
+	reader := &fakeReader{
+		resources: map[string]content.Resource{
+			"root":        {Name: "root", Path: "root", Kind: content.KindDir},
+			"hidden-page": {Name: "_hidden", Path: "hidden-page", Kind: content.KindDir},
+		},
+		children: map[string][]content.Resource{
+			"root": {
+				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
+				{Name: "note.txt", Path: "root/note.txt", Kind: content.KindText},
+				{
+					Name: "_section",
+					Path: "root/_section",
+					Kind: content.KindDir,
+				},
+			},
+			"root/_section": {
+				{Name: ".grandchild", Path: "root/_section/.grandchild", Kind: content.KindText},
+				{Name: "visible.txt", Path: "root/_section/visible.txt", Kind: content.KindText},
+			},
+			"hidden-page": {
+				{Name: ".dot.txt", Path: "hidden-page/.dot.txt", Kind: content.KindText},
+				{Name: "child.txt", Path: "hidden-page/child.txt", Kind: content.KindText},
+			},
+		},
+	}
+
+	service := NewService(reader)
+
+	props := service.ResourcePage("root", "host", Config{HideItems: true})
+	if !props.Config.HideItems {
+		t.Fatalf("PageData.Config = %+v, want HideItems true", props.Config)
+	}
+	if len(props.HiddenResources) != 0 {
+		t.Fatalf("HiddenResources = %+v, want empty", props.HiddenResources)
+	}
+	for _, resource := range props.Resources {
+		if resource.Title == ".hidden" {
+			t.Fatalf("dot child leaked into Resources: %+v", props.Resources)
+		}
+	}
+	if len(props.Sections) != 1 || len(props.Sections[0].Resources) != 1 {
+		t.Fatalf("Sections = %+v, want one section with one resource", props.Sections)
+	}
+	if props.Sections[0].Resources[0].Title != "visible.txt" {
+		t.Fatalf("section resources = %+v", props.Sections[0].Resources)
+	}
+
+	hiddenPage := service.ResourcePage("hidden-page", "host", Config{HideItems: true})
+	if len(hiddenPage.Resources) != 0 {
+		t.Fatalf("hidden page Resources = %+v, want empty", hiddenPage.Resources)
+	}
+	if len(hiddenPage.HiddenResources) != 1 || hiddenPage.HiddenResources[0].Title != "child.txt" {
+		t.Fatalf("hidden page HiddenResources = %+v, want inherited child.txt", hiddenPage.HiddenResources)
+	}
+}
+
 func TestResourcePageTextContent(t *testing.T) {
 	reader := &fakeReader{
 		resources: map[string]content.Resource{
@@ -266,7 +323,7 @@ func TestResourcePageTextContent(t *testing.T) {
 		},
 	}
 
-	props := NewService(reader).ResourcePage("plain", "host")
+	props := NewService(reader).ResourcePage("plain", "host", Config{})
 	if props.Resource.Type != string(content.KindText) {
 		t.Errorf("Resource.Type = %q", props.Resource.Type)
 	}

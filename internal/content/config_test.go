@@ -1,0 +1,198 @@
+package content
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestStoreConfigDefaultsAndPriority(t *testing.T) {
+	store, root := setupStore(t)
+
+	cfg, err := store.Config()
+	if err != nil {
+		t.Fatalf("Config with no files error: %v", err)
+	}
+	if cfg != DefaultConfig() {
+		t.Fatalf("Config with no files = %+v, want defaults", cfg)
+	}
+
+	writeTestFile(t, filepath.Join(root, ConfigFileYML), "hide-items: true\n")
+	cfg, err = store.Config()
+	if err != nil {
+		t.Fatalf("Config yml error: %v", err)
+	}
+	if !cfg.HideItems {
+		t.Fatal("Config yml HideItems = false, want true")
+	}
+
+	writeTestFile(t, filepath.Join(root, ConfigFileYAML), "hide-items: false\n")
+	cfg, err = store.Config()
+	if err != nil {
+		t.Fatalf("Config yaml error: %v", err)
+	}
+	if cfg.HideItems {
+		t.Fatal("Config yaml should override yml, HideItems = true")
+	}
+
+	writeTestFile(t, filepath.Join(root, ConfigFileJSON), `{"hide-items": true}`)
+	cfg, err = store.Config()
+	if err != nil {
+		t.Fatalf("Config json error: %v", err)
+	}
+	if !cfg.HideItems {
+		t.Fatal("Config json should override yaml, HideItems = false")
+	}
+}
+
+func TestStoreConfigReadErrors(t *testing.T) {
+	t.Run("config path is directory", func(t *testing.T) {
+		store, root := setupStore(t)
+		if err := os.Mkdir(filepath.Join(root, ConfigFileJSON), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeTestFile(t, filepath.Join(root, ConfigFileYAML), "hide-items: true\n")
+
+		cfg, err := store.Config()
+		if err == nil || !strings.Contains(err.Error(), "read config.json") {
+			t.Fatalf("Config error = %v, want read config.json error", err)
+		}
+		if cfg != DefaultConfig() {
+			t.Fatalf("Config = %+v, want defaults", cfg)
+		}
+	})
+
+	t.Run("stat permission error", func(t *testing.T) {
+		store, root := setupStore(t)
+		if err := os.Chmod(root, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+
+		cfg, err := store.Config()
+		if err == nil || !strings.Contains(err.Error(), "stat config.json") {
+			t.Fatalf("Config error = %v, want stat config.json error", err)
+		}
+		if cfg != DefaultConfig() {
+			t.Fatalf("Config = %+v, want defaults", cfg)
+		}
+		if err := os.Chmod(root, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestStoreConfigParseErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		file string
+		data string
+	}{
+		{"json syntax", ConfigFileJSON, `{"hide-items":`},
+		{"json unknown camel case", ConfigFileJSON, `{"hideItems": true}`},
+		{"json unknown capitalized case", ConfigFileJSON, `{"Hide-Items": true}`},
+		{"json unknown upper case", ConfigFileJSON, `{"HIDE-ITEMS": true}`},
+		{"json unknown snake case", ConfigFileJSON, `{"hide_items": true}`},
+		{"json unknown show hidden", ConfigFileJSON, `{"show-hidden-resources": false}`},
+		{"json wrong type", ConfigFileJSON, `{"hide-items": "yes"}`},
+		{"json multiple values", ConfigFileJSON, `{"hide-items": true} {"hide-items": false}`},
+		{"json trailing garbage", ConfigFileJSON, `{"hide-items": true} nope`},
+		{"yaml unknown camel case", ConfigFileYAML, "hideItems: true\n"},
+		{"yaml unknown snake case", ConfigFileYAML, "hide_items: true\n"},
+		{"yaml unknown show hidden", ConfigFileYAML, "show-hidden-resources: false\n"},
+		{"yaml wrong type int", ConfigFileYAML, "hide-items: 2\n"},
+		{"yaml duplicate key", ConfigFileYAML, "hide-items: true\nhide-items: false\n"},
+		{"yaml syntax", ConfigFileYAML, "hide-items: [\n"},
+		{"yaml multiple documents", ConfigFileYAML, "hide-items: true\n---\nhide-items: false\n"},
+		{"yaml second document error", ConfigFileYML, "hide-items: true\n---\n[\n"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, root := setupStore(t)
+			writeTestFile(t, filepath.Join(root, tc.file), tc.data)
+
+			cfg, err := store.Config()
+			if err == nil {
+				t.Fatalf("Config(%s) expected error", tc.name)
+			}
+			if !strings.Contains(err.Error(), "parse "+tc.file) {
+				t.Fatalf("Config(%s) error = %v, want parse %s", tc.name, err, tc.file)
+			}
+			if cfg != DefaultConfig() {
+				t.Fatalf("Config(%s) = %+v, want defaults", tc.name, cfg)
+			}
+		})
+	}
+}
+
+func TestStoreConfigEmptyAndFalse(t *testing.T) {
+	cases := []struct {
+		name string
+		file string
+		data string
+	}{
+		{"empty json", ConfigFileJSON, ""},
+		{"whitespace json", ConfigFileJSON, " \n\t"},
+		{"empty yaml", ConfigFileYAML, ""},
+		{"whitespace yml", ConfigFileYML, " \n"},
+		{"json false", ConfigFileJSON, `{"hide-items": false}`},
+		{"yaml false", ConfigFileYAML, "hide-items: false\n"},
+		{"yml empty object", ConfigFileYML, "{}\n"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, root := setupStore(t)
+			writeTestFile(t, filepath.Join(root, tc.file), tc.data)
+
+			cfg, err := store.Config()
+			if err != nil {
+				t.Fatalf("Config(%s) error: %v", tc.name, err)
+			}
+			if cfg != DefaultConfig() {
+				t.Fatalf("Config(%s) = %+v, want defaults", tc.name, cfg)
+			}
+		})
+	}
+}
+
+func TestParseConfigUnsupportedFormat(t *testing.T) {
+	if _, err := parseConfig("config.toml", []byte("hide-items = true")); err == nil {
+		t.Fatal("parseConfig unsupported expected error")
+	}
+}
+
+func TestStoreChildrenSkipsRootConfigFiles(t *testing.T) {
+	store, root := setupStore(t)
+	writeTestFile(t, filepath.Join(root, ConfigFileJSON), `{}`)
+	writeTestFile(t, filepath.Join(root, ConfigFileYAML), "{}")
+	if err := os.Mkdir(filepath.Join(root, ConfigFileYML), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, filepath.Join(root, "plain.txt"), "plain")
+	writeTestFile(t, filepath.Join(root, "sub", ConfigFileJSON), `{}`)
+
+	rootChildren := store.Children(store.Resource(""))
+	if len(rootChildren) != 2 {
+		t.Fatalf("root children = %+v, want plain.txt and sub", rootChildren)
+	}
+	rootNames := map[string]bool{}
+	for _, child := range rootChildren {
+		rootNames[child.Name] = true
+	}
+	if !rootNames["plain.txt"] || !rootNames["sub"] {
+		t.Fatalf("root children = %+v, want plain.txt and sub without config files", rootChildren)
+	}
+	for _, name := range ConfigFileNames {
+		if rootNames[name] {
+			t.Fatalf("root children include config file %q: %+v", name, rootChildren)
+		}
+	}
+
+	subChildren := store.Children(store.Resource("sub"))
+	if len(subChildren) != 1 || subChildren[0].Name != ConfigFileJSON {
+		t.Fatalf("sub children = %+v, want nested config.json", subChildren)
+	}
+}

@@ -24,11 +24,11 @@ func NewService(reader Reader) *Service {
 	return &Service{reader: reader}
 }
 
-func (s *Service) ResourcePage(resourcePath, hostName string) PageData {
+func (s *Service) ResourcePage(resourcePath, hostName string, config Config) PageData {
 	resource := s.reader.Resource(resourcePath)
 	children := s.reader.Children(resource)
 
-	props := PageData{}
+	props := PageData{Config: config}
 	props.Header.Title = hostName
 	s.mapData(&props, resource, children)
 	return props
@@ -63,7 +63,9 @@ func (s *Service) mapData(props *PageData, resource content.Resource, children [
 
 		switch {
 		case strings.HasPrefix(child.Name, "."):
-			props.HiddenResources = append(props.HiddenResources, childProps)
+			if !props.Config.HideItems {
+				props.HiddenResources = append(props.HiddenResources, childProps)
+			}
 
 		case strings.HasPrefix(child.Name, "_") && child.Kind == content.KindDir:
 			grandchildren := s.reader.Children(child)
