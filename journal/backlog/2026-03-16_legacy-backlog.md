@@ -1,8 +1,10 @@
 ---
-status: open
+status: dropped
 topics: [legacy, backlog]
 ---
 # 2026-03-16 — Старый бэклог (чеклист)
+
+> Устарел: актуальные пункты сведены в таблицу `journal/plans/2026-12-15_backlog-implementation-roadmap.md`; не поддерживать и не дополнять.
 
 - [ ] username.owo.ru - бесплатный домент с лимитом на хранение
 

@@ -1,5 +1,7 @@
 # owo — планирование
 
+> Основной план реализации: `journal/plans/2026-12-15_backlog-implementation-roadmap.md` (P0 → P4). Устаревшие `journal/backlog/2026-03-16_legacy-backlog.md` и `journal/plans/2026-04-01_roadmap-v2.md` помечены `dropped` и сведены в него.
+
 - [ ] meta preview
 
 ## CI/CD и деплой
@@ -9,7 +11,8 @@
 - [ ] telegram-уведомления при релизе
   - ref: https://github.com/pustovitDmytro/semantic-release-telegram
   - ref: https://github.com/skoropadas/semantic-release-telegram-bot
-- [ ] сформировать roadmap до v2
+- [x] сформировать roadmap до v2
+  - устаревший `journal/plans/2026-04-01_roadmap-v2.md` сведён в `journal/plans/2026-12-15_backlog-implementation-roadmap.md`
 - [ ] FEAT stage branch; stage subdomain
 
 ### Инфра / автообновление
@@ -66,7 +69,8 @@
 
 ## Изображения и медиа
 
-- [ ] urlParam для получения изображения в специфичном размере
+- [x] urlParam для получения изображения в специфичном размере
+  - реализовано: `?static&width=W&height=H` с кэшем в `imagecache`
 - [ ] кеширование изображений с периодической чисткой (раз в ~5 дней)
 - [ ] если в `.meta` не задана обложка — выбирать первую картинку из директории
 - [ ] FEAT cover для md, css и других файлов (nerd fonts / иконки)
