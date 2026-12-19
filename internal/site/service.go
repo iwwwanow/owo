@@ -55,43 +55,103 @@ func (s *Service) mapData(props *PageData, resource content.Resource, children [
 	}
 
 	props.Resources = []ChildResource{}
+	props.DemotedResources = []ChildResource{}
 	props.HiddenResources = []ChildResource{}
 	props.Sections = []Section{}
 
+	groups := newResourceGroups()
 	for _, child := range children {
-		childProps := toChildResource(child)
-
 		switch {
 		case strings.HasPrefix(child.Name, "."):
 			if !props.Config.HideItems {
-				props.HiddenResources = append(props.HiddenResources, childProps)
+				props.HiddenResources = append(props.HiddenResources, toChildResource(child))
 			}
 
 		case strings.HasPrefix(child.Name, "_") && child.Kind == content.KindDir:
-			grandchildren := s.reader.Children(child)
-			label := strings.TrimPrefix(child.Name, "_")
-			section := Section{
-				Label:     label,
-				Slug:      sectionSlug(label),
-				Resources: []ChildResource{},
-			}
-			for _, gc := range grandchildren {
+			subgroups := newResourceGroups()
+			for _, gc := range s.reader.Children(child) {
 				if strings.HasPrefix(gc.Name, ".") {
 					continue
 				}
-				section.Resources = append(section.Resources, toChildResource(gc))
+				subgroups.add(gc)
 			}
-			props.Sections = append(props.Sections, section)
+			label := strings.TrimPrefix(child.Name, "_")
+			props.Sections = append(props.Sections, Section{
+				Label:     label,
+				Slug:      sectionSlug(label),
+				Resources: subgroups.visible(),
+				Demoted:   subgroups.demoted,
+			})
 
 		default:
-			props.Resources = append(props.Resources, childProps)
+			groups.add(child)
 		}
 	}
+	props.Resources = groups.visible()
+	props.DemotedResources = groups.demoted
 
 	if strings.HasPrefix(resource.Name, "_") {
-		props.HiddenResources = append(props.HiddenResources, props.Resources...)
+		for _, item := range props.Resources {
+			item.Expanded = false
+			props.HiddenResources = append(props.HiddenResources, item)
+		}
+		props.HiddenResources = append(props.HiddenResources, props.DemotedResources...)
 		props.Resources = []ChildResource{}
+		props.DemotedResources = []ChildResource{}
 	}
+}
+
+type resourceGroups struct {
+	boosted []ChildResource
+	dirs    []ChildResource
+	files   []ChildResource
+	demoted []ChildResource
+}
+
+func newResourceGroups() *resourceGroups {
+	return &resourceGroups{
+		boosted: []ChildResource{},
+		dirs:    []ChildResource{},
+		files:   []ChildResource{},
+		demoted: []ChildResource{},
+	}
+}
+
+func (g *resourceGroups) add(resource content.Resource) {
+	switch {
+	case strings.HasPrefix(resource.Name, "!"):
+		child := toChildResource(resource)
+		child.Title = strings.TrimPrefix(child.Title, "!")
+		child.Expanded = true
+		g.boosted = append(g.boosted, child)
+	case strings.HasPrefix(resource.Name, "#"):
+		child := toChildResource(resource)
+		child.Title = strings.TrimPrefix(child.Title, "#")
+		g.demoted = append(g.demoted, child)
+	default:
+		child := toChildResource(resource)
+		if child.IsDir {
+			g.dirs = append(g.dirs, child)
+		} else {
+			g.files = append(g.files, child)
+		}
+	}
+}
+
+func (g *resourceGroups) visible() []ChildResource {
+	resources := make([]ChildResource, 0, len(g.boosted)+len(g.dirs)+len(g.files))
+	resources = append(resources, g.boosted...)
+	resources = append(resources, g.dirs...)
+	if len(g.files) == 0 {
+		return resources
+	}
+
+	files := append([]ChildResource(nil), g.files...)
+	if len(g.dirs) > 0 {
+		files[0].DividerBefore = true
+	}
+	resources = append(resources, files...)
+	return resources
 }
 
 func toChildResource(resource content.Resource) ChildResource {

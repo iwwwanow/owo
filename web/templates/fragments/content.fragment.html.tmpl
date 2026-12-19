@@ -24,6 +24,9 @@
       {{ template "hr" "resources" }}
 
       {{ range .Resources }}
+        {{ if .DividerBefore }}
+          {{ template "hr" "" }}
+        {{ end }}
         {{ template "card" . }}
       {{ end }}
     </div>
@@ -35,10 +38,29 @@
         {{ template "hr" .Label }}
 
         {{ range .Resources }}
+          {{ if .DividerBefore }}
+            {{ template "hr" "" }}
+          {{ end }}
           {{ template "card" . }}
         {{ end }}
       </div>
+
+      {{ if .Demoted }}
+        <div id="grid-{{ .Slug }}-demoted" class="grid grid--hidden">
+          {{ range .Demoted }}
+            {{ template "card" . }}
+          {{ end }}
+        </div>
+      {{ end }}
     {{ end }}
+  {{ end }}
+
+  {{ if .DemotedResources }}
+    <div id="grid-demoted" class="grid grid--hidden">
+      {{ range .DemotedResources }}
+        {{ template "card" . }}
+      {{ end }}
+    </div>
   {{ end }}
 
   {{ if .HiddenResources }}

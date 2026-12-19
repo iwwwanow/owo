@@ -21,19 +21,22 @@ type Resource struct {
 }
 
 type ChildResource struct {
-	ID           string
-	Path         string
-	Title        string
-	Description  string
-	Cover        string
-	CoverIsVideo bool
-	IsDir        bool
+	ID            string
+	Path          string
+	Title         string
+	Description   string
+	Cover         string
+	CoverIsVideo  bool
+	IsDir         bool
+	Expanded      bool
+	DividerBefore bool
 }
 
 type Section struct {
 	Label     string
 	Slug      string
 	Resources []ChildResource
+	Demoted   []ChildResource
 }
 
 type Config struct {
@@ -41,11 +44,12 @@ type Config struct {
 }
 
 type PageData struct {
-	Header          Header
-	Page            Page
-	Config          Config
-	Resource        Resource
-	Resources       []ChildResource
-	HiddenResources []ChildResource
-	Sections        []Section
+	Header           Header
+	Page             Page
+	Config           Config
+	Resource         Resource
+	Resources        []ChildResource
+	DemotedResources []ChildResource
+	HiddenResources  []ChildResource
+	Sections         []Section
 }
