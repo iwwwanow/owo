@@ -10,7 +10,7 @@ topics: [config, uploads, content, site, http]
 - Создан дочерний план `journal/plans/2026-12-19_uploads-config.md` через `log-work-plan` без `master` (строка `Мастер-план: journal/plans/2026-12-19.master.owo-backlog-implementation.md (пункт 4)`, в пункт 4 мастер-плана добавлена ссылка `План: journal/plans/2026-12-19_uploads-config.md`, чекбокс `[ ]` не тронут). План прошёл 2 раунда `plan-reviewer`: раунд 1 «готов с правками» (семантика `_`-страниц при `hide-items: true`, пустой конфиг/EOF, нечитаемый приоритетный файл без fallback, обязательные теги `json`/`yaml`, риск прямого `/config.json`, `git switch master` перед merge, пометка о незакоммиченных файлах), раунд 2 «готов с правками» → исправлены статус рабочего дерева, superseded-формулировка ключей мастер-плана, stat-приоритет и тесты; вердикт «готов». Отклонено утверждение раунда 1 о том, что план/заметка уже закоммичены (проверено `git status`: `M` мастер-план, `??` план и заметка).
 - Из истории: в удалённом `journal/planning.md` (коммит `c1e22b29^`) было уточнение `config on page (отображать текущие настройки)`; старый `docs/dev.md` содержал только пункты чеклиста, других деталей нет.
 - По `@log-backlog` создана заметка `journal/backlog/2026-12-19_uploads-config-error-notification.md` (`status: open`): оповещение владельца об ошибках конфига uploads (идея — показывать при входе в админку) вынесено в отдельную фичу; до неё сервер при ошибке конфига работает с defaults и пишет `slog` warning.
-- Ветка `feat/uploads-config` от свежего `origin/master`; коммиты: `fa468900 docs(journal): add uploads config plan`, `2581cbbc feat(config): read uploads root config and hide-items flag`.
+- Ветка `feat/uploads-config` от свежего `origin/master`; коммиты: `fa468900 docs(journal): add uploads config plan`, `2581cbbc feat(config): read uploads root config and hide-items flag`, `eb2d5f77 docs(journal): record uploads config implementation`; merge `--no-ff` в `master` — `39dc996c`, push `origin master`; локальная ветка `feat/uploads-config` удалена.
 - `internal/content/config.go`: `Config{HideItems bool}` с тегами `json:"hide-items"`/`yaml:"hide-items"`, `ConfigFileNames` (`config.json`, `config.yaml`, `config.yml`), `DefaultConfig`, `IsConfigFile`, `Store.Config`; приоритет `config.json` > `config.yaml` > `config.yml`, читается первый существующий; ошибки stat/read/parse возвращают defaults и ошибку с именем файла (без fallback на следующий формат); пустой ввод/`EOF` — defaults без ошибки; JSON разбирается через `map[string]json.RawMessage` с точной проверкой единственного ключа `hide-items` (регистр важен) и булева типа + проверка хвоста/второго значения; YAML — `gopkg.in/yaml.v3@v3.0.1`, `KnownFields(true)`, проверка хвоста/второго документа; дубликаты YAML — ошибка, JSON — последнее значение.
 - `internal/content/store.go`: `Store.Children` исключает три имени конфига только для корня (`resource.Path == ""`) по имени (включая директорию с таким именем); во вложенных директориях файлы с такими именами остаются обычными ресурсами.
 - `internal/site/model.go`, `internal/site/service.go`: `site.Config{HideItems bool}`, `PageData.Config`; сигнатура `Service.ResourcePage(resourcePath, hostName string, config Config)`; при `config.HideItems` `.`-дети не добавляются в `HiddenResources`; поведение `_`-страниц и секций не меняется; при `false`/без конфига поведение прежнее.
@@ -34,7 +34,7 @@ topics: [config, uploads, content, site, http]
 - `gofmt -l cmd internal` — пусто; `git diff --check` — чисто.
 - `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...` — зелёные, `total: (statements) 100.0%`; `coverage.out` удалён.
 - Ревью `code-reviewer`: блокеров нет; low-замечание про регистронезависимость ключей JSON исправлено (декодирование в map с точной проверкой ключа + тесты `Hide-Items`/`HIDE-ITEMS`); прямой `/config.json`/`?static` и TOCTOU stat→read приняты/задокументированы.
-- Docker build/smoke в этой задаче не запускались (изменения только Go/config/docs; CI проверит Test/Release/Docker после merge).
+- Docker build/smoke в этой задаче не запускались вручную (изменения только Go/config/docs); CI run `50509726340` успешен: `Test`, `Release`, `Build and Push Docker Image` (6m); semantic-release выпустил `v2.3.0` (`2026-12-19T16:16:16Z`), образ запушен в GHCR.
 
 ## Подводные камни
 
@@ -48,6 +48,5 @@ topics: [config, uploads, content, site, http]
 
 ## Остаток
 
-- Влить ветку `feat/uploads-config` в `master` (`--no-ff`), запушить, дождаться зелёного CI (Test/Release/Docker; `feat`-коммит даёт minor-релиз semantic-release), удалить локальную ветку.
 - Оповещение владельца об ошибках конфига через админку — отдельная backlog-задача `journal/backlog/2026-12-19_uploads-config-error-notification.md`.
-- Пункты 5–12 мастер-плана не начаты; `iwwwanow_infrastructure` не менялась.
+- Пункты 5–12 мастер-плана не начаты; следующий — пункт 5 P1 (нейминг и порядок); `iwwwanow_infrastructure` не менялась, прод остаётся на `1.12.0` до отдельной инфраструктурной задачи.

@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [config, uploads, content, site, http]
 ---
 # 2026-12-19 — конфиг uploads
@@ -16,7 +16,7 @@ topics: [config, uploads, content, site, http]
 6. [x] Зафиксировать YAML-зависимость и кратко обновить документацию — `go mod tidy && git diff -- go.mod go.sum README.md CLAUDE.md`; приёмка: зависимость в `go.mod`/`go.sum`, конфиг и поведение без него описаны в существующих документах.
 7. [x] Обновить журнал — `git diff -- journal`; приёмка: дневник сессии и backlog-заметка созданы, план переведён в `done`, ссылка в мастер-плане есть.
 8. [x] Прогнать Go-проверки — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: всё зелёное, `total: (statements) 100.0%`, `coverage.out` удалён.
-9. [ ] Влить ветку в `master`, запушить и дождаться CI — `git switch master && git merge --no-ff feat/uploads-config && SSH_AUTH_SOCK=/run/user/1000/openssh_agent git push origin master && gh run list --branch master --limit 1`; приёмка: `origin/master` актуален, рабочее дерево чистое, CI зелёный.
+9. [x] Влить ветку в `master`, запушить и дождаться CI — `git switch master && git merge --no-ff feat/uploads-config && SSH_AUTH_SOCK=/run/user/1000/openssh_agent git push origin master && gh run list --branch master --limit 1`; приёмка: `origin/master` актуален, рабочее дерево чистое, CI зелёный.
 
 ## Цель и приёмка
 
