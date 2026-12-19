@@ -7,3 +7,5 @@
 Связанные заметки про шрифты: `2026-10-24_roboto-mono-not-loaded.md`, `2026-10-24_roboto-imported-unused.md`.
 
 В uiu (iwwwanow/uiu) это расхождение уже поправлено в блоке «deviations» в конце `owo.css`.
+
+Обновление 2026-12-19: задача закрыта по плану `journal/plans/2026-12-19_styles-from-uiu.md` (дневник `journal/diary/2026-12-19_styles-from-uiu.md`). Исправлено в uiu `owo.css`: в `pre` добавлен `font-size: 1.6rem`, в `code` — `font-size: 1em` и `font-family: "Roboto Condensed", "Helvetica Neue Condensed", sans-serif`; блок deviations удалён; проверено computed-стилями в headless Chrome: inline `code` в `p` 16px (как и `p` 16px), `pre` 16px, `code` в `pre` 16px.

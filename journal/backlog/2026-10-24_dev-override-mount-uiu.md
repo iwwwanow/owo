@@ -11,3 +11,5 @@ services:
 ```
 
 Сервис `air` — dev-сервис из `docker-compose.yml`. Та же заметка есть в uiu.
+
+Обновление 2026-12-19: задача закрыта по плану `journal/plans/2026-12-19_styles-from-uiu.md` (дневник `journal/diary/2026-12-19_styles-from-uiu.md`). `docker-compose.override.yml` добавлен в `.gitignore`; dev override (монтирование `../iwwwanow_uiu:/var/www/owo/static/uiu` в сервис `air`) описан в `README.md` (раздел Development) и кратко в `CLAUDE.md`; без override owo работает на закреплённой версии сабмодуля; сам override не коммитится.

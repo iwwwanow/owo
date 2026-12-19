@@ -1,6 +1,7 @@
 FROM golang:1.24.6 AS builder
 WORKDIR /app
 COPY . .
+RUN test -s /app/web/static/uiu/owo.css
 RUN go mod download
 RUN CGO_ENABLED=0 go build -o /server ./cmd/owo
 

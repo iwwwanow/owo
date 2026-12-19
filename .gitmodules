@@ -1,0 +1,3 @@
+[submodule "web/static/uiu"]
+	path = web/static/uiu
+	url = https://github.com/iwwwanow/uiu.git
