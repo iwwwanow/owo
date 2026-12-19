@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+IMAGE="${1:-owo:latest}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+for cmd in docker ssh sftp ssh-keygen curl; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "missing required command: $cmd" >&2
+        exit 1
+    fi
+done
+
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    echo "image not found: $IMAGE (build it with: docker build -t owo .)" >&2
+    exit 1
+fi
+
+WORK="$(mktemp -d)"
+SUFFIX="$$-$RANDOM"
+C_A="owo-smoke-a-$SUFFIX"
+C_B="owo-smoke-b-$SUFFIX"
+
+cleanup() {
+    status=$?
+    set +e
+    docker rm -f "$C_A" >/dev/null 2>&1
+    docker rm -f "$C_B" >/dev/null 2>&1
+    if [ -d "$WORK" ]; then
+        docker run --rm --entrypoint sh -v "$WORK:/work" "$IMAGE" -c 'rm -rf /work/*' >/dev/null 2>&1
+        rm -rf "$WORK"
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+fail() {
+    echo "FAIL: $*" >&2
+    exit 1
+}
+
+ok() {
+    echo "ok: $*"
+}
+
+host_port() {
+    docker port "$1" "$2" | head -n 1 | sed 's/.*://'
+}
+
+wait_http() {
+    local port="$1" i
+    for i in {1..60}; do
+        if curl -fsS "http://127.0.0.1:$port/" -o /dev/null 2>/dev/null; then
+            return 0
+        fi
+        sleep 0.5
+    done
+    return 1
+}
+
+wait_ssh() {
+    local port="$1" i
+    for i in {1..60}; do
+        if ssh-keyscan -T 2 -p "$port" -t rsa 127.0.0.1 2>/dev/null | grep -q 'ssh-rsa'; then
+            return 0
+        fi
+        sleep 0.5
+    done
+    return 1
+}
+
+wait_pid_change() {
+    local container="$1" comm="$2" old_pid="$3" i pid
+    for i in {1..60}; do
+        pid="$(docker exec "$container" sh -c 'ps -o pid,comm' | awk -v c="$comm" '$2 == c {print $1; exit}')"
+        if [ -n "$pid" ] && [ "$pid" != "$old_pid" ]; then
+            echo "$pid"
+            return 0
+        fi
+        sleep 0.25
+    done
+    return 1
+}
+
+check_no_zombies() {
+    local container="$1" zombies
+    zombies="$(docker exec "$container" sh -c 'ps -o pid,stat,comm' | awk 'NR > 1 && $2 ~ /^Z/ {print}')"
+    if [ -n "$zombies" ]; then
+        echo "$zombies" >&2
+        return 1
+    fi
+}
+
+make_known_hosts() {
+    local port="$1" out="$2"
+    printf '[127.0.0.1]:%s %s\n' "$port" "$(awk '{print $1 " " $2}' "$WORK/host_keys/ssh_host_rsa_key.pub")" > "$out"
+}
+
+run_sftp() {
+    local port="$1" known_hosts="$2" batch="$3"
+    sftp -q -F /dev/null -b "$batch" \
+        -i "$WORK/client_key" \
+        -P "$port" \
+        -o IdentitiesOnly=yes \
+        -o BatchMode=yes \
+        -o StrictHostKeyChecking=yes \
+        -o UserKnownHostsFile="$known_hosts" \
+        -o LogLevel=ERROR \
+        root@127.0.0.1
+}
+
+mkdir -p "$WORK/uploads/with-meta-directory" "$WORK/cache" "$WORK/host_keys"
+cp "$ROOT/test/uploads/with-meta-directory/2.jpg" "$WORK/uploads/with-meta-directory/2.jpg"
+ssh-keygen -q -t ed25519 -N "" -f "$WORK/client_key"
+cp "$WORK/client_key.pub" "$WORK/authorized_keys"
+chmod 600 "$WORK/authorized_keys"
+printf 'hello from owo smoke\n' > "$WORK/upload.txt"
+
+# Container A: no mounted host keys, so the entrypoint generates them.
+docker run -d --name "$C_A" \
+    -v "$WORK/uploads:/var/www/owo/uploads" \
+    -v "$WORK/cache:/var/www/owo/cache" \
+    -v "$WORK/authorized_keys:/root/.ssh/authorized_keys" \
+    -p 127.0.0.1::8080 \
+    -p 127.0.0.1::22 \
+    "$IMAGE" >/dev/null
+
+HTTP_A="$(host_port "$C_A" 8080/tcp)"
+SSH_A="$(host_port "$C_A" 22/tcp)"
+
+wait_http "$HTTP_A" || fail "HTTP did not start in container A"
+wait_ssh "$SSH_A" || fail "SSH did not start in container A"
+
+PID1="$(docker exec "$C_A" sh -c 'cat /proc/1/comm')"
+[ "$PID1" = "tini" ] || fail "PID 1 is $PID1, expected tini"
+ok "container A ready (http=$HTTP_A ssh=$SSH_A), PID 1 is tini"
+
+docker exec "$C_A" test -s /etc/ssh/ssh_host_rsa_key || fail "RSA host key was not generated"
+docker exec "$C_A" test -s /etc/ssh/ssh_host_rsa_key.pub || fail "RSA host key public part was not generated"
+docker cp "$C_A:/etc/ssh/ssh_host_rsa_key" "$WORK/host_keys/ssh_host_rsa_key" >/dev/null
+docker cp "$C_A:/etc/ssh/ssh_host_rsa_key.pub" "$WORK/host_keys/ssh_host_rsa_key.pub" >/dev/null
+chmod 600 "$WORK/host_keys/ssh_host_rsa_key"
+chmod 644 "$WORK/host_keys/ssh_host_rsa_key.pub"
+
+EXPECTED_A="$(awk '{print $2}' "$WORK/host_keys/ssh_host_rsa_key.pub")"
+SERVED_A="$(ssh-keyscan -T 5 -p "$SSH_A" -t rsa 127.0.0.1 2>/dev/null | awk '$2 == "ssh-rsa" {print $3; exit}')"
+[ -n "$SERVED_A" ] || fail "could not read host key from container A"
+[ "$SERVED_A" = "$EXPECTED_A" ] || fail "container A served a different host key"
+ok "RSA host key generated and matches served key"
+
+curl -fsS "http://127.0.0.1:$HTTP_A/" -o /dev/null || fail "GET / failed"
+curl -fsS "http://127.0.0.1:$HTTP_A/static/css/index.css" -o /dev/null || fail "GET /static/css/index.css failed"
+curl -fsS "http://127.0.0.1:$HTTP_A/with-meta-directory/2.jpg?static&width=20&height=20" -o "$WORK/resized.jpg" || fail "image resize failed"
+curl -fsS "http://127.0.0.1:$HTTP_A/backup" -o "$WORK/backup.zip" || fail "GET /backup failed"
+[ -s "$WORK/resized.jpg" ] || fail "resized image is empty"
+[ -s "$WORK/backup.zip" ] || fail "backup archive is empty"
+ok "HTTP smoke passed"
+
+KNOWN_A="$WORK/known_hosts_a"
+make_known_hosts "$SSH_A" "$KNOWN_A"
+cat > "$WORK/sftp_put_batch" <<EOF
+put $WORK/upload.txt upload-smoke.txt
+get upload-smoke.txt $WORK/download.txt
+EOF
+run_sftp "$SSH_A" "$KNOWN_A" "$WORK/sftp_put_batch" || fail "sftp put/get failed"
+cmp -s "$WORK/upload.txt" "$WORK/download.txt" || fail "downloaded file differs from uploaded file"
+cmp -s "$WORK/upload.txt" "$WORK/uploads/upload-smoke.txt" || fail "uploaded file not found in uploads"
+curl -fsS "http://127.0.0.1:$HTTP_A/upload-smoke.txt?static" -o "$WORK/download_http.txt" || fail "uploaded file is not served over HTTP"
+cmp -s "$WORK/upload.txt" "$WORK/download_http.txt" || fail "HTTP file differs from uploaded file"
+ok "SSH/SFTP key auth upload/download passed"
+
+printf 'ls\n' > "$WORK/sftp_ls_batch"
+for i in {1..10}; do
+    run_sftp "$SSH_A" "$KNOWN_A" "$WORK/sftp_ls_batch" >/dev/null 2>&1 || fail "sftp session $i failed"
+done
+docker exec "$C_A" sh -c 'sleep 0.2 >/dev/null 2>&1 &' || true
+sleep 1.5
+check_no_zombies "$C_A" || fail "zombie processes found in container A"
+ok "no zombies after repeated sftp sessions and an orphan process"
+
+SSHD_OLD="$(docker exec "$C_A" sh -c 'ps -o pid,comm' | awk '$2 == "sshd" {print $1; exit}')"
+SERVER_OLD="$(docker exec "$C_A" sh -c 'ps -o pid,comm' | awk '$2 == "server" {print $1; exit}')"
+[ -n "$SSHD_OLD" ] || fail "could not find sshd process"
+[ -n "$SERVER_OLD" ] || fail "could not find server process"
+
+docker exec "$C_A" sh -c "kill -TERM $SSHD_OLD"
+wait_ssh "$SSH_A" || fail "sshd did not restart"
+SSHD_NEW="$(wait_pid_change "$C_A" sshd "$SSHD_OLD")" || fail "sshd PID did not change after restart"
+ok "sshd restarted ($SSHD_OLD -> $SSHD_NEW)"
+
+docker exec "$C_A" sh -c "kill -TERM $SERVER_OLD"
+SERVER_NEW="$(wait_pid_change "$C_A" server "$SERVER_OLD")" || fail "server PID did not change after restart"
+wait_http "$HTTP_A" || fail "HTTP did not recover after server restart"
+ok "server restarted ($SERVER_OLD -> $SERVER_NEW)"
+
+run_sftp "$SSH_A" "$KNOWN_A" "$WORK/sftp_ls_batch" >/dev/null 2>&1 || fail "sftp failed after restarts"
+check_no_zombies "$C_A" || fail "zombie processes found after restarts"
+
+docker stop -t 10 "$C_A" >/dev/null || fail "docker stop failed for container A"
+EXIT_A="$(docker inspect -f '{{.State.ExitCode}}' "$C_A")"
+[ "$EXIT_A" = "0" ] || fail "container A exited with code $EXIT_A (not a graceful stop)"
+docker rm "$C_A" >/dev/null
+ok "container A stopped gracefully"
+
+# Container B: host keys mounted like in docker-compose.image.yml.
+docker run -d --name "$C_B" \
+    -v "$WORK/uploads:/var/www/owo/uploads" \
+    -v "$WORK/cache:/var/www/owo/cache" \
+    -v "$WORK/authorized_keys:/root/.ssh/authorized_keys" \
+    -v "$WORK/host_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key" \
+    -v "$WORK/host_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub" \
+    -p 127.0.0.1::8080 \
+    -p 127.0.0.1::22 \
+    "$IMAGE" >/dev/null
+
+HTTP_B="$(host_port "$C_B" 8080/tcp)"
+SSH_B="$(host_port "$C_B" 22/tcp)"
+
+wait_http "$HTTP_B" || fail "HTTP did not start in container B"
+wait_ssh "$SSH_B" || fail "SSH did not start in container B"
+
+SERVED_B="$(ssh-keyscan -T 5 -p "$SSH_B" -t rsa 127.0.0.1 2>/dev/null | awk '$2 == "ssh-rsa" {print $3; exit}')"
+[ -n "$SERVED_B" ] || fail "could not read host key from container B"
+[ "$SERVED_B" = "$EXPECTED_A" ] || fail "container B host key differs from container A"
+ok "host key persisted across container recreation"
+
+KNOWN_B="$WORK/known_hosts_b"
+make_known_hosts "$SSH_B" "$KNOWN_B"
+printf 'get upload-smoke.txt %s\n' "$WORK/download_b.txt" > "$WORK/sftp_get_batch"
+run_sftp "$SSH_B" "$KNOWN_B" "$WORK/sftp_get_batch" || fail "sftp get failed in container B"
+cmp -s "$WORK/upload.txt" "$WORK/download_b.txt" || fail "downloaded file in B differs from uploaded file"
+ok "SSH/SFTP key auth works with persisted host key"
+
+docker stop -t 10 "$C_B" >/dev/null || fail "docker stop failed for container B"
+EXIT_B="$(docker inspect -f '{{.State.ExitCode}}' "$C_B")"
+[ "$EXIT_B" = "0" ] || fail "container B exited with code $EXIT_B (not a graceful stop)"
+docker rm "$C_B" >/dev/null
+ok "container B stopped gracefully"
+
+echo "container smoke passed"
