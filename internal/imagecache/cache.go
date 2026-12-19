@@ -67,6 +67,20 @@ func (c *Cache) ResizedPath(uploadsRelPath, widthStr, heightStr string) (string,
 	return cachedPath, nil
 }
 
+var removeAll = os.RemoveAll
+
 func (c *Cache) Clear() error {
-	return os.RemoveAll(c.cacheDir)
+	entries, err := os.ReadDir(c.cacheDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return os.MkdirAll(c.cacheDir, 0755)
+		}
+		return err
+	}
+	for _, entry := range entries {
+		if err := removeAll(filepath.Join(c.cacheDir, entry.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }

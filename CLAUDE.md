@@ -74,6 +74,9 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `CACHE_DIR` | `/var/www/owo/cache` | Path to image resize cache |
 | `TEMPLATES_DIR` | `/var/www/owo/templates` | Path to page templates |
 | `TZ` | `Europe/Moscow` | Timezone |
+| `ADMIN_TOKEN` | — | Bearer token for `GET /backup` and `POST /cache/clear`; routes return `404` when unset |
+| `BACKUP_MAX_BYTES` | `1073741824` | Maximum uncompressed uploads size for `/backup` (`413` above) |
+| `BACKUP_MAX_FILES` | `10000` | Maximum file count for `/backup` (`413` above) |
 
 ### Deployment
 

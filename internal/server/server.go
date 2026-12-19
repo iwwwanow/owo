@@ -1,9 +1,12 @@
 package server
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"github.com/iwwwanow/owo/internal/content"
 	"github.com/iwwwanow/owo/internal/imagecache"
@@ -12,12 +15,16 @@ import (
 )
 
 type Server struct {
-	store     *content.Store
-	site      *site.Service
-	renderer  *render.Renderer
-	cache     *imagecache.Cache
-	staticDir string
-	logger    *slog.Logger
+	store          *content.Store
+	site           *site.Service
+	renderer       *render.Renderer
+	cache          *imagecache.Cache
+	staticDir      string
+	adminToken     string
+	backupMaxBytes int64
+	backupMaxFiles int64
+	backupActive   atomic.Bool
+	logger         *slog.Logger
 }
 
 func New(
@@ -26,18 +33,24 @@ func New(
 	renderer *render.Renderer,
 	cache *imagecache.Cache,
 	staticDir string,
+	adminToken string,
+	backupMaxBytes int64,
+	backupMaxFiles int64,
 	logger *slog.Logger,
 ) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &Server{
-		store:     store,
-		site:      siteService,
-		renderer:  renderer,
-		cache:     cache,
-		staticDir: staticDir,
-		logger:    logger,
+		store:          store,
+		site:           siteService,
+		renderer:       renderer,
+		cache:          cache,
+		staticDir:      staticDir,
+		adminToken:     adminToken,
+		backupMaxBytes: backupMaxBytes,
+		backupMaxFiles: backupMaxFiles,
+		logger:         logger,
 	}
 }
 
@@ -71,13 +84,12 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 	hostName := r.Host
 	requestPath := strings.TrimPrefix(r.URL.Path, "/")
 
-	if requestPath == "backup" {
-		s.handleBackup(w, r)
+	switch requestPath {
+	case "backup":
+		s.handleAdminRoute(w, r, http.MethodGet, s.handleBackup)
 		return
-	}
-
-	if requestPath == "cache/clear" && r.Method == http.MethodPost {
-		s.handleCacheClear(w, r)
+	case "cache/clear":
+		s.handleAdminRoute(w, r, http.MethodPost, s.handleCacheClear)
 		return
 	}
 
@@ -111,4 +123,32 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.handleResource(w, r, resolvedPath, hostName)
+}
+
+func (s *Server) handleAdminRoute(w http.ResponseWriter, r *http.Request, method string, next http.HandlerFunc) {
+	if s.adminToken == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != method {
+		w.Header().Set("Allow", method)
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+		return
+	}
+	if !validBearer(r.Header.Get("Authorization"), s.adminToken) {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
+		return
+	}
+	next(w, r)
+}
+
+func validBearer(header, token string) bool {
+	const prefix = "Bearer "
+	if !strings.HasPrefix(header, prefix) {
+		return false
+	}
+	gotHash := sha256.Sum256([]byte(strings.TrimPrefix(header, prefix)))
+	wantHash := sha256.Sum256([]byte(token))
+	return subtle.ConstantTimeCompare(gotHash[:], wantHash[:]) == 1
 }

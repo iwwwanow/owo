@@ -46,6 +46,9 @@ docker run -d \
 | `CACHE_DIR` | `/var/www/owo/cache` | Path to image resize cache |
 | `TEMPLATES_DIR` | `/var/www/owo/templates` | Path to page templates |
 | `TZ` | `Europe/Moscow` | Timezone |
+| `ADMIN_TOKEN` | — | Bearer token for `GET /backup` and `POST /cache/clear`; routes return `404` when unset |
+| `BACKUP_MAX_BYTES` | `1073741824` | Maximum uncompressed uploads size for `/backup`; larger returns `413` |
+| `BACKUP_MAX_FILES` | `10000` | Maximum file count for `/backup`; more returns `413` |
 
 ## Directory structure
 
@@ -72,8 +75,10 @@ uploads/
 | `GET /{path}?static&width=W` | Serve resized image (preserves aspect ratio) |
 | `GET /{path}?static&height=H` | Serve resized image (preserves aspect ratio) |
 | `GET /{path}?static&width=W&height=H` | Serve resized image (exact dimensions) |
-| `GET /backup` | Download zip archive of all uploads |
-| `POST /cache/clear` | Clear image resize cache |
+| `GET /backup` | Download zip archive of all uploads (Bearer `ADMIN_TOKEN`; only one at a time, `429`) |
+| `POST /cache/clear` | Clear and recreate image resize cache (Bearer `ADMIN_TOKEN`, `204`) |
+
+`/backup` and `/cache/clear` require `Authorization: Bearer <ADMIN_TOKEN>`; when `ADMIN_TOKEN` is unset both routes return `404`. Missing or invalid token returns `401`, wrong method returns `405`.
 
 Resize cache is stored at `CACHE_DIR/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP.
 

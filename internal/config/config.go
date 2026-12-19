@@ -6,19 +6,24 @@ import (
 )
 
 const (
-	DefaultPort         = 3000
-	DefaultPublicDir    = "/var/www/owo/uploads"
-	DefaultStaticDir    = "/var/www/owo/static"
-	DefaultCacheDir     = "/var/www/owo/cache"
-	DefaultTemplatesDir = "/var/www/owo/templates"
+	DefaultPort           = 3000
+	DefaultPublicDir      = "/var/www/owo/uploads"
+	DefaultStaticDir      = "/var/www/owo/static"
+	DefaultCacheDir       = "/var/www/owo/cache"
+	DefaultTemplatesDir   = "/var/www/owo/templates"
+	DefaultBackupMaxBytes = 1073741824
+	DefaultBackupMaxFiles = 10000
 )
 
 type Config struct {
-	Port         int
-	PublicDir    string
-	StaticDir    string
-	CacheDir     string
-	TemplatesDir string
+	Port           int
+	PublicDir      string
+	StaticDir      string
+	CacheDir       string
+	TemplatesDir   string
+	AdminToken     string
+	BackupMaxBytes int64
+	BackupMaxFiles int64
 }
 
 // Load reads the runtime configuration from getenv. Invalid values fail fast
@@ -28,13 +33,24 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	maxBytes, err := parsePositiveInt("BACKUP_MAX_BYTES", getenv("BACKUP_MAX_BYTES"), DefaultBackupMaxBytes)
+	if err != nil {
+		return Config{}, err
+	}
+	maxFiles, err := parsePositiveInt("BACKUP_MAX_FILES", getenv("BACKUP_MAX_FILES"), DefaultBackupMaxFiles)
+	if err != nil {
+		return Config{}, err
+	}
 
 	return Config{
-		Port:         port,
-		PublicDir:    valueOrDefault(getenv("PUBLIC_DIR"), DefaultPublicDir),
-		StaticDir:    valueOrDefault(getenv("STATIC_DIR"), DefaultStaticDir),
-		CacheDir:     valueOrDefault(getenv("CACHE_DIR"), DefaultCacheDir),
-		TemplatesDir: valueOrDefault(getenv("TEMPLATES_DIR"), DefaultTemplatesDir),
+		Port:           port,
+		PublicDir:      valueOrDefault(getenv("PUBLIC_DIR"), DefaultPublicDir),
+		StaticDir:      valueOrDefault(getenv("STATIC_DIR"), DefaultStaticDir),
+		CacheDir:       valueOrDefault(getenv("CACHE_DIR"), DefaultCacheDir),
+		TemplatesDir:   valueOrDefault(getenv("TEMPLATES_DIR"), DefaultTemplatesDir),
+		AdminToken:     getenv("ADMIN_TOKEN"),
+		BackupMaxBytes: maxBytes,
+		BackupMaxFiles: maxFiles,
 	}, nil
 }
 
@@ -49,6 +65,19 @@ func parsePort(raw string) (int, error) {
 	}
 
 	return port, nil
+}
+
+func parsePositiveInt(name, raw string, fallback int64) (int64, error) {
+	if raw == "" {
+		return fallback, nil
+	}
+
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || value <= 0 {
+		return 0, fmt.Errorf("invalid %s %q: must be a positive integer", name, raw)
+	}
+
+	return value, nil
 }
 
 func valueOrDefault(value, fallback string) string {

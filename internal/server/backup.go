@@ -2,6 +2,7 @@ package server
 
 import (
 	"archive/zip"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,39 +11,108 @@ import (
 	"time"
 )
 
-var filepathRel = filepath.Rel
+const backupWriteTimeout = 10 * time.Minute
+
+var (
+	filepathRel           = filepath.Rel
+	errBackupTooLarge     = errors.New("backup exceeds maximum size")
+	errBackupTooManyFiles = errors.New("backup exceeds maximum file count")
+)
+
+type backupEntry struct {
+	absPath string
+	relPath string
+}
 
 func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
+	controller := http.NewResponseController(w)
+	if err := controller.SetWriteDeadline(time.Now().Add(backupWriteTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		s.logger.Error("backup write deadline error", "error", err)
+	}
+
+	if !s.backupActive.CompareAndSwap(false, true) {
+		http.Error(w, http.StatusText(http.StatusTooManyRequests), http.StatusTooManyRequests)
+		return
+	}
+	defer s.backupActive.Store(false)
+
+	entries, err := s.collectBackupEntries(s.store.Root())
+	if err != nil {
+		switch {
+		case errors.Is(err, errBackupTooLarge), errors.Is(err, errBackupTooManyFiles):
+			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+		default:
+			s.logger.Error("backup error", "error", err)
+			http.Error(w, "backup failed", http.StatusInternalServerError)
+		}
+		return
+	}
+
 	filename := fmt.Sprintf("owo-backup-%s.zip", time.Now().Format("20060102-150405"))
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 
 	zw := zip.NewWriter(w)
-	defer zw.Close()
+	defer func() {
+		if err := zw.Close(); err != nil {
+			s.logger.Error("backup error", "error", err)
+		}
+	}()
 
-	publicDir := s.store.Root()
+	if err := writeBackupZip(zw, entries); err != nil {
+		s.logger.Error("backup error", "error", err)
+	}
+}
+
+func (s *Server) collectBackupEntries(publicDir string) ([]backupEntry, error) {
+	var entries []backupEntry
+	var totalBytes int64
 	err := filepath.Walk(publicDir, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
+		if err != nil {
 			return err
+		}
+		if info.IsDir() {
+			return nil
 		}
 		rel, err := filepathRel(publicDir, path)
 		if err != nil {
 			return err
 		}
-		wZip, err := zw.Create(rel)
-		if err != nil {
-			return err
+		totalBytes += info.Size()
+		if totalBytes > s.backupMaxBytes {
+			return errBackupTooLarge
 		}
-		f, err := os.Open(path)
-		if err != nil {
-			return err
+		entries = append(entries, backupEntry{absPath: path, relPath: rel})
+		if int64(len(entries)) > s.backupMaxFiles {
+			return errBackupTooManyFiles
 		}
-		defer f.Close()
-		_, err = io.Copy(wZip, f)
-		return err
+		return nil
 	})
-
 	if err != nil {
-		s.logger.Error("backup error", "error", err)
+		return nil, err
 	}
+	return entries, nil
+}
+
+func writeBackupZip(zw *zip.Writer, entries []backupEntry) error {
+	for _, entry := range entries {
+		if err := writeBackupEntry(zw, entry); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeBackupEntry(zw *zip.Writer, entry backupEntry) error {
+	f, err := os.Open(entry.absPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	wZip, err := zw.Create(entry.relPath)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(wZip, f)
+	return err
 }

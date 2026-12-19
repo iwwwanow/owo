@@ -99,6 +99,7 @@ func TestMainWiring(t *testing.T) {
 			"STATIC_DIR":    static,
 			"CACHE_DIR":     cache,
 			"TEMPLATES_DIR": repoTemplatesDir(t),
+			"ADMIN_TOKEN":   "wiring-token",
 		})
 
 		var captured *http.Server
@@ -146,6 +147,19 @@ func TestMainWiring(t *testing.T) {
 		captured.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "card-hello.txt") {
 			t.Errorf("root page = %d %q", rec.Code, rec.Body.String())
+		}
+
+		rec = httptest.NewRecorder()
+		captured.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("unauthorized backup = %d, want 401", rec.Code)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/backup", nil)
+		req.Header.Set("Authorization", "Bearer wiring-token")
+		rec = httptest.NewRecorder()
+		captured.Handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Errorf("authorized backup = %d, want 200", rec.Code)
 		}
 	})
 
