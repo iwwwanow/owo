@@ -11,7 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 type failWriter struct {
@@ -31,12 +33,48 @@ func (f failWriter) Write([]byte) (int, error) {
 	return 0, errors.New("write failed")
 }
 
+type deadlineRecorder struct {
+	*httptest.ResponseRecorder
+	deadline time.Time
+	err      error
+}
+
+func (d *deadlineRecorder) SetWriteDeadline(deadline time.Time) error {
+	d.deadline = deadline
+	return d.err
+}
+
+type blockingWriter struct {
+	header  http.Header
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+}
+
+func newBlockingWriter() *blockingWriter {
+	return &blockingWriter{
+		header:  http.Header{},
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+}
+
+func (b *blockingWriter) Header() http.Header { return b.header }
+
+func (b *blockingWriter) WriteHeader(int) {}
+
+func (b *blockingWriter) Write(p []byte) (int, error) {
+	b.once.Do(func() { close(b.started) })
+	<-b.release
+	return len(p), nil
+}
+
 func TestBackup(t *testing.T) {
 	s, uploads, static, cache := setupServerTest(t)
 	process := s.Handler()
 
 	rec := httptest.NewRecorder()
-	process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
+	process.ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("backup status = %d", rec.Code)
 	}
@@ -81,7 +119,7 @@ func TestBackup(t *testing.T) {
 		defer os.Remove(link)
 
 		rec := httptest.NewRecorder()
-		process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		process.ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
 		if rec.Code != http.StatusOK {
 			t.Errorf("backup with dangling symlink status = %d", rec.Code)
 		}
@@ -90,9 +128,12 @@ func TestBackup(t *testing.T) {
 	t.Run("walk error", func(t *testing.T) {
 		missing := newTestServer(t, filepath.Join(t.TempDir(), "missing"), static, cache, "")
 		rec := httptest.NewRecorder()
-		missing.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
-		if rec.Code != http.StatusOK {
-			t.Errorf("backup with missing uploads status = %d", rec.Code)
+		missing.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+		if rec.Code != http.StatusInternalServerError {
+			t.Errorf("backup with missing uploads status = %d, want 500", rec.Code)
+		}
+		if missing.backupActive.Load() {
+			t.Error("backup flag not released after walk error")
 		}
 	})
 
@@ -103,8 +144,11 @@ func TestBackup(t *testing.T) {
 		}
 		defer func() { filepathRel = oldRel }()
 
-		req := httptest.NewRequest(http.MethodGet, "/backup", nil)
-		s.handleBackup(httptest.NewRecorder(), req)
+		rec := httptest.NewRecorder()
+		s.handleBackup(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		if rec.Code != http.StatusInternalServerError {
+			t.Errorf("backup with rel error status = %d, want 500", rec.Code)
+		}
 	})
 
 	t.Run("zip create error", func(t *testing.T) {
@@ -114,5 +158,107 @@ func TestBackup(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodGet, "/backup", nil)
 		s.handleBackup(failWriter{header: http.Header{}}, req)
+		if s.backupActive.Load() {
+			t.Error("backup flag not released after write error")
+		}
+	})
+
+	t.Run("size limit", func(t *testing.T) {
+		limited, _, _, _ := setupServerTest(t)
+		limited.backupMaxBytes = 1
+		rec := httptest.NewRecorder()
+		limited.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("backup over size limit status = %d, want 413", rec.Code)
+		}
+		if limited.backupActive.Load() {
+			t.Error("backup flag not released after size limit")
+		}
+	})
+
+	t.Run("file count limit", func(t *testing.T) {
+		limited, _, _, _ := setupServerTest(t)
+		limited.backupMaxFiles = 1
+		rec := httptest.NewRecorder()
+		limited.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("backup over file limit status = %d, want 413", rec.Code)
+		}
+	})
+
+	t.Run("parallel request", func(t *testing.T) {
+		parallel, _, _, _ := setupServerTest(t)
+		bw := newBlockingWriter()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			parallel.handleBackup(bw, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		}()
+		<-bw.started
+
+		rec := httptest.NewRecorder()
+		parallel.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+		if rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("parallel backup status = %d, want 429", rec.Code)
+		}
+
+		close(bw.release)
+		<-done
+		if parallel.backupActive.Load() {
+			t.Error("backup flag not released after first request finished")
+		}
+
+		rec = httptest.NewRecorder()
+		parallel.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+		if rec.Code != http.StatusOK {
+			t.Errorf("backup after parallel request status = %d, want 200", rec.Code)
+		}
+	})
+
+	t.Run("panic releases flag", func(t *testing.T) {
+		panicking, _, _, _ := setupServerTest(t)
+		oldRel := filepathRel
+		filepathRel = func(string, string) (string, error) {
+			panic("boom")
+		}
+		defer func() { filepathRel = oldRel }()
+
+		func() {
+			defer func() {
+				if recovered := recover(); recovered == nil {
+					t.Error("expected panic from filepathRel")
+				}
+			}()
+			panicking.handleBackup(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/backup", nil))
+		}()
+		if panicking.backupActive.Load() {
+			t.Error("backup flag not released after panic")
+		}
+	})
+
+	t.Run("write deadline extended", func(t *testing.T) {
+		rec := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+		before := time.Now()
+		s.handleBackup(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		after := time.Now()
+		if rec.Code != http.StatusOK {
+			t.Fatalf("backup status = %d, want 200", rec.Code)
+		}
+		wantMin := before.Add(backupWriteTimeout - time.Second)
+		wantMax := after.Add(backupWriteTimeout + time.Second)
+		if rec.deadline.Before(wantMin) || rec.deadline.After(wantMax) {
+			t.Errorf("write deadline = %v, want around %v", rec.deadline, before.Add(backupWriteTimeout))
+		}
+	})
+
+	t.Run("write deadline error ignored", func(t *testing.T) {
+		rec := &deadlineRecorder{
+			ResponseRecorder: httptest.NewRecorder(),
+			err:              errors.New("deadline failed"),
+		}
+		s.handleBackup(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("backup status with deadline error = %d, want 200", rec.Code)
+		}
 	})
 }

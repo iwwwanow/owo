@@ -117,9 +117,11 @@ ssh-keygen -q -t ed25519 -N "" -f "$WORK/client_key"
 cp "$WORK/client_key.pub" "$WORK/authorized_keys"
 chmod 600 "$WORK/authorized_keys"
 printf 'hello from owo smoke\n' > "$WORK/upload.txt"
+SMOKE_ADMIN_TOKEN="owo-smoke-token-$SUFFIX"
 
 # Container A: no mounted host keys, so the entrypoint generates them.
 docker run -d --name "$C_A" \
+    -e ADMIN_TOKEN="$SMOKE_ADMIN_TOKEN" \
     -v "$WORK/uploads:/var/www/owo/uploads" \
     -v "$WORK/cache:/var/www/owo/cache" \
     -v "$WORK/authorized_keys:/root/.ssh/authorized_keys" \
@@ -153,9 +155,16 @@ ok "RSA host key generated and matches served key"
 curl -fsS "http://127.0.0.1:$HTTP_A/" -o /dev/null || fail "GET / failed"
 curl -fsS "http://127.0.0.1:$HTTP_A/static/css/index.css" -o /dev/null || fail "GET /static/css/index.css failed"
 curl -fsS "http://127.0.0.1:$HTTP_A/with-meta-directory/2.jpg?static&width=20&height=20" -o "$WORK/resized.jpg" || fail "image resize failed"
-curl -fsS "http://127.0.0.1:$HTTP_A/backup" -o "$WORK/backup.zip" || fail "GET /backup failed"
 [ -s "$WORK/resized.jpg" ] || fail "resized image is empty"
+BACKUP_NO_AUTH="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HTTP_A/backup")"
+[ "$BACKUP_NO_AUTH" = "401" ] || fail "GET /backup without token status = $BACKUP_NO_AUTH, want 401"
+curl -fsS -H "Authorization: Bearer $SMOKE_ADMIN_TOKEN" "http://127.0.0.1:$HTTP_A/backup" -o "$WORK/backup.zip" || fail "authorized GET /backup failed"
 [ -s "$WORK/backup.zip" ] || fail "backup archive is empty"
+CACHE_NO_AUTH="$(curl -sS -X POST -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HTTP_A/cache/clear")"
+[ "$CACHE_NO_AUTH" = "401" ] || fail "POST /cache/clear without token status = $CACHE_NO_AUTH, want 401"
+CACHE_CLEAR_STATUS="$(curl -sS -X POST -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $SMOKE_ADMIN_TOKEN" "http://127.0.0.1:$HTTP_A/cache/clear")"
+[ "$CACHE_CLEAR_STATUS" = "204" ] || fail "authorized POST /cache/clear status = $CACHE_CLEAR_STATUS, want 204"
+docker exec "$C_A" sh -c 'test -d /var/www/owo/cache && [ -z "$(ls -A /var/www/owo/cache)" ]' || fail "cache dir missing or not empty after clear"
 ok "HTTP smoke passed"
 
 KNOWN_A="$WORK/known_hosts_a"

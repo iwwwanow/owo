@@ -64,7 +64,17 @@ func run() error {
 		return err
 	}
 	imageCache := imagecache.New(cfg.PublicDir, cfg.CacheDir)
-	handler := server.New(store, siteService, renderer, imageCache, cfg.StaticDir, logger)
+	handler := server.New(
+		store,
+		siteService,
+		renderer,
+		imageCache,
+		cfg.StaticDir,
+		cfg.AdminToken,
+		cfg.BackupMaxBytes,
+		cfg.BackupMaxFiles,
+		logger,
+	)
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),

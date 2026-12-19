@@ -14,12 +14,16 @@ func TestCacheClear(t *testing.T) {
 	writeTestFile(t, filepath.Join(cacheDir, "10x10", "photo.png"), "cached")
 
 	rec := httptest.NewRecorder()
-	process.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/cache/clear", nil))
+	process.ServeHTTP(rec, authorizedRequest(http.MethodPost, "/cache/clear"))
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("cache clear status = %d, want 204", rec.Code)
 	}
-	if _, err := os.Stat(cacheDir); !os.IsNotExist(err) {
-		t.Errorf("cache dir still exists after clear: %v", err)
+	entries, err := os.ReadDir(cacheDir)
+	if err != nil {
+		t.Fatalf("cache dir missing after clear: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("cache dir is not empty after clear: %v", entries)
 	}
 
 	t.Run("error", func(t *testing.T) {
@@ -28,7 +32,7 @@ func TestCacheClear(t *testing.T) {
 		blocked := newTestServer(t, uploads, static, filepath.Join(blocker, "cache"), "")
 
 		rec := httptest.NewRecorder()
-		blocked.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/cache/clear", nil))
+		blocked.Handler().ServeHTTP(rec, authorizedRequest(http.MethodPost, "/cache/clear"))
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("cache clear error status = %d, want 500, body = %s", rec.Code, rec.Body.String())
 		}

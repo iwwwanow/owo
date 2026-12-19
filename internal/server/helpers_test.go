@@ -4,11 +4,14 @@ import (
 	"image/color"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/disintegration/imaging"
+	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/content"
 	"github.com/iwwwanow/owo/internal/imagecache"
 	"github.com/iwwwanow/owo/internal/render"
@@ -48,6 +51,8 @@ func repoTemplatesDir(t *testing.T) string {
 	return dir
 }
 
+const testAdminToken = "test-admin-token"
+
 func newTestServer(t *testing.T, uploads, static, cacheDir, templatesDir string) *Server {
 	t.Helper()
 
@@ -62,7 +67,23 @@ func newTestServer(t *testing.T, uploads, static, cacheDir, templatesDir string)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	return New(store, site.NewService(store), renderer, imagecache.New(uploads, cacheDir), static, logger)
+	return New(
+		store,
+		site.NewService(store),
+		renderer,
+		imagecache.New(uploads, cacheDir),
+		static,
+		testAdminToken,
+		config.DefaultBackupMaxBytes,
+		config.DefaultBackupMaxFiles,
+		logger,
+	)
+}
+
+func authorizedRequest(method, target string) *http.Request {
+	req := httptest.NewRequest(method, target, nil)
+	req.Header.Set("Authorization", "Bearer "+testAdminToken)
+	return req
 }
 
 func setupServerTest(t *testing.T) (*Server, string, string, string) {

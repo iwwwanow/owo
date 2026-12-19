@@ -158,8 +158,19 @@ func TestClear(t *testing.T) {
 	if err := cache.Clear(); err != nil {
 		t.Fatalf("Clear error: %v", err)
 	}
-	if _, err := os.Stat(cacheDir); !os.IsNotExist(err) {
-		t.Errorf("cache dir still exists after clear: %v", err)
+	info, err := os.Stat(cacheDir)
+	if err != nil {
+		t.Fatalf("cache dir missing after clear: %v", err)
+	}
+	if !info.IsDir() {
+		t.Fatal("cache path is not a directory after clear")
+	}
+	entries, err := os.ReadDir(cacheDir)
+	if err != nil {
+		t.Fatalf("read cache dir after clear: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("cache dir is not empty after clear: %v", entries)
 	}
 
 	blocker := filepath.Join(t.TempDir(), "blocker")
@@ -167,5 +178,33 @@ func TestClear(t *testing.T) {
 	broken := New(filepath.Join(t.TempDir(), "uploads"), filepath.Join(blocker, "cache"))
 	if err := broken.Clear(); err == nil {
 		t.Fatal("expected clear error when cache path is under a file")
+	}
+
+	if err := os.RemoveAll(cacheDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := cache.Clear(); err != nil {
+		t.Fatalf("Clear on missing dir error: %v", err)
+	}
+	if entries, err := os.ReadDir(cacheDir); err != nil || len(entries) != 0 {
+		t.Fatalf("cache dir after Clear on missing dir = %v, %v", entries, err)
+	}
+
+	writeTestFile(t, filepath.Join(cacheDir, "10x10", "photo.png"), "cached")
+	oldRemoveAll := removeAll
+	removeAll = func(string) error { return os.ErrPermission }
+	defer func() { removeAll = oldRemoveAll }()
+	if err := cache.Clear(); err == nil {
+		t.Fatal("expected clear error when removing a cache entry fails")
+	}
+	removeAll = oldRemoveAll
+
+	linkCacheDir := filepath.Join(t.TempDir(), "cache-link")
+	if err := os.Symlink(filepath.Join(t.TempDir(), "missing-target"), linkCacheDir); err != nil {
+		t.Fatal(err)
+	}
+	brokenLink := New(filepath.Join(t.TempDir(), "uploads"), linkCacheDir)
+	if err := brokenLink.Clear(); err == nil {
+		t.Fatal("expected create error when cache dir path is a dangling symlink")
 	}
 }
