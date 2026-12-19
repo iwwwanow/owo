@@ -26,3 +26,9 @@ topics: [docker, sshd, sftp, smoke]
 - `docker build -t owo .` — зелёный; `./scripts/smoke-container.sh owo:latest` — `container smoke passed`, все проверки ok; тестовые контейнеры и временный каталог удалены.
 - Отдельно измерен `docker stop -t 10` на собранном образе: ~1.15 с, exit code 0 (без KILL).
 - `coverage.out` после проверки удалён, рабочее дерево без лишних артефактов.
+
+## Merge и CI
+
+- Коммиты ветки: `8ee773fa` `docs(journal): add pid1 sshd smoke plan`, `e6923983` `fix(docker): supervise sshd and server with tini`; merge в `master` — `b2cd31cd` `Merge branch 'fix/pid1-sshd-smoke'`, запушено в `origin/master`.
+- GitHub Actions run `50491457145` на `b2cd31cd`: `Test`, `Release`, `Build and Push Docker Image` — success; semantic-release выпустил `v2.0.1` (`2026-12-19T13:12:07Z`, https://github.com/iwwwanow/owo/releases/tag/v2.0.1).
+- Открытых вопросов по пункту 1 нет; следующий пункт мастер-плана — 2 (hardening `/backup` и `/cache/clear`).

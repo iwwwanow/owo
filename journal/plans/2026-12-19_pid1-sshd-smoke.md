@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [docker, sshd, sftp, stability]
 ---
 # 2026-12-19 — PID 1, sshd и smoke SSH/SFTP
