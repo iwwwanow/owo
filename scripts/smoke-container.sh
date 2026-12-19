@@ -153,7 +153,11 @@ SERVED_A="$(ssh-keyscan -T 5 -p "$SSH_A" -t rsa 127.0.0.1 2>/dev/null | awk '$2 
 ok "RSA host key generated and matches served key"
 
 curl -fsS "http://127.0.0.1:$HTTP_A/" -o /dev/null || fail "GET / failed"
-curl -fsS "http://127.0.0.1:$HTTP_A/static/css/index.css" -o /dev/null || fail "GET /static/css/index.css failed"
+curl -fsS "http://127.0.0.1:$HTTP_A/static/css/index.css" -o "$WORK/index.css" || fail "GET /static/css/index.css failed"
+grep -q '/static/uiu/owo.css' "$WORK/index.css" || fail "/static/css/index.css does not import /static/uiu/owo.css"
+curl -fsS "http://127.0.0.1:$HTTP_A/static/uiu/owo.css" -o "$WORK/owo.css" || fail "GET /static/uiu/owo.css failed"
+[ -s "$WORK/owo.css" ] || fail "uiu owo.css is empty"
+grep -q -- '--WHITE' "$WORK/owo.css" || fail "uiu owo.css does not contain design tokens"
 curl -fsS "http://127.0.0.1:$HTTP_A/with-meta-directory/2.jpg?static&width=20&height=20" -o "$WORK/resized.jpg" || fail "image resize failed"
 [ -s "$WORK/resized.jpg" ] || fail "resized image is empty"
 BACKUP_NO_AUTH="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HTTP_A/backup")"

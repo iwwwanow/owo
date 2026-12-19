@@ -107,8 +107,33 @@ Inside `index.js`, card links are available as `a[href$=".mp4"]`, `a[href$=".png
 
 ## Development
 
+Styles come from the [`iwwwanow/uiu`](https://github.com/iwwwanow/uiu) repository, included as the `web/static/uiu` git submodule and pinned to a release tag. After cloning, initialize it:
+
+```sh
+git submodule update --init
+```
+
+Run the dev server:
+
 ```sh
 docker-compose up air
+```
+
+To edit `uiu` styles and see them in owo without committing to the submodule, create a gitignored `docker-compose.override.yml` (it mounts the sibling `iwwwanow_uiu` checkout over the pinned copy):
+
+```yaml
+services:
+  air:
+    volumes:
+      - ../iwwwanow_uiu:/var/www/owo/static/uiu
+```
+
+When a new `uiu` release is ready, update the submodule and commit the pointer:
+
+```sh
+git -C web/static/uiu fetch --tags
+git -C web/static/uiu checkout vX.Y.Z
+git add web/static/uiu
 ```
 
 Run locally without the container (uses local development paths):

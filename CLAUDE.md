@@ -56,6 +56,10 @@ Portfolio items live under `PUBLIC_DIR` (production: `/var/www/owo/uploads`, dev
 - `index.html`, `index.css`, `index.js`, `index.md` — static assets injected into the page
 - `cover.png` / `cover.jpg` / etc. — directory cover image
 
+### Styles (`web/static/`)
+
+Styles come from the `web/static/uiu` submodule (`iwwwanow/uiu`, pinned to a release tag); `web/static/css/index.css` only imports `/static/uiu/owo.css`. Initialize the submodule after cloning with `git submodule update --init`. For local `uiu` edits, create gitignored `docker-compose.override.yml` mounting `../iwwwanow_uiu:/var/www/owo/static/uiu` into the `air` service (see README).
+
 ### Templates (`web/templates/`)
 
 - `pages/resource` — main page template

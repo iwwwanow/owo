@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4.3.1
+        with:
+          submodules: true
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
@@ -57,6 +59,7 @@ jobs:
         uses: actions/checkout@v4.3.1
         with:
           fetch-depth: 0
+          submodules: true
       - name: Setup Node.js
         uses: actions/setup-node@v4.4.0
         with:
@@ -88,6 +91,8 @@ jobs:
     
     steps:
       - uses: actions/checkout@v4.3.1
+        with:
+          submodules: true
       
       # Получаем тег ИЗ OUTPUT semantic-release (не из GITHUB_REF!)
       - name: Extract tag from semantic-release output
