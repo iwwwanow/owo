@@ -39,7 +39,7 @@ docker-compose -f docker-compose.image.yml up
 ### Packages (`internal/`)
 
 - **config** (`config.go`) — reads env once, applies defaults and validates values
-- **content** — `Resource`/`Kind`/`Meta`/`Static` model, file `Store`, classification, `.meta`, transliteration and safe path resolution
+- **content** — `Resource`/`Kind`/`Meta`/`Static` model, file `Store`, uploads root config (`config.json`/`config.yaml`/`config.yml`, `hide-items`), classification, `.meta`, transliteration and safe path resolution
 - **site** — page model and `Service` through its `Reader` port
 - **render** — parses templates once from `TEMPLATES_DIR`, converts markdown to HTML, renders pages
 - **imagecache** — image resize, disk cache, semaphore and `Clear`

@@ -124,6 +124,25 @@ func TestRenderResourcePage(t *testing.T) {
 	}
 }
 
+func TestRenderResourcePageConfigTemplate(t *testing.T) {
+	dir := t.TempDir()
+	writeTemplateSet(t, dir, map[string]string{
+		"index.html.tmpl": "{{ .Config.HideItems }}",
+	})
+	renderer, err := New(dir)
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderer.RenderResourcePage(site.PageData{Config: site.Config{HideItems: true}})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	if string(out) != "true" {
+		t.Fatalf("rendered config = %q, want true", out)
+	}
+}
+
 func TestRenderResourcePageExecuteError(t *testing.T) {
 	dir := t.TempDir()
 	writeTemplateSet(t, dir, map[string]string{

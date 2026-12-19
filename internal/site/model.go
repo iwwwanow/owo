@@ -36,9 +36,14 @@ type Section struct {
 	Resources []ChildResource
 }
 
+type Config struct {
+	HideItems bool
+}
+
 type PageData struct {
 	Header          Header
 	Page            Page
+	Config          Config
 	Resource        Resource
 	Resources       []ChildResource
 	HiddenResources []ChildResource

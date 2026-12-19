@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/site"
 )
 
 func (s *Server) redirectLink(w http.ResponseWriter, r *http.Request, resolvedPath string) bool {
@@ -31,7 +32,11 @@ func (s *Server) redirectLink(w http.ResponseWriter, r *http.Request, resolvedPa
 }
 
 func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, resourcePath, hostName string) {
-	page := s.site.ResourcePage(resourcePath, hostName)
+	cfg, err := s.store.Config()
+	if err != nil {
+		s.logger.Warn("invalid uploads config, using defaults", "error", err)
+	}
+	page := s.site.ResourcePage(resourcePath, hostName, site.Config{HideItems: cfg.HideItems})
 	html, err := s.renderer.RenderResourcePage(page)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

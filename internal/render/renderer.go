@@ -40,6 +40,7 @@ type resourceProps struct {
 type pageProps struct {
 	Header          site.Header
 	Page            site.Page
+	Config          site.Config
 	Resource        resourceProps
 	Resources       []site.ChildResource
 	HiddenResources []site.ChildResource
@@ -64,6 +65,7 @@ func (r *Renderer) RenderResourcePage(page site.PageData) (template.HTML, error)
 	props := pageProps{
 		Header: page.Header,
 		Page:   page.Page,
+		Config: page.Config,
 		Resource: resourceProps{
 			Type:        page.Resource.Type,
 			ContentPath: page.Resource.ContentPath,
