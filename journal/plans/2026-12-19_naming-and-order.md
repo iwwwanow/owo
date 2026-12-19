@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [naming, ordering, content, site, templates]
 ---
 # 2026-12-19 — нейминг и порядок
@@ -8,16 +8,16 @@ topics: [naming, ordering, content, site, templates]
 
 ## Порядок работ
 
-1. [ ] Создать ветку от свежего `master` и закоммитить план со ссылкой в мастер-плане — `git fetch origin && git switch -c feat/naming-order origin/master`; приёмка: ветка от `origin/master`, в ней план и ссылка `План: journal/plans/2026-12-19_naming-and-order.md` в пункте 5.
-2. [ ] Расширить модель страницы полями маркеров и групп — `go test ./internal/site`; приёмка: `Expanded`, `DividerBefore`, `DemotedResources` и `Section.Demoted` добавлены, существующие тесты обновлены.
-3. [ ] Реализовать разбор маркеров, сортировку и разделение файлов/директорий в `site.Service` — `go test -race -coverprofile=coverage.out ./internal/site`; приёмка: `.` скрывает как раньше, `!` идёт первым и помечен expanded, регулярные директории идут перед файлами с разделителем, `#` внизу в compact-группе, `_`-секции и конфиг `hide-items` не сломаны, покрытие 100%.
-4. [ ] Пробросить новые поля в `render` и обновить шаблоны карточки и контента — `go test -race -coverprofile=coverage.out ./internal/render`; приёмка: `card--span-2` у `!`, разделитель между директориями и файлами, compact-сетки `grid--hidden` для `#` после секций и до скрытых, покрытие 100%.
-5. [ ] Добавить HTTP-тесты маркеров и проверить неизменность конфига uploads — `go test -race -coverprofile=coverage.out ./internal/server`; приёмка: порядок карточек/классы/разделители в HTML, скрытые и `hide-items` как раньше, прямые URL с маркерами работают, покрытие 100%.
-6. [ ] Обновить существующую документацию по новым правилам именования — `git diff -- README.md CLAUDE.md`; приёмка: правила `.`/`!`/`#`/`_` и разделение файлов/директорий кратко описаны, лишних документов нет.
-7. [ ] Проверить реализацию свежим ревью — `code-reviewer` по диффу; приёмка: блокеров нет, принятые замечания исправлены.
-8. [ ] Прогнать Go-проверки — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: всё зелёное, `total: (statements) 100.0%`, `coverage.out` удалён.
-9. [ ] Обновить журнал — `git diff -- journal`; приёмка: дневник реализации `journal/diary/2026-12-19_naming-and-order.md` создан, план `status: done` и шаги `[x]`, ссылка в мастер-плане есть.
-10. [ ] Влить ветку в `master`, запушить и дождаться CI — `git switch master && git merge --no-ff feat/naming-order && SSH_AUTH_SOCK=/run/user/1000/openssh_agent git push origin master && gh run list --branch master --limit 1`; приёмка: `origin/master` актуален, рабочее дерево чистое, CI зелёный.
+1. [x] Создать ветку от свежего `master` и закоммитить план со ссылкой в мастер-плане — `git fetch origin && git switch -c feat/naming-order origin/master`; приёмка: ветка от `origin/master`, в ней план и ссылка `План: journal/plans/2026-12-19_naming-and-order.md` в пункте 5.
+2. [x] Расширить модель страницы полями маркеров и групп — `go test ./internal/site`; приёмка: `Expanded`, `DividerBefore`, `DemotedResources` и `Section.Demoted` добавлены, существующие тесты обновлены.
+3. [x] Реализовать разбор маркеров, сортировку и разделение файлов/директорий в `site.Service` — `go test -race -coverprofile=coverage.out ./internal/site`; приёмка: `.` скрывает как раньше, `!` идёт первым и помечен expanded, регулярные директории идут перед файлами с разделителем, `#` внизу в compact-группе, `_`-секции и конфиг `hide-items` не сломаны, покрытие 100%.
+4. [x] Пробросить новые поля в `render` и обновить шаблоны карточки и контента — `go test -race -coverprofile=coverage.out ./internal/render`; приёмка: `card--span-2` у `!`, разделитель между директориями и файлами, compact-сетки `grid--hidden` для `#` после секций и до скрытых, покрытие 100%.
+5. [x] Добавить HTTP-тесты маркеров и проверить неизменность конфига uploads — `go test -race -coverprofile=coverage.out ./internal/server`; приёмка: порядок карточек/классы/разделители в HTML, скрытые и `hide-items` как раньше, прямые URL с маркерами работают, покрытие 100%.
+6. [x] Обновить существующую документацию по новым правилам именования — `git diff -- README.md CLAUDE.md`; приёмка: правила `.`/`!`/`#`/`_` и разделение файлов/директорий кратко описаны, лишних документов нет.
+7. [x] Проверить реализацию свежим ревью — `code-reviewer` по диффу; приёмка: блокеров нет, принятые замечания исправлены.
+8. [x] Прогнать Go-проверки — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: всё зелёное, `total: (statements) 100.0%`, `coverage.out` удалён.
+9. [x] Обновить журнал — `git diff -- journal`; приёмка: дневник реализации `journal/diary/2026-12-19_naming-and-order.md` создан, план `status: done` и шаги `[x]`, ссылка в мастер-плане есть.
+10. [x] Влить ветку в `master`, запушить и дождаться CI — `git switch master && git merge --no-ff feat/naming-order && SSH_AUTH_SOCK=/run/user/1000/openssh_agent git push origin master && gh run list --branch master --limit 1`; приёмка: `origin/master` актуален, рабочее дерево чистое, CI зелёный.
 
 ## Цель и приёмка
 
