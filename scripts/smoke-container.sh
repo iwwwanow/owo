@@ -122,6 +122,7 @@ SMOKE_ADMIN_TOKEN="owo-smoke-token-$SUFFIX"
 # Container A: no mounted host keys, so the entrypoint generates them.
 docker run -d --name "$C_A" \
     -e ADMIN_TOKEN="$SMOKE_ADMIN_TOKEN" \
+    -e CACHE_CLEANUP_INTERVAL=1h \
     -v "$WORK/uploads:/var/www/owo/uploads" \
     -v "$WORK/cache:/var/www/owo/cache" \
     -v "$WORK/authorized_keys:/root/.ssh/authorized_keys" \

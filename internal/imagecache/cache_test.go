@@ -1,10 +1,16 @@
 package imagecache
 
 import (
+	"bytes"
+	"context"
 	"image/color"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/disintegration/imaging"
 )
@@ -207,4 +213,87 @@ func TestClear(t *testing.T) {
 	if err := brokenLink.Clear(); err == nil {
 		t.Fatal("expected create error when cache dir path is a dangling symlink")
 	}
+}
+
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func TestRunCleanup(t *testing.T) {
+	t.Run("clears on interval and stops on cancel", func(t *testing.T) {
+		cache, _, cacheDir := setupCache(t)
+		writeTestFile(t, filepath.Join(cacheDir, "10x10", "photo.png"), "cached")
+
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			cache.RunCleanup(ctx, 5*time.Millisecond, nil)
+		}()
+
+		deadline := time.After(2 * time.Second)
+		for {
+			entries, err := os.ReadDir(cacheDir)
+			if err == nil && len(entries) == 0 {
+				break
+			}
+			select {
+			case <-deadline:
+				t.Fatalf("cache was not cleared, entries=%v err=%v", entries, err)
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Fatal("RunCleanup did not stop after cancel")
+		}
+	})
+
+	t.Run("logs clear errors and continues", func(t *testing.T) {
+		root := t.TempDir()
+		blocker := filepath.Join(root, "blocker")
+		writeTestFile(t, blocker, "x")
+		cache := New(filepath.Join(root, "uploads"), filepath.Join(blocker, "cache"))
+		buf := &lockedBuffer{}
+		logger := slog.New(slog.NewTextHandler(buf, nil))
+
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			cache.RunCleanup(ctx, 5*time.Millisecond, logger)
+		}()
+
+		deadline := time.After(2 * time.Second)
+		for strings.Count(buf.String(), "image cache cleanup failed") < 2 {
+			select {
+			case <-deadline:
+				t.Fatalf("expected repeated cleanup warnings, got %q", buf.String())
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Fatal("RunCleanup did not stop after cancel")
+		}
+	})
 }

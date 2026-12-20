@@ -49,6 +49,7 @@ docker run -d \
 | `ADMIN_TOKEN` | — | Bearer token for `GET /backup` and `POST /cache/clear`; routes return `404` when unset |
 | `BACKUP_MAX_BYTES` | `1073741824` | Maximum uncompressed uploads size for `/backup`; larger returns `413` |
 | `BACKUP_MAX_FILES` | `10000` | Maximum file count for `/backup`; more returns `413` |
+| `CACHE_CLEANUP_INTERVAL` | `120h` | Interval for periodic full image cache cleanup (Go duration); empty uses default, invalid or non-positive fails startup |
 
 ## Directory structure
 
@@ -111,6 +112,8 @@ Only the kebab-case key `hide-items` is accepted; unknown keys and wrong value t
 Resize cache is stored at `CACHE_DIR/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP.
 
 Video files (`.mp4`, `.webm`, `.mov`) play on resource pages and cards; a video can also be used as `.meta/cover.*`. Width/height parameters apply to images only — video requests return the original file with its video `Content-Type` and `Range` support.
+
+The resize cache is fully cleared in the background every `CACHE_CLEANUP_INTERVAL` (default `120h`); cleanup errors are logged and the periodic loop continues. Manual `POST /cache/clear` remains available.
 
 ```sh
 # examples
