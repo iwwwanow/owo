@@ -19,6 +19,11 @@ const (
 	StaticJsName    = "index.js"
 	StaticCoverName = "cover"
 	StaticLinkName  = "index.link"
+
+	StaticHeaderMdName   = "header.md"
+	StaticHeaderHtmlName = "header.html"
+	StaticFooterMdName   = "footer.md"
+	StaticFooterHtmlName = "footer.html"
 )
 
 func applyStatic(resource *Resource) {
@@ -70,6 +75,26 @@ func setDirectoryStatic(resource *Resource) {
 		mdPath := filepath.Join(metaDirFullPath, StaticMdName)
 		if _, err := os.Stat(mdPath); err == nil {
 			resource.Static.MdPath = filepath.Join(metaDirPath, StaticMdName)
+		}
+
+		headerMdPath := filepath.Join(metaDirFullPath, StaticHeaderMdName)
+		if _, err := os.Stat(headerMdPath); err == nil {
+			resource.Static.Header.MdPath = filepath.Join(metaDirPath, StaticHeaderMdName)
+		}
+
+		headerHtmlPath := filepath.Join(metaDirFullPath, StaticHeaderHtmlName)
+		if _, err := os.Stat(headerHtmlPath); err == nil {
+			resource.Static.Header.HtmlPath = filepath.Join(metaDirPath, StaticHeaderHtmlName)
+		}
+
+		footerMdPath := filepath.Join(metaDirFullPath, StaticFooterMdName)
+		if _, err := os.Stat(footerMdPath); err == nil {
+			resource.Static.Footer.MdPath = filepath.Join(metaDirPath, StaticFooterMdName)
+		}
+
+		footerHtmlPath := filepath.Join(metaDirFullPath, StaticFooterHtmlName)
+		if _, err := os.Stat(footerHtmlPath); err == nil {
+			resource.Static.Footer.HtmlPath = filepath.Join(metaDirPath, StaticFooterHtmlName)
 		}
 	}
 

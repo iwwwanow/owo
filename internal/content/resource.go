@@ -17,6 +17,11 @@ type Meta struct {
 	Description string
 }
 
+type Extension struct {
+	MdPath   string
+	HtmlPath string
+}
+
 type Static struct {
 	HtmlPath  string
 	MdPath    string
@@ -24,6 +29,8 @@ type Static struct {
 	JsPath    string
 	CoverPath string
 	Content   string
+	Header    Extension
+	Footer    Extension
 }
 
 type Resource struct {

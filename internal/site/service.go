@@ -43,6 +43,13 @@ func (s *Service) mapData(props *PageData, resource content.Resource, children [
 	props.Page.Js = content.TransliteratePathSegments(resource.Static.JsPath)
 	props.Page.Cover = content.TransliteratePathSegments(resource.Static.CoverPath)
 
+	if props.Config.HeaderExtendContent {
+		props.Header.Extension = s.readExtension(resource.Static.Header)
+	}
+	if props.Config.FooterExtendContent {
+		props.Footer = s.readExtension(resource.Static.Footer)
+	}
+
 	props.Resource.Type = string(resource.Kind)
 	props.Resource.Content = resource.Static.Content
 	if resource.Kind == content.KindImage || resource.Kind == content.KindVideo {
@@ -100,6 +107,21 @@ func (s *Service) mapData(props *PageData, resource content.Resource, children [
 		props.Resources = []ChildResource{}
 		props.DemotedResources = []ChildResource{}
 	}
+}
+
+func (s *Service) readExtension(ext content.Extension) Extension {
+	result := Extension{}
+	if ext.MdPath != "" {
+		if markdown, err := s.reader.ReadFile(ext.MdPath); err == nil {
+			result.Markdown = markdown
+		}
+	}
+	if ext.HtmlPath != "" {
+		if htmlContent, err := s.reader.ReadFile(ext.HtmlPath); err == nil {
+			result.HTML = string(htmlContent)
+		}
+	}
+	return result
 }
 
 type resourceGroups struct {

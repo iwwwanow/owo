@@ -169,6 +169,109 @@ func TestResourcePageBuildsProps(t *testing.T) {
 	}
 }
 
+func TestResourcePageHeaderFooterExtensions(t *testing.T) {
+	newReader := func() *fakeReader {
+		return &fakeReader{
+			resources: map[string]content.Resource{
+				"docs": {
+					Name: "docs",
+					Path: "docs",
+					Kind: content.KindDir,
+					Static: content.Static{
+						Header: content.Extension{
+							MdPath:   "docs/.meta/header.md",
+							HtmlPath: "docs/.meta/header.html",
+						},
+						Footer: content.Extension{
+							MdPath:   "docs/.meta/footer.md",
+							HtmlPath: "docs/.meta/footer.html",
+						},
+					},
+				},
+				"bare": {Name: "bare", Path: "bare", Kind: content.KindDir},
+				"broken": {
+					Name: "broken",
+					Path: "broken",
+					Kind: content.KindDir,
+					Static: content.Static{
+						Header: content.Extension{
+							MdPath:   "broken/header.md",
+							HtmlPath: "broken/header.html",
+						},
+						Footer: content.Extension{
+							MdPath:   "broken/footer.md",
+							HtmlPath: "broken/footer.html",
+						},
+					},
+				},
+			},
+			files: map[string][]byte{
+				"docs/.meta/header.md":   []byte("Header *md*"),
+				"docs/.meta/header.html": []byte("<b>header html</b>"),
+				"docs/.meta/footer.md":   []byte("Footer md"),
+				"docs/.meta/footer.html": []byte("<i>footer html</i>"),
+			},
+			readErrors: map[string]error{
+				"broken/header.md":   errors.New("read failed"),
+				"broken/header.html": errors.New("read failed"),
+				"broken/footer.md":   errors.New("read failed"),
+				"broken/footer.html": errors.New("read failed"),
+			},
+		}
+	}
+
+	t.Run("flags enabled load markdown and html", func(t *testing.T) {
+		props := NewService(newReader()).ResourcePage("docs", "host", Config{
+			HeaderExtendContent: true,
+			FooterExtendContent: true,
+		})
+		if string(props.Header.Extension.Markdown) != "Header *md*" {
+			t.Errorf("header markdown = %q", props.Header.Extension.Markdown)
+		}
+		if props.Header.Extension.HTML != "<b>header html</b>" {
+			t.Errorf("header html = %q", props.Header.Extension.HTML)
+		}
+		if string(props.Footer.Markdown) != "Footer md" {
+			t.Errorf("footer markdown = %q", props.Footer.Markdown)
+		}
+		if props.Footer.HTML != "<i>footer html</i>" {
+			t.Errorf("footer html = %q", props.Footer.HTML)
+		}
+	})
+
+	t.Run("flags disabled leave extensions empty", func(t *testing.T) {
+		props := NewService(newReader()).ResourcePage("docs", "host", Config{})
+		if props.Header.Extension.Markdown != nil || props.Header.Extension.HTML != "" {
+			t.Errorf("header extension = %+v, want empty", props.Header.Extension)
+		}
+		if props.Footer.Markdown != nil || props.Footer.HTML != "" {
+			t.Errorf("footer extension = %+v, want empty", props.Footer)
+		}
+	})
+
+	t.Run("flags enabled without files", func(t *testing.T) {
+		props := NewService(newReader()).ResourcePage("bare", "host", Config{
+			HeaderExtendContent: true,
+			FooterExtendContent: true,
+		})
+		if props.Header.Extension.Markdown != nil || props.Header.Extension.HTML != "" ||
+			props.Footer.Markdown != nil || props.Footer.HTML != "" {
+			t.Errorf("bare extensions = %+v / %+v, want empty", props.Header.Extension, props.Footer)
+		}
+	})
+
+	t.Run("read errors leave extensions empty", func(t *testing.T) {
+		props := NewService(newReader()).ResourcePage("broken", "host", Config{
+			HeaderExtendContent: true,
+			FooterExtendContent: true,
+		})
+		if props.Header.Extension.Markdown != nil || props.Header.Extension.HTML != "" ||
+			props.Footer.Markdown != nil || props.Footer.HTML != "" {
+			t.Errorf("broken extensions = %+v / %+v, want empty", props.Header.Extension, props.Footer)
+		}
+	})
+}
+
 func TestResourcePageRootUnderscoreMovesResourcesToHidden(t *testing.T) {
 	reader := &fakeReader{
 		resources: map[string]content.Resource{

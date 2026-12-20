@@ -36,7 +36,11 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, resource
 	if err != nil {
 		s.logger.Warn("invalid uploads config, using defaults", "error", err)
 	}
-	page := s.site.ResourcePage(resourcePath, hostName, site.Config{HideItems: cfg.HideItems})
+	page := s.site.ResourcePage(resourcePath, hostName, site.Config{
+		HideItems:           cfg.HideItems,
+		HeaderExtendContent: cfg.Header.ExtendContent,
+		FooterExtendContent: cfg.Footer.ExtendContent,
+	})
 	if page.Resource.Type == "" {
 		if r.URL.Query().Has("api") {
 			writeAPINotFound(w)

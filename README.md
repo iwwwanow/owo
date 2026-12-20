@@ -14,7 +14,7 @@ _Kirill Ivanov 2026 Moscow_
 
 - **File-first** — no database, no CMS. The filesystem is the content model
 - **Markdown support** — `.md` files are rendered as HTML
-- **Per-directory metadata** — add `index.md`, `index.css`, `index.js`, or a cover image via `.meta/` subfolder
+- **Per-directory metadata** — add `index.md`, `index.css`, `index.js`, optional header/footer content, or a cover image via `.meta/` subfolder
 - **Docker-native** — single container, minimal footprint
 - **SSH key auth** — upload files via `scp` or `rsync` with your own SSH key
 
@@ -87,13 +87,19 @@ Optional `config.json`, `config.yaml`, or `config.yml` in the root of `PUBLIC_DI
 ```yaml
 # config.yaml
 hide-items: true
+header:
+  extend-content: true
+footer:
+  extend-content: true
 ```
 
 | Key | Default | Description |
 |---|---|---|
 | `hide-items` | `false` | Do not render `.`-prefixed resources in the hidden resources block |
+| `header.extend-content` | `false` | Include `.meta/header.md` / `.meta/header.html` on the directory's own page |
+| `footer.extend-content` | `false` | Include `.meta/footer.md` / `.meta/footer.html` on the directory's own page |
 
-Only the kebab-case key `hide-items` is accepted; unknown keys and wrong value types are config errors. A missing or empty config uses defaults. On a parse or validation error the server logs a warning and serves pages with defaults; edits apply on the next request without a restart. The effective config is available to page templates as `.Config`; default templates do not render it.
+Only the kebab-case keys `hide-items`, `header.extend-content`, and `footer.extend-content` are accepted; unknown keys and wrong value types are config errors. A missing or empty config uses defaults. On a parse or validation error the server logs a warning and serves pages with defaults; edits apply on the next request without a restart. The effective config is available to page templates as `.Config`; default templates do not render it.
 
 ## URL and query parameters
 
@@ -168,9 +174,11 @@ Each directory can override its page layout and behavior via a `.meta/` subfolde
 | `index.html` | Raw HTML injected into the page (iframe) |
 | `index.css` | Custom CSS loaded for this directory's page |
 | `index.js` | Custom JS loaded for this directory's page (deferred) |
+| `header.md` / `header.html` | Optional header content included inside `<header>` after the site title when `header.extend-content: true` |
+| `footer.md` / `footer.html` | Optional footer content included inside `<footer>` after the divider and before `owo builded` when `footer.extend-content: true` |
 | `cover.jpg` / `cover.png` / etc. | Cover shown on the parent directory's card; if absent, the first visible direct image in the directory is used |
 
-Scripts and styles are injected only on the directory's own page, not on parent pages.
+Scripts, styles, and header/footer content are injected only on the directory's own page, not on parent or error pages; header/footer inheritance is not supported yet. Header/footer `.md` files are rendered like Markdown, `.html` files are embedded inline as trusted raw HTML without sanitizing, and when both exist `.md` is rendered first. Separate header/footer CSS/JS files do not exist — use `index.css` / `index.js`.
 
 Inside `index.js`, card links are available as `a[href$=".mp4"]`, `a[href$=".png"]` etc. — append `?static` to the href to get the raw file URL.
 
