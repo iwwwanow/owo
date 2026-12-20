@@ -585,3 +585,76 @@ func TestResourcePageTextContent(t *testing.T) {
 		t.Errorf("Resource.ContentPath = %q, want empty", props.Resource.ContentPath)
 	}
 }
+
+func TestResourcePageBadges(t *testing.T) {
+	reader := &fakeReader{
+		resources: map[string]content.Resource{
+			"root": {Name: "root", Path: "root", Kind: content.KindDir},
+		},
+		children: map[string][]content.Resource{
+			"root": {
+				{Name: "note.md", Path: "root/note.md", Kind: content.KindText},
+				{Name: "style.css", Path: "root/style.css", Kind: content.KindText},
+				{Name: "app.js", Path: "root/app.js", Kind: content.KindText},
+				{Name: "plain.txt", Path: "root/plain.txt", Kind: content.KindText},
+				{Name: "data.json", Path: "root/data.json", Kind: content.KindText},
+				{Name: "page.html", Path: "root/page.html", Kind: content.KindText},
+				{Name: "index.custom", Path: "root/index.custom", Kind: content.KindOther},
+				{Name: "README", Path: "root/README", Kind: content.KindText},
+				{Name: ".hidden.md", Path: "root/.hidden.md", Kind: content.KindText},
+				{Name: "#old.css", Path: "root/#old.css", Kind: content.KindText},
+				{Name: "!top.js", Path: "root/!top.js", Kind: content.KindText},
+				{Name: "dir", Path: "root/dir", Kind: content.KindDir},
+				{Name: "photo.png", Path: "root/photo.png", Kind: content.KindImage},
+				{Name: "clip.mp4", Path: "root/clip.mp4", Kind: content.KindVideo},
+				{Name: "link.link", Path: "root/link.link", Kind: content.KindLink},
+				{Name: "blob.bin", Path: "root/blob.bin", Kind: content.KindOther},
+			},
+		},
+	}
+
+	props := NewService(reader).ResourcePage("root", "host", Config{})
+
+	byTitle := make(map[string]ChildResource)
+	for _, resource := range props.Resources {
+		byTitle[resource.Title] = resource
+	}
+	for _, resource := range props.DemotedResources {
+		byTitle[resource.Title] = resource
+	}
+	for _, resource := range props.HiddenResources {
+		byTitle[resource.Title] = resource
+	}
+
+	wantBadges := map[string]string{
+		"note.md":      "md",
+		"style.css":    "css",
+		"app.js":       "js",
+		"plain.txt":    "txt",
+		"data.json":    "json",
+		"page.html":    "html",
+		"README":       "",
+		"index.custom": "",
+		".hidden.md":   "md",
+		"old.css":      "css",
+		"top.js":       "js",
+		"dir":          "",
+		"photo.png":    "",
+		"clip.mp4":     "",
+		"link":         "",
+		"blob.bin":     "",
+	}
+	for title, want := range wantBadges {
+		got, ok := byTitle[title]
+		if !ok {
+			t.Errorf("missing card %q", title)
+			continue
+		}
+		if got.Badge != want {
+			t.Errorf("card %q badge = %q, want %q", title, got.Badge, want)
+		}
+	}
+	if got := byTitle["note.md"]; got.Path != "root/note.md" || got.ID != "card-root-note.md" {
+		t.Errorf("note.md path/id changed: %+v", got)
+	}
+}

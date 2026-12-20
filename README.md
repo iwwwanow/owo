@@ -77,7 +77,7 @@ The first character of a file or directory name controls how owo lists it:
 | `#` | Moved to the bottom with a compact card; in manual URLs write `%23` |
 | `_` (directory) | Rendered as a labeled section on the parent page; its own page lists children as hidden |
 
-Markers only apply as the first character. `!` and `#` are stripped from card titles, while URLs and card IDs keep the original path (percent-encoded). Directories are listed before files, separated by a horizontal rule; directory cards keep the `directory` badge.
+Markers only apply as the first character. `!` and `#` are stripped from card titles, while URLs and card IDs keep the original path (percent-encoded). Directories are listed before files, separated by a horizontal rule; directory cards keep the `directory` badge. Text files (`.md`, `.css`, `.js`, `.txt`, `.json`, `.html`, etc.) show their lowercase extension without the dot as a card badge (for example `md`, `css`, `js`).
 
 ## Uploads config
 

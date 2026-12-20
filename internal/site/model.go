@@ -28,6 +28,7 @@ type ChildResource struct {
 	Cover         string
 	CoverIsVideo  bool
 	IsDir         bool
+	Badge         string
 	Expanded      bool
 	DividerBefore bool
 }
