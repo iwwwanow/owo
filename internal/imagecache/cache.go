@@ -1,11 +1,14 @@
 package imagecache
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/disintegration/imaging"
 )
@@ -83,4 +86,25 @@ func (c *Cache) Clear() error {
 		}
 	}
 	return nil
+}
+
+// RunCleanup clears the resize cache on every interval tick until ctx is done.
+func (c *Cache) RunCleanup(ctx context.Context, interval time.Duration, logger *slog.Logger) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := c.Clear(); err != nil {
+				logger.Warn("image cache cleanup failed", "error", err)
+			}
+		}
+	}
 }

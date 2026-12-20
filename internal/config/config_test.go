@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func envMap(values map[string]string) func(string) string {
 	return func(key string) string {
@@ -15,14 +18,15 @@ func TestLoadDefaults(t *testing.T) {
 	}
 
 	want := Config{
-		Port:           DefaultPort,
-		PublicDir:      DefaultPublicDir,
-		StaticDir:      DefaultStaticDir,
-		CacheDir:       DefaultCacheDir,
-		TemplatesDir:   DefaultTemplatesDir,
-		AdminToken:     "",
-		BackupMaxBytes: DefaultBackupMaxBytes,
-		BackupMaxFiles: DefaultBackupMaxFiles,
+		Port:                 DefaultPort,
+		PublicDir:            DefaultPublicDir,
+		StaticDir:            DefaultStaticDir,
+		CacheDir:             DefaultCacheDir,
+		TemplatesDir:         DefaultTemplatesDir,
+		AdminToken:           "",
+		BackupMaxBytes:       DefaultBackupMaxBytes,
+		BackupMaxFiles:       DefaultBackupMaxFiles,
+		CacheCleanupInterval: DefaultCacheCleanupInterval,
 	}
 	if cfg != want {
 		t.Errorf("Load defaults = %+v, want %+v", cfg, want)
@@ -31,28 +35,30 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadOverrides(t *testing.T) {
 	cfg, err := Load(envMap(map[string]string{
-		"PORT":             "8080",
-		"PUBLIC_DIR":       "/srv/uploads",
-		"STATIC_DIR":       "/srv/static",
-		"CACHE_DIR":        "/srv/cache",
-		"TEMPLATES_DIR":    "web/templates",
-		"ADMIN_TOKEN":      "secret-token",
-		"BACKUP_MAX_BYTES": "1048576",
-		"BACKUP_MAX_FILES": "42",
+		"PORT":                   "8080",
+		"PUBLIC_DIR":             "/srv/uploads",
+		"STATIC_DIR":             "/srv/static",
+		"CACHE_DIR":              "/srv/cache",
+		"TEMPLATES_DIR":          "web/templates",
+		"ADMIN_TOKEN":            "secret-token",
+		"BACKUP_MAX_BYTES":       "1048576",
+		"BACKUP_MAX_FILES":       "42",
+		"CACHE_CLEANUP_INTERVAL": "30m",
 	}))
 	if err != nil {
 		t.Fatalf("Load overrides error: %v", err)
 	}
 
 	want := Config{
-		Port:           8080,
-		PublicDir:      "/srv/uploads",
-		StaticDir:      "/srv/static",
-		CacheDir:       "/srv/cache",
-		TemplatesDir:   "web/templates",
-		AdminToken:     "secret-token",
-		BackupMaxBytes: 1048576,
-		BackupMaxFiles: 42,
+		Port:                 8080,
+		PublicDir:            "/srv/uploads",
+		StaticDir:            "/srv/static",
+		CacheDir:             "/srv/cache",
+		TemplatesDir:         "web/templates",
+		AdminToken:           "secret-token",
+		BackupMaxBytes:       1048576,
+		BackupMaxFiles:       42,
+		CacheCleanupInterval: 30 * time.Minute,
 	}
 	if cfg != want {
 		t.Errorf("Load overrides = %+v, want %+v", cfg, want)
@@ -78,5 +84,34 @@ func TestLoadBackupLimitsValidation(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestLoadCacheCleanupIntervalValidation(t *testing.T) {
+	for _, raw := range []string{"abc", "0s", "-1h", "5d", "120"} {
+		t.Run(raw, func(t *testing.T) {
+			if _, err := Load(envMap(map[string]string{"CACHE_CLEANUP_INTERVAL": raw})); err == nil {
+				t.Fatalf("Load(CACHE_CLEANUP_INTERVAL=%q) expected error", raw)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		raw  string
+		want time.Duration
+	}{
+		{"", DefaultCacheCleanupInterval},
+		{"48h", 48 * time.Hour},
+		{"90s", 90 * time.Second},
+	} {
+		t.Run("valid/"+tc.raw, func(t *testing.T) {
+			cfg, err := Load(envMap(map[string]string{"CACHE_CLEANUP_INTERVAL": tc.raw}))
+			if err != nil {
+				t.Fatalf("Load error: %v", err)
+			}
+			if cfg.CacheCleanupInterval != tc.want {
+				t.Errorf("CacheCleanupInterval = %v, want %v", cfg.CacheCleanupInterval, tc.want)
+			}
+		})
 	}
 }

@@ -42,7 +42,7 @@ docker-compose -f docker-compose.image.yml up
 - **content** — `Resource`/`Kind`/`Meta`/`Static` model, file `Store`, uploads root config (`config.json`/`config.yaml`/`config.yml`, `hide-items`), classification, `.meta`, transliteration and safe path resolution
 - **site** — page model and `Service` through its `Reader` port
 - **render** — parses templates once from `TEMPLATES_DIR`, converts markdown to HTML, renders pages
-- **imagecache** — image resize, disk cache, semaphore and `Clear`
+- **imagecache** — image resize, disk cache, semaphore, `Clear` and periodic `RunCleanup`
 - **server** — HTTP routing, handlers, Content-Type, backup, cache clear and `slog` logging
 - **cmd/owo/main.go** — config loading, component wiring, `http.Server` timeouts and graceful shutdown
 
@@ -83,6 +83,7 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `ADMIN_TOKEN` | — | Bearer token for `GET /backup` and `POST /cache/clear`; routes return `404` when unset |
 | `BACKUP_MAX_BYTES` | `1073741824` | Maximum uncompressed uploads size for `/backup` (`413` above) |
 | `BACKUP_MAX_FILES` | `10000` | Maximum file count for `/backup` (`413` above) |
+| `CACHE_CLEANUP_INTERVAL` | `120h` | Interval for periodic full `imagecache` cleanup (Go duration); empty uses default, invalid or non-positive fails startup |
 
 ### Deployment
 

@@ -352,3 +352,61 @@ func TestServe(t *testing.T) {
 		}
 	})
 }
+
+func TestMainCacheCleanup(t *testing.T) {
+	saveGlobals(t)
+	logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	notifyContext = func(context.Context, ...os.Signal) (context.Context, context.CancelFunc) {
+		return context.Background(), func() {}
+	}
+
+	root := t.TempDir()
+	uploads := filepath.Join(root, "uploads")
+	static := filepath.Join(root, "static")
+	cache := filepath.Join(root, "cache")
+	for _, dir := range []string{uploads, static, cache} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTestFile(t, filepath.Join(cache, "10x10", "photo.png"), "cached")
+
+	getenv = mapGetenv(map[string]string{
+		"PORT":                   "8080",
+		"PUBLIC_DIR":             uploads,
+		"STATIC_DIR":             static,
+		"CACHE_DIR":              cache,
+		"TEMPLATES_DIR":          repoTemplatesDir(t),
+		"CACHE_CLEANUP_INTERVAL": "5ms",
+	})
+
+	listenAndServe = func(*http.Server) error {
+		deadline := time.After(2 * time.Second)
+		for {
+			entries, err := os.ReadDir(cache)
+			if err == nil && len(entries) == 0 {
+				return nil
+			}
+			select {
+			case <-deadline:
+				return errors.New("cache was not cleaned")
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+	}
+	exitCode := -1
+	exitFunc = func(code int) { exitCode = code }
+
+	main()
+
+	if exitCode != -1 {
+		t.Fatalf("exit code = %d, want no exit", exitCode)
+	}
+	entries, err := os.ReadDir(cache)
+	if err != nil {
+		t.Fatalf("read cache dir: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("cache entries after run = %v, want empty", entries)
+	}
+}

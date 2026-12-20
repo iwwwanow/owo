@@ -85,6 +85,17 @@ func run() error {
 		IdleTimeout:       idleTimeout,
 	}
 
+	cleanupCtx, cancelCleanup := context.WithCancel(context.Background())
+	cleanupDone := make(chan struct{})
+	go func() {
+		defer close(cleanupDone)
+		imageCache.RunCleanup(cleanupCtx, cfg.CacheCleanupInterval, logger)
+	}()
+	defer func() {
+		cancelCleanup()
+		<-cleanupDone
+	}()
+
 	logger.Info("server starting", "addr", httpServer.Addr)
 	return serve(httpServer)
 }

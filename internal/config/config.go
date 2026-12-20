@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"strconv"
+	"time"
 )
 
 const (
@@ -13,17 +14,20 @@ const (
 	DefaultTemplatesDir   = "/var/www/owo/templates"
 	DefaultBackupMaxBytes = 1073741824
 	DefaultBackupMaxFiles = 10000
+
+	DefaultCacheCleanupInterval = 120 * time.Hour
 )
 
 type Config struct {
-	Port           int
-	PublicDir      string
-	StaticDir      string
-	CacheDir       string
-	TemplatesDir   string
-	AdminToken     string
-	BackupMaxBytes int64
-	BackupMaxFiles int64
+	Port                 int
+	PublicDir            string
+	StaticDir            string
+	CacheDir             string
+	TemplatesDir         string
+	AdminToken           string
+	BackupMaxBytes       int64
+	BackupMaxFiles       int64
+	CacheCleanupInterval time.Duration
 }
 
 // Load reads the runtime configuration from getenv. Invalid values fail fast
@@ -41,16 +45,21 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	cleanupInterval, err := parsePositiveDuration("CACHE_CLEANUP_INTERVAL", getenv("CACHE_CLEANUP_INTERVAL"), DefaultCacheCleanupInterval)
+	if err != nil {
+		return Config{}, err
+	}
 
 	return Config{
-		Port:           port,
-		PublicDir:      valueOrDefault(getenv("PUBLIC_DIR"), DefaultPublicDir),
-		StaticDir:      valueOrDefault(getenv("STATIC_DIR"), DefaultStaticDir),
-		CacheDir:       valueOrDefault(getenv("CACHE_DIR"), DefaultCacheDir),
-		TemplatesDir:   valueOrDefault(getenv("TEMPLATES_DIR"), DefaultTemplatesDir),
-		AdminToken:     getenv("ADMIN_TOKEN"),
-		BackupMaxBytes: maxBytes,
-		BackupMaxFiles: maxFiles,
+		Port:                 port,
+		PublicDir:            valueOrDefault(getenv("PUBLIC_DIR"), DefaultPublicDir),
+		StaticDir:            valueOrDefault(getenv("STATIC_DIR"), DefaultStaticDir),
+		CacheDir:             valueOrDefault(getenv("CACHE_DIR"), DefaultCacheDir),
+		TemplatesDir:         valueOrDefault(getenv("TEMPLATES_DIR"), DefaultTemplatesDir),
+		AdminToken:           getenv("ADMIN_TOKEN"),
+		BackupMaxBytes:       maxBytes,
+		BackupMaxFiles:       maxFiles,
+		CacheCleanupInterval: cleanupInterval,
 	}, nil
 }
 
@@ -75,6 +84,19 @@ func parsePositiveInt(name, raw string, fallback int64) (int64, error) {
 	value, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || value <= 0 {
 		return 0, fmt.Errorf("invalid %s %q: must be a positive integer", name, raw)
+	}
+
+	return value, nil
+}
+
+func parsePositiveDuration(name, raw string, fallback time.Duration) (time.Duration, error) {
+	if raw == "" {
+		return fallback, nil
+	}
+
+	value, err := time.ParseDuration(raw)
+	if err != nil || value <= 0 {
+		return 0, fmt.Errorf("invalid %s %q: must be a positive duration", name, raw)
 	}
 
 	return value, nil
