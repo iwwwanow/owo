@@ -18,7 +18,6 @@ const (
 	StaticCssName   = "index.css"
 	StaticJsName    = "index.js"
 	StaticCoverName = "cover"
-	StaticLinkName  = "index.link"
 
 	StaticHeaderMdName   = "header.md"
 	StaticHeaderHtmlName = "header.html"

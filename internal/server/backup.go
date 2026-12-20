@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/iwwwanow/owo/internal/content"
 )
 
 const backupWriteTimeout = 10 * time.Minute
@@ -74,6 +76,24 @@ func (s *Server) collectBackupEntries(publicDir string) ([]backupEntry, error) {
 		if info.IsDir() {
 			return nil
 		}
+		absPath := path
+		if info.Mode()&os.ModeSymlink != 0 {
+			targetInfo, statErr := os.Stat(path)
+			if statErr != nil {
+				s.logger.Warn("skipping invalid symlink in backup", "path", path, "error", statErr)
+				return nil
+			}
+			_, realPath, resolveErr := content.ResolveWithinRoot(publicDir, path)
+			if resolveErr != nil {
+				s.logger.Warn("skipping symlink outside uploads in backup", "path", path, "error", resolveErr)
+				return nil
+			}
+			if targetInfo.IsDir() {
+				return nil
+			}
+			info = targetInfo
+			absPath = realPath
+		}
 		rel, err := filepathRel(publicDir, path)
 		if err != nil {
 			return err
@@ -82,7 +102,7 @@ func (s *Server) collectBackupEntries(publicDir string) ([]backupEntry, error) {
 		if totalBytes > s.backupMaxBytes {
 			return errBackupTooLarge
 		}
-		entries = append(entries, backupEntry{absPath: path, relPath: rel})
+		entries = append(entries, backupEntry{absPath: absPath, relPath: rel})
 		if int64(len(entries)) > s.backupMaxFiles {
 			return errBackupTooManyFiles
 		}

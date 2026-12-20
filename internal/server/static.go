@@ -9,7 +9,12 @@ import (
 )
 
 func (s *Server) handleImageResize(w http.ResponseWriter, r *http.Request, resourcePath, width, height string) {
-	if content.IsVideoExt(resourcePath) {
+	realPath, ok := s.safeStaticPath(s.store.Root(), resourcePath)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if content.IsVideoExt(realPath) {
 		s.handleStatic(w, r, s.store.Root(), resourcePath)
 		return
 	}
@@ -19,27 +24,33 @@ func (s *Server) handleImageResize(w http.ResponseWriter, r *http.Request, resou
 		resizedPath = filepath.Join(s.store.Root(), resourcePath)
 	}
 
-	if _, err := os.Stat(resizedPath); os.IsNotExist(err) {
-		http.NotFound(w, r)
-		return
-	}
-
-	setResizeContentType(w, filepath.Ext(resizedPath))
+	setResizeContentType(w, filepath.Ext(realPath))
 	http.ServeFile(w, r, resizedPath)
 }
 
-func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request, staticDir, requestPath string) {
+func (s *Server) safeStaticPath(staticDir, requestPath string) (string, bool) {
 	fullPath, err := content.SafeJoin(staticDir, requestPath)
 	if err != nil {
+		return "", false
+	}
+	if _, err := os.Lstat(fullPath); err != nil {
+		return "", false
+	}
+	_, realPath, err := content.ResolveWithinRoot(staticDir, fullPath)
+	if err != nil {
+		s.logger.Warn("static path rejected", "path", requestPath, "error", err)
+		return "", false
+	}
+	return realPath, true
+}
+
+func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request, staticDir, requestPath string) {
+	realPath, ok := s.safeStaticPath(staticDir, requestPath)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 
-	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
-		http.NotFound(w, r)
-		return
-	}
-
-	setStaticContentType(w, filepath.Ext(fullPath))
-	http.ServeFile(w, r, fullPath)
+	setStaticContentType(w, filepath.Ext(realPath))
+	http.ServeFile(w, r, realPath)
 }

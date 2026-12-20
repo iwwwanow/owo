@@ -91,6 +91,62 @@ func TestResolveTransliteratedSegmentReadDirError(t *testing.T) {
 	}
 }
 
+func TestResolveWithinRoot(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "dir", "file.txt"), "x")
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rel, realPath, err := ResolveWithinRoot(root, filepath.Join(root, "dir", "file.txt"))
+	if err != nil {
+		t.Fatalf("ResolveWithinRoot valid error: %v", err)
+	}
+	if rel != "dir/file.txt" {
+		t.Errorf("rel = %q, want dir/file.txt", rel)
+	}
+	if realPath != filepath.Join(realRoot, "dir", "file.txt") {
+		t.Errorf("realPath = %q", realPath)
+	}
+
+	rel, realPath, err = ResolveWithinRoot(root, root)
+	if err != nil {
+		t.Fatalf("ResolveWithinRoot root error: %v", err)
+	}
+	if rel != "" || realPath != realRoot {
+		t.Errorf("root rel/realPath = %q/%q, want empty/%q", rel, realPath, realRoot)
+	}
+
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	writeTestFile(t, outside, "secret")
+	link := filepath.Join(root, "outside-link.txt")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ResolveWithinRoot(root, link); err == nil {
+		t.Fatal("ResolveWithinRoot outside symlink expected error")
+	}
+
+	loop := filepath.Join(root, "self-loop")
+	if err := os.Symlink(".", loop); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ResolveWithinRoot(root, loop); err == nil {
+		t.Fatal("ResolveWithinRoot ancestor symlink expected error")
+	}
+
+	if _, _, err := ResolveWithinRoot(filepath.Join(t.TempDir(), "missing-root"), root); err == nil {
+		t.Fatal("ResolveWithinRoot missing root expected error")
+	}
+	if _, _, err := ResolveWithinRoot(root, filepath.Join(root, "missing.txt")); err == nil {
+		t.Fatal("ResolveWithinRoot missing path expected error")
+	}
+	if _, _, err := ResolveWithinRoot(root, "."); err == nil {
+		t.Fatal("ResolveWithinRoot relative path against absolute root expected error")
+	}
+}
+
 func TestSafeJoin(t *testing.T) {
 	base := t.TempDir()
 

@@ -57,6 +57,38 @@ func ResolveTransliteratedPath(baseDir, transliteratedPath string) string {
 	return strings.Join(resolved, "/")
 }
 
+// ResolveWithinRoot follows symlinks in fullPath and verifies that the real
+// target stays under root. It returns the target path relative to root (slash
+// separated, empty for root itself) and the canonical target path.
+func ResolveWithinRoot(root, fullPath string) (string, string, error) {
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", "", fmt.Errorf("resolve root %q: %w", root, err)
+	}
+	realPath, err := filepath.EvalSymlinks(fullPath)
+	if err != nil {
+		return "", "", fmt.Errorf("resolve %q: %w", fullPath, err)
+	}
+	rel, err := filepath.Rel(realRoot, realPath)
+	if err != nil {
+		return "", "", fmt.Errorf("relative path for %q: %w", realPath, err)
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", "", fmt.Errorf("path %q escapes root %q", fullPath, root)
+	}
+	if fullPath != root {
+		realParent, _ := filepath.EvalSymlinks(filepath.Dir(fullPath))
+		relParent, _ := filepath.Rel(realPath, realParent)
+		if relParent != ".." && !strings.HasPrefix(relParent, ".."+string(filepath.Separator)) {
+			return "", "", fmt.Errorf("path %q points to ancestor %q", fullPath, realPath)
+		}
+	}
+	if rel == "." {
+		rel = ""
+	}
+	return filepath.ToSlash(rel), realPath, nil
+}
+
 // SafeJoin joins rel to baseDir and rejects relative paths that escape baseDir
 // or are absolute.
 func SafeJoin(baseDir, rel string) (string, error) {

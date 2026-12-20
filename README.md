@@ -15,6 +15,7 @@ _Kirill Ivanov 2026 Moscow_
 - **File-first** — no database, no CMS. The filesystem is the content model
 - **Markdown support** — `.md` files are rendered as HTML
 - **Per-directory metadata** — add `index.md`, `index.css`, `index.js`, optional header/footer content, or a cover image via `.meta/` subfolder
+- **Resource aliases** — symlinks in `PUBLIC_DIR` expose files or directories under another name without duplicating bytes
 - **Docker-native** — single container, minimal footprint
 - **SSH key auth** — upload files via `scp` or `rsync` with your own SSH key
 
@@ -79,6 +80,12 @@ The first character of a file or directory name controls how owo lists it:
 | `_` (directory) | Rendered as a labeled section on the parent page; its own page lists children as hidden |
 
 Markers only apply as the first character. `!` and `#` are stripped from card titles, while URLs and card IDs keep the original path (percent-encoded). Directories are listed before files, separated by a horizontal rule; directory cards keep the `directory` badge. Text files (`.md`, `.css`, `.js`, `.txt`, `.json`, `.html`, etc.) show their lowercase extension without the dot as a card badge (for example `md`, `css`, `js`).
+
+## Aliases (symlinks)
+
+A symbolic link inside `PUBLIC_DIR` is a resource alias: it behaves as a normal resource under the alias name (HTML page, `?api`, `?static` serve the target content without redirect), without copying the target bytes. Files and directories can be aliased. The alias name/path defines the card title, URL, ID, and markers (`.`/`!`/`#`/`_`, `hide-items`); kind, content, cover, description, and badge come from the target. Targets must resolve inside `PUBLIC_DIR` (`filepath.EvalSymlinks`); external, broken, and cyclic symlinks are hidden with a warning, and backup skips invalid/external symlinks and does not recurse into directory symlinks. `.link` files and `.meta/index.link` are no longer special — they are ordinary files, and previous redirects are removed.
+
+Create aliases with the SFTP CLI, for example `sftp> symlink target alias` (paths relative to uploads). SFTP GUI file explorers often cannot create symlinks; SSH shell access is closed (`internal-sftp`), and an admin-panel UI is planned.
 
 ## Uploads config
 
@@ -145,7 +152,7 @@ Missing resources and invalid paths on the page route return `404 Not Found` as 
 }
 ```
 
-Missing resources and invalid paths return `404` JSON `{"error":"not found"}`. `?static` takes priority over `?api`; `.link` paths redirect before the API handler; `/backup`, `/cache/clear` and `/static/*` are handled before the page/API route. Empty groups are encoded as `[]`.
+Missing resources and invalid paths return `404` JSON `{"error":"not found"}`. `?static` takes priority over `?api`; `/backup`, `/cache/clear` and `/static/*` are handled before the page/API route. Empty groups are encoded as `[]`.
 
 ```sh
 GET /projects?api

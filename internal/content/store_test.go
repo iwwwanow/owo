@@ -1,8 +1,11 @@
 package content
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -21,6 +24,9 @@ func TestStoreRootAndResource(t *testing.T) {
 	if image.Path != "photo.PNG" || image.Name != "photo.PNG" || image.Kind != KindImage {
 		t.Fatalf("unexpected image data: %+v", image)
 	}
+	if image.TargetName != "photo.PNG" {
+		t.Fatalf("TargetName = %q", image.TargetName)
+	}
 	if image.FullPath != filepath.Join(root, "photo.PNG") {
 		t.Fatalf("FullPath = %q", image.FullPath)
 	}
@@ -37,25 +43,10 @@ func TestStoreRootAndResource(t *testing.T) {
 	if missing.Path != "" || missing.Name != "" || missing.Kind != "" {
 		t.Fatalf("missing should leave fields empty: %+v", missing)
 	}
-}
 
-func TestStoreLinks(t *testing.T) {
-	store, root := setupStore(t)
-
-	writeTestFile(t, filepath.Join(root, "dir", MetaDirName, StaticLinkName), "  Tsel/fail.jpg  \n")
-	writeTestFile(t, filepath.Join(root, "plain.link"), " target/path \n")
-
-	if got := store.ResourceLink("dir"); got != "Tsel/fail.jpg" {
-		t.Fatalf("ResourceLink = %q, want Tsel/fail.jpg", got)
-	}
-	if got := store.ResourceLink("missing"); got != "" {
-		t.Fatalf("ResourceLink missing = %q, want empty", got)
-	}
-	if got := store.FileLinkTarget("plain.link"); got != "target/path" {
-		t.Fatalf("FileLinkTarget = %q, want target/path", got)
-	}
-	if got := store.FileLinkTarget("missing.link"); got != "" {
-		t.Fatalf("FileLinkTarget missing = %q, want empty", got)
+	store.SetLogger(nil)
+	if store.logger == nil {
+		t.Fatal("SetLogger(nil) should restore default logger")
 	}
 }
 
@@ -75,88 +66,203 @@ func TestStoreReadFile(t *testing.T) {
 	}
 }
 
-func TestStoreChildren(t *testing.T) {
+func TestStoreSymlinkAliases(t *testing.T) {
 	store, root := setupStore(t)
+	var logs bytes.Buffer
+	store.SetLogger(slog.New(slog.NewTextHandler(&logs, nil)))
 
-	writeTestFile(t, filepath.Join(root, "Цель", "файл один.jpg"), "image")
-	writeTestFile(t, filepath.Join(root, "dir-linked", MetaDirName, StaticLinkName), "Tsel/fail odin.jpg\n")
-	writeTestFile(t, filepath.Join(root, "dir-with-cover", MetaDirName, StaticLinkName), "Tsel/fail odin.jpg")
-	writeTestFile(t, filepath.Join(root, "dir-with-cover", MetaDirName, "cover.PNG"), "cover")
-	writeTestFile(t, filepath.Join(root, "dir-fallback-linked", MetaDirName, StaticLinkName), "Tsel")
-	writeTestFile(t, filepath.Join(root, "dir-fallback-own", MetaDirName, StaticLinkName), "Tsel")
-	writeTestFile(t, filepath.Join(root, "dir-fallback-own", "own.jpg"), "own")
-	writeTestFile(t, filepath.Join(root, "target-link.link"), "Tsel/fail%20odin.jpg\n")
-	writeTestFile(t, filepath.Join(root, "external.link"), "https://example.com/a b")
+	writeTestFile(t, filepath.Join(root, "target", "file.txt"), "target text")
+	writeTestFile(t, filepath.Join(root, "target", "photo.png"), "pngdata")
+	writeTestFile(t, filepath.Join(root, "target", MetaDirName, StaticMdName), "# Target")
+	writeTestFile(t, filepath.Join(root, "target", MetaDirName, "cover.png"), "cover")
+	writeTestFile(t, filepath.Join(root, "target.txt"), "root target")
+	writeTestFile(t, filepath.Join(root, "plain.link"), "ordinary link file")
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	writeTestFile(t, outside, "outside secret")
+
+	if err := os.Symlink("target/file.txt", filepath.Join(root, "alias.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("target/photo.png", filepath.Join(root, "image-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("target", filepath.Join(root, "alias-dir")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("target.txt", filepath.Join(root, "text-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(".", filepath.Join(root, "self-loop")); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, filepath.Join(root, "nested", "file.txt"), "nested")
+	if err := os.Symlink("..", filepath.Join(root, "nested", "up")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "external.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing-target", filepath.Join(root, "broken.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("cycle-b", filepath.Join(root, "cycle-a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("cycle-a", filepath.Join(root, "cycle-b")); err != nil {
+		t.Fatal(err)
+	}
+
+	alias := store.Resource("alias.txt")
+	if alias.Path != "alias.txt" || alias.Name != "alias.txt" || alias.TargetName != "file.txt" {
+		t.Fatalf("alias identity = %+v", alias)
+	}
+	if alias.FullPath != filepath.Join(root, "alias.txt") {
+		t.Errorf("alias FullPath = %q", alias.FullPath)
+	}
+	if alias.Kind != KindText || alias.Static.Content != "target text" || alias.Meta.Description != "target text" {
+		t.Errorf("alias content/meta = %+v", alias)
+	}
+
+	imageAlias := store.Resource("image-alias")
+	if imageAlias.Kind != KindImage || imageAlias.Name != "image-alias" || imageAlias.TargetName != "photo.png" {
+		t.Errorf("image alias = %+v", imageAlias)
+	}
+	if imageAlias.Static.CoverPath != "target/photo.png" {
+		t.Errorf("image alias cover = %q, want target/photo.png", imageAlias.Static.CoverPath)
+	}
+
+	textAlias := store.Resource("text-alias")
+	if textAlias.Kind != KindText || textAlias.Name != "text-alias" || textAlias.TargetName != "target.txt" {
+		t.Errorf("text alias = %+v", textAlias)
+	}
+	if textAlias.Static.Content != "root target" || textAlias.Meta.Description != "root target" {
+		t.Errorf("text alias content/meta = %+v", textAlias)
+	}
+
+	dirAlias := store.Resource("alias-dir")
+	if dirAlias.Kind != KindDir || dirAlias.Path != "alias-dir" || dirAlias.Name != "alias-dir" || dirAlias.TargetName != "target" {
+		t.Errorf("dir alias = %+v", dirAlias)
+	}
+	if dirAlias.Static.MdPath != "target/.meta/index.md" {
+		t.Errorf("dir alias MdPath = %q", dirAlias.Static.MdPath)
+	}
+	if dirAlias.Static.CoverPath != "target/.meta/cover.png" {
+		t.Errorf("dir alias CoverPath = %q", dirAlias.Static.CoverPath)
+	}
+
+	child := store.Resource("alias-dir/file.txt")
+	if child.Path != "alias-dir/file.txt" || child.Name != "file.txt" || child.TargetName != "file.txt" {
+		t.Errorf("alias child identity = %+v", child)
+	}
+	if child.Kind != KindText || child.Meta.Description != "target text" || child.Static.Content != "target text" {
+		t.Errorf("alias child content = %+v", child)
+	}
+
+	for _, name := range []string{"self-loop", "nested/up"} {
+		resource := store.Resource(name)
+		if resource.Path != "" || resource.Name != "" || resource.Kind != "" {
+			t.Errorf("ancestor alias %s should be hidden: %+v", name, resource)
+		}
+	}
+
+	for _, name := range []string{"external.txt", "broken.txt", "cycle-a", "cycle-b"} {
+		resource := store.Resource(name)
+		if resource.Path != "" || resource.Name != "" || resource.Kind != "" {
+			t.Errorf("invalid symlink %s should be hidden: %+v", name, resource)
+		}
+		if resource.FullPath != filepath.Join(root, name) {
+			t.Errorf("invalid symlink %s FullPath = %q", name, resource.FullPath)
+		}
+	}
+
+	plainLink := store.Resource("plain.link")
+	if plainLink.Kind != KindOther || plainLink.Static.Content != "ordinary link file" {
+		t.Errorf("plain.link should be an ordinary file: %+v", plainLink)
+	}
+
+	logged := logs.String()
+	for _, want := range []string{"uploads path rejected", "invalid symlink in uploads"} {
+		if !strings.Contains(logged, want) {
+			t.Errorf("logs missing %q:\n%s", want, logged)
+		}
+	}
+}
+
+func TestStoreChildrenSymlinks(t *testing.T) {
+	store, root := setupStore(t)
+	var logs bytes.Buffer
+	store.SetLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+
+	writeTestFile(t, filepath.Join(root, "target", "file.txt"), "target text")
+	writeTestFile(t, filepath.Join(root, "target", MetaDirName, "cover.png"), "cover")
 	writeTestFile(t, filepath.Join(root, "plain.txt"), "text")
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	writeTestFile(t, outside, "outside")
 
-	rootResource := store.Resource("")
-	children := store.Children(rootResource)
+	if err := os.Symlink("target/file.txt", filepath.Join(root, "alias.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("target", filepath.Join(root, "alias-dir")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "external.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing-target", filepath.Join(root, "broken.txt")); err != nil {
+		t.Fatal(err)
+	}
 
+	children := store.Children(store.Resource(""))
 	byName := make(map[string]Resource, len(children))
 	for _, child := range children {
 		byName[child.Name] = child
 	}
 
-	linked, ok := byName["dir-linked"]
+	alias, ok := byName["alias.txt"]
 	if !ok {
-		t.Fatalf("missing dir-linked child; got %v", byName)
+		t.Fatalf("missing alias.txt child; got %v", byName)
 	}
-	if linked.LinkTarget != "Tsel/fail odin.jpg" {
-		t.Errorf("dir-linked LinkTarget = %q", linked.LinkTarget)
-	}
-	if linked.Static.CoverPath != "Цель/файл один.jpg" {
-		t.Errorf("dir-linked inherited cover = %q", linked.Static.CoverPath)
+	if alias.Path != "alias.txt" || alias.TargetName != "file.txt" || alias.Meta.Description != "target text" {
+		t.Errorf("alias child = %+v", alias)
 	}
 
-	withCover, ok := byName["dir-with-cover"]
+	aliasDir, ok := byName["alias-dir"]
 	if !ok {
-		t.Fatalf("missing dir-with-cover child")
+		t.Fatalf("missing alias-dir child; got %v", byName)
 	}
-	if withCover.Static.CoverPath != "dir-with-cover/.meta/cover.PNG" {
-		t.Errorf("dir-with-cover should keep own cover, got %q", withCover.Static.CoverPath)
+	if aliasDir.Path != "alias-dir" || aliasDir.Kind != KindDir || aliasDir.Static.CoverPath != "target/.meta/cover.png" {
+		t.Errorf("alias dir child = %+v", aliasDir)
 	}
 
-	fallbackLinked, ok := byName["dir-fallback-linked"]
-	if !ok {
-		t.Fatalf("missing dir-fallback-linked child")
+	if _, ok := byName["external.txt"]; ok {
+		t.Errorf("external symlink should be skipped: %v", byName["external.txt"])
 	}
-	if fallbackLinked.Static.CoverPath != "Цель/файл один.jpg" {
-		t.Errorf("dir-fallback-linked inherited fallback cover = %q", fallbackLinked.Static.CoverPath)
-	}
-
-	fallbackOwn, ok := byName["dir-fallback-own"]
-	if !ok {
-		t.Fatalf("missing dir-fallback-own child")
-	}
-	if fallbackOwn.Static.CoverPath != "dir-fallback-own/own.jpg" {
-		t.Errorf("dir-fallback-own fallback cover = %q", fallbackOwn.Static.CoverPath)
+	if _, ok := byName["broken.txt"]; ok {
+		t.Errorf("broken symlink should be skipped: %v", byName["broken.txt"])
 	}
 
-	targetLink, ok := byName["target-link.link"]
-	if !ok {
-		t.Fatalf("missing target-link.link child")
+	dirChildren := store.Children(aliasDir)
+	var fileChild *Resource
+	for i := range dirChildren {
+		if dirChildren[i].Name == "file.txt" {
+			fileChild = &dirChildren[i]
+		}
 	}
-	if targetLink.Kind != KindLink {
-		t.Errorf("target-link kind = %q", targetLink.Kind)
+	if fileChild == nil {
+		t.Fatalf("alias-dir children = %+v, want file.txt", dirChildren)
 	}
-	if targetLink.LinkTarget != "Tsel/fail%20odin.jpg" {
-		t.Errorf("target-link LinkTarget = %q", targetLink.LinkTarget)
-	}
-	if targetLink.Static.CoverPath != "Цель/файл один.jpg" {
-		t.Errorf("target-link inherited cover = %q", targetLink.Static.CoverPath)
-	}
-
-	external, ok := byName["external.link"]
-	if !ok {
-		t.Fatalf("missing external.link child")
-	}
-	if external.LinkTarget != "https://example.com/a b" {
-		t.Errorf("external LinkTarget = %q", external.LinkTarget)
+	if fileChild.Path != "alias-dir/file.txt" || fileChild.Meta.Description != "target text" {
+		t.Errorf("alias-dir file child = %+v", *fileChild)
 	}
 
 	// Nonexistent full path is tolerated (ReadDir error yields no children).
 	missing := Resource{Path: "missing", FullPath: filepath.Join(root, "missing")}
 	if missingChildren := store.Children(missing); len(missingChildren) != 0 {
 		t.Errorf("missing children = %v, want empty", missingChildren)
+	}
+
+	logged := logs.String()
+	if !strings.Contains(logged, "uploads path rejected") || !strings.Contains(logged, "invalid symlink in uploads") {
+		t.Errorf("children warnings = %q", logged)
 	}
 }

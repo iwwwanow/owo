@@ -20,8 +20,6 @@ func Classify(filename string, info os.FileInfo) Kind {
 		return KindVideo
 	case ".txt", ".md", ".csv", ".json", ".xml", ".html", ".css", ".js":
 		return KindText
-	case ".link":
-		return KindLink
 	default:
 		return KindOther
 	}
