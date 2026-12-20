@@ -255,3 +255,47 @@ func TestRenderResourcePageExecuteError(t *testing.T) {
 		t.Errorf("error output = %q, want empty", out)
 	}
 }
+
+func TestRenderResourcePageBadges(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderer.RenderResourcePage(site.PageData{
+		Resources: []site.ChildResource{
+			{ID: "card-note", Path: "note.md", Title: "note.md", Badge: "md"},
+			{ID: "card-style", Path: "style.css", Title: "style.css", Badge: "css", Expanded: true},
+			{ID: "card-app", Path: "app.js", Title: "app.js", Badge: "js", Cover: "cover.png"},
+			{ID: "card-dir", Path: "dir", Title: "dir", IsDir: true},
+			{ID: "card-plain", Path: "plain.txt", Title: "plain.txt"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	for _, want := range []string{
+		`<h6 class="card__dir-badge border_dashed">md</h6>`,
+		`<h6 class="card__dir-badge border_dashed">css</h6>`,
+		`<h6 class="card__dir-badge border_dashed">js</h6>`,
+		`<h6 class="card__dir-badge border_dashed">directory</h6>`,
+		`<a id="card-style" class="card__wrapper border_light card--span-2" href="/style.css">`,
+		`src="/cover.png?static&width=190&height=288"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered page missing %q\n%s", want, page)
+		}
+	}
+	plainStart := strings.Index(page, `id="card-plain"`)
+	if plainStart < 0 {
+		t.Fatalf("missing card-plain\n%s", page)
+	}
+	plainEnd := strings.Index(page[plainStart:], `</a>`)
+	if plainEnd < 0 {
+		t.Fatalf("missing closing card-plain tag\n%s", page)
+	}
+	if strings.Contains(page[plainStart:plainStart+plainEnd], "card__dir-badge") {
+		t.Errorf("plain card unexpectedly has a badge\n%s", page[plainStart:plainStart+plainEnd])
+	}
+}

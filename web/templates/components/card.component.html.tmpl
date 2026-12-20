@@ -2,6 +2,8 @@
   <a id="{{ .ID }}" class="card__wrapper border_light{{ if .Expanded }} card--span-2{{ end }}" href="/{{ .Path }}">
     {{ if .IsDir }}
       <h6 class="card__dir-badge border_dashed">directory</h6>
+    {{ else if .Badge }}
+      <h6 class="card__dir-badge border_dashed">{{ .Badge }}</h6>
     {{ end }}
     {{ if .Cover }}
       {{ if .CoverIsVideo }}

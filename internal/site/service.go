@@ -1,6 +1,7 @@
 package site
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/iwwwanow/owo/internal/content"
@@ -168,6 +169,9 @@ func toChildResource(resource content.Resource) ChildResource {
 		child.Title = strings.TrimSuffix(resource.Name, ".link")
 	} else {
 		child.Title = resource.Name
+	}
+	if resource.Kind == content.KindText {
+		child.Badge = strings.ToLower(strings.TrimPrefix(filepath.Ext(resource.Name), "."))
 	}
 	return child
 }
