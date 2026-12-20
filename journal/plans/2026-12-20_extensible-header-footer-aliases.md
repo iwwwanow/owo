@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [templates, meta, aliases, inheritance]
 ---
 # 2026-12-20 — расширяемые header/footer и алиасы
@@ -15,7 +15,7 @@ topics: [templates, meta, aliases, inheritance]
 5. [x] Создать ветку симлинков-алиасов от свежего `origin/master` — `git fetch origin && git switch -c feat/resource-aliases origin/master`; приёмка: ветка от свежего `origin/master`.
 6. [x] Реализовать симлинки-алиасы и убрать `.link`-костыль в `content`/`site`/`server` — `go test -race -coverprofile=coverage.out ./internal/content ./internal/site ./internal/server`; приёмка: симлинк-алиас работает как обычный ресурс без редиректа (HTML/API/`?static`), цель внутри `PUBLIC_DIR`, внешние/битые/циклы безопасны с warning, backup не выходит за root, `.link`/`.meta/index.link`/`KindLink`/редиректы удалены, `.link` больше не спец-формат, 100% coverage.
 7. [x] Обновить документацию, smoke и журнал алиасов, влить ветку в `master` и запушить — `git fetch origin && git diff origin/master...HEAD -- README.md CLAUDE.md docs/styling-guide.md scripts/smoke-container.sh journal && git switch master && git merge --no-ff origin/master && git merge --no-ff feat/resource-aliases && SSH_AUTH_SOCK=/run/user/1000/openssh_agent git push origin master`; приёмка: документация описывает симлинки-алиасы и удаление `.link`, способ создания через SFTP CLI/будущую админку, smoke проверяет симлинк, дневник создан, CI зелёный.
-8. [ ] Провести финальную проверку пункта 8 и закрыть план — `gofmt -l cmd internal && git diff --check && go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./... && docker build -t owo . && ./scripts/smoke-container.sh owo:latest`; приёмка: всё зелёное, `total: (statements) 100.0%`, `coverage.out` удалён, план `status: done`, все шаги `[x]`, итоговый дневник создан, ссылка в пункте 8 мастер-плана есть, чекбокс `[ ]` не тронут, рабочее дерево чистое, `origin/master` актуален, CI зелёный.
+8. [x] Провести финальную проверку пункта 8 и закрыть план — `gofmt -l cmd internal && git diff --check && go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./... && docker build -t owo . && ./scripts/smoke-container.sh owo:latest`; приёмка: всё зелёное, `total: (statements) 100.0%`, `coverage.out` удалён, план `status: done`, все шаги `[x]`, итоговый дневник создан, ссылка в пункте 8 мастер-плана есть, чекбокс `[ ]` не тронут, рабочее дерево чистое, `origin/master` актуален, CI зелёный.
 
 ## Цель и приёмка
 
