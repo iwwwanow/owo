@@ -38,7 +38,15 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, resource
 	}
 	page := s.site.ResourcePage(resourcePath, hostName, site.Config{HideItems: cfg.HideItems})
 	if page.Resource.Type == "" {
-		s.renderErrorPage(w, r, http.StatusNotFound, r.URL.Path)
+		if r.URL.Query().Has("api") {
+			writeAPINotFound(w)
+		} else {
+			s.renderErrorPage(w, r, http.StatusNotFound, r.URL.Path)
+		}
+		return
+	}
+	if r.URL.Query().Has("api") {
+		writeJSON(w, http.StatusOK, newPageItemsResponse(page))
 		return
 	}
 	html, err := s.renderer.RenderResourcePage(page)

@@ -174,6 +174,13 @@ MISSING_STATUS="$(curl -sS -o "$WORK/missing.html" -w '%{http_code}' "http://127
 [ "$MISSING_STATUS" = "404" ] || fail "GET /does-not-exist status = $MISSING_STATUS, want 404"
 grep -q '404 Not Found' "$WORK/missing.html" || fail "404 page does not contain status text"
 grep -q '<header class="grid header">' "$WORK/missing.html" || fail "404 page is not in the shared layout"
+API_STATUS="$(curl -sS -o "$WORK/items.json" -w '%{http_code}' "http://127.0.0.1:$HTTP_A/?api")"
+[ "$API_STATUS" = "200" ] || fail "GET /?api status = $API_STATUS, want 200"
+grep -q '"resources"' "$WORK/items.json" || fail "API response missing resources group"
+grep -q 'with-meta-directory' "$WORK/items.json" || fail "API response missing directory item"
+API_MISSING_STATUS="$(curl -sS -o "$WORK/api-missing.json" -w '%{http_code}' "http://127.0.0.1:$HTTP_A/does-not-exist?api")"
+[ "$API_MISSING_STATUS" = "404" ] || fail "GET /does-not-exist?api status = $API_MISSING_STATUS, want 404"
+grep -q '"error":"not found"' "$WORK/api-missing.json" || fail "API 404 response missing error"
 ok "HTTP smoke passed"
 
 KNOWN_A="$WORK/known_hosts_a"

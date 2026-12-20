@@ -136,7 +136,11 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 
 	resolvedPath, ok := s.resolveRequestPath(requestPath)
 	if !ok {
-		s.renderErrorPage(w, r, http.StatusNotFound, r.URL.Path)
+		if r.URL.Query().Has("api") {
+			writeAPINotFound(w)
+		} else {
+			s.renderErrorPage(w, r, http.StatusNotFound, r.URL.Path)
+		}
 		return
 	}
 	if s.redirectLink(w, r, resolvedPath) {
