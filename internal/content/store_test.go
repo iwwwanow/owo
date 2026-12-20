@@ -82,6 +82,9 @@ func TestStoreChildren(t *testing.T) {
 	writeTestFile(t, filepath.Join(root, "dir-linked", MetaDirName, StaticLinkName), "Tsel/fail odin.jpg\n")
 	writeTestFile(t, filepath.Join(root, "dir-with-cover", MetaDirName, StaticLinkName), "Tsel/fail odin.jpg")
 	writeTestFile(t, filepath.Join(root, "dir-with-cover", MetaDirName, "cover.PNG"), "cover")
+	writeTestFile(t, filepath.Join(root, "dir-fallback-linked", MetaDirName, StaticLinkName), "Tsel")
+	writeTestFile(t, filepath.Join(root, "dir-fallback-own", MetaDirName, StaticLinkName), "Tsel")
+	writeTestFile(t, filepath.Join(root, "dir-fallback-own", "own.jpg"), "own")
 	writeTestFile(t, filepath.Join(root, "target-link.link"), "Tsel/fail%20odin.jpg\n")
 	writeTestFile(t, filepath.Join(root, "external.link"), "https://example.com/a b")
 	writeTestFile(t, filepath.Join(root, "plain.txt"), "text")
@@ -111,6 +114,22 @@ func TestStoreChildren(t *testing.T) {
 	}
 	if withCover.Static.CoverPath != "dir-with-cover/.meta/cover.PNG" {
 		t.Errorf("dir-with-cover should keep own cover, got %q", withCover.Static.CoverPath)
+	}
+
+	fallbackLinked, ok := byName["dir-fallback-linked"]
+	if !ok {
+		t.Fatalf("missing dir-fallback-linked child")
+	}
+	if fallbackLinked.Static.CoverPath != "Цель/файл один.jpg" {
+		t.Errorf("dir-fallback-linked inherited fallback cover = %q", fallbackLinked.Static.CoverPath)
+	}
+
+	fallbackOwn, ok := byName["dir-fallback-own"]
+	if !ok {
+		t.Fatalf("missing dir-fallback-own child")
+	}
+	if fallbackOwn.Static.CoverPath != "dir-fallback-own/own.jpg" {
+		t.Errorf("dir-fallback-own fallback cover = %q", fallbackOwn.Static.CoverPath)
 	}
 
 	targetLink, ok := byName["target-link.link"]

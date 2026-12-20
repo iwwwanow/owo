@@ -51,34 +51,58 @@ func setDirectoryStatic(resource *Resource) {
 	metaDirPath := filepath.Join(resource.Path, MetaDirName)
 	metaDirFullPath := filepath.Join(resource.FullPath, MetaDirName)
 
-	if _, err := os.Stat(metaDirFullPath); err != nil {
+	if _, err := os.Stat(metaDirFullPath); err == nil {
+		htmlPath := filepath.Join(metaDirFullPath, StaticHtmlName)
+		if _, err := os.Stat(htmlPath); err == nil {
+			resource.Static.HtmlPath = filepath.Join(metaDirPath, StaticHtmlName)
+		}
+
+		cssPath := filepath.Join(metaDirFullPath, StaticCssName)
+		if _, err := os.Stat(cssPath); err == nil {
+			resource.Static.CssPath = filepath.Join(metaDirPath, StaticCssName)
+		}
+
+		jsPath := filepath.Join(metaDirFullPath, StaticJsName)
+		if _, err := os.Stat(jsPath); err == nil {
+			resource.Static.JsPath = filepath.Join(metaDirPath, StaticJsName)
+		}
+
+		mdPath := filepath.Join(metaDirFullPath, StaticMdName)
+		if _, err := os.Stat(mdPath); err == nil {
+			resource.Static.MdPath = filepath.Join(metaDirPath, StaticMdName)
+		}
+	}
+
+	if coverPath := findDirectoryCover(resource.Path, resource.FullPath); coverPath != "" {
+		resource.Static.CoverPath = coverPath
 		return
 	}
 
-	htmlPath := filepath.Join(metaDirFullPath, StaticHtmlName)
-	if _, err := os.Stat(htmlPath); err == nil {
-		resource.Static.HtmlPath = filepath.Join(metaDirPath, StaticHtmlName)
-	}
-
-	cssPath := filepath.Join(metaDirFullPath, StaticCssName)
-	if _, err := os.Stat(cssPath); err == nil {
-		resource.Static.CssPath = filepath.Join(metaDirPath, StaticCssName)
-	}
-
-	jsPath := filepath.Join(metaDirFullPath, StaticJsName)
-	if _, err := os.Stat(jsPath); err == nil {
-		resource.Static.JsPath = filepath.Join(metaDirPath, StaticJsName)
-	}
-
-	mdPath := filepath.Join(metaDirFullPath, StaticMdName)
-	if _, err := os.Stat(mdPath); err == nil {
-		resource.Static.MdPath = filepath.Join(metaDirPath, StaticMdName)
-	}
-
-	coverPath := findDirectoryCover(resource.Path, resource.FullPath)
-	if coverPath != "" {
+	if coverPath := findFirstDirectoryImage(resource.Path, resource.FullPath); coverPath != "" {
 		resource.Static.CoverPath = coverPath
 	}
+}
+
+func findFirstDirectoryImage(resourcePath, resourceFullPath string) string {
+	files, err := os.ReadDir(resourceFullPath)
+	if err != nil {
+		return ""
+	}
+
+	for _, file := range files {
+		if file.IsDir() || strings.HasPrefix(file.Name(), ".") {
+			continue
+		}
+
+		ext := strings.ToLower(filepath.Ext(file.Name()))
+		validExts := []string{".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
+
+		if slices.Contains(validExts, ext) {
+			return filepath.Join(resourcePath, file.Name())
+		}
+	}
+
+	return ""
 }
 
 func findDirectoryCover(resourcePath, resourceFullPath string) string {

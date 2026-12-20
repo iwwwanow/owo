@@ -54,7 +54,7 @@ HTTP request → server → site (through `content.Store`) → render → HTTP r
 
 Portfolio items live under `PUBLIC_DIR` (production: `/var/www/owo/uploads`, dev: `./test/uploads`). Each directory can have a `.meta/` subfolder with:
 - `index.html`, `index.css`, `index.js`, `index.md` — static assets injected into the page
-- `cover.png` / `cover.jpg` / etc. — directory cover image
+- `cover.png` / `cover.jpg` / etc. — directory cover image; takes priority over the fallback, which picks the first visible direct image in the directory (no recursive lookup, hidden `.` files skipped) when `.meta/cover.*` is absent
 
 Name prefixes work only as the first character: `.` hides, `!` pins/expands (`card--span-2`), `#` demotes/compacts (`grid--hidden`), `_directory` renders a section on the parent page. Resource lists put directories before files with an HR divider; `hide-items` hides `.`-prefixed children on every page.
 
