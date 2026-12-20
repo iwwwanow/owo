@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [errors, api, routes, templates]
 ---
 # 2026-12-20 — ошибки и API
@@ -15,8 +15,8 @@ topics: [errors, api, routes, templates]
 5. [x] Создать ветку API от свежего `master` — `git fetch origin && git switch -c feat/page-items-api origin/master`; приёмка: ветка от `origin/master` после вливания ветки ошибок.
 6. [x] Реализовать JSON-ручку всех айтемов страницы по согласованному контракту — `go test -race -coverprofile=coverage.out ./internal/server`; приёмка: JSON по `site.PageData` с группами `resources`/`sections`/`demotedResources`/`hiddenResources`, `Content-Type: application/json; charset=utf-8`, отсутствующий ресурс — 404 JSON, `?static` сохраняет приоритет над `?api` (или иное зафиксированное правило), поведение HTML без API-параметра не меняется, покрытие 100%.
 7. [x] Обновить документацию, smoke, журнал и бэклог api-routes по API, влить ветку в `master` — `git diff origin/master...HEAD -- README.md CLAUDE.md scripts/smoke-container.sh journal/backlog/2026-12-15_api-routes.md journal && git switch master && git merge --no-ff feat/page-items-api && SSH_AUTH_SOCK=/run/user/1000/openssh_agent git push origin master`; приёмка: README/CLAUDE описывают URL, поля и формат ошибок, дневник создан, `journal/backlog/2026-12-15_api-routes.md` дополнен датированным обновлением с отличимым заголовком блока (например, `Обновление 2026-12-20 — API-ручка айтемов страницы`) и согласованным URL/контрактом (старый текст и открытый вопрос `?static` не переписаны), шаги плана отмечены, CI зелёный.
-8. [ ] Провести финальную проверку пункта 7 — `gofmt -l cmd internal && git diff --check && go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./... && docker build -t owo . && ./scripts/smoke-container.sh owo:latest`; приёмка: всё зелёное, `total: (statements) 100.0%`, `coverage.out` удалён, `bash -n scripts/smoke-container.sh` чист.
-9. [ ] Закрыть план пункта 7 — перевод плана в `status: done`, все шаги `[x]`, создание итогового дневника; приёмка: в пункте 7 мастер-плана есть ссылка на план, чекбокс `[ ]` не тронут, `master` и `origin/master` актуальны, рабочее дерево чистое, CI зелёный.
+8. [x] Провести финальную проверку пункта 7 — `gofmt -l cmd internal && git diff --check && go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./... && docker build -t owo . && ./scripts/smoke-container.sh owo:latest`; приёмка: всё зелёное, `total: (statements) 100.0%`, `coverage.out` удалён, `bash -n scripts/smoke-container.sh` чист.
+9. [x] Закрыть план пункта 7 — перевод плана в `status: done`, все шаги `[x]`, создание итогового дневника; приёмка: в пункте 7 мастер-плана есть ссылка на план, чекбокс `[ ]` не тронут, `master` и `origin/master` актуальны, рабочее дерево чистое, CI зелёный.
 
 ## Цель и приёмка
 
