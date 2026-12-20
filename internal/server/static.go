@@ -9,6 +9,11 @@ import (
 )
 
 func (s *Server) handleImageResize(w http.ResponseWriter, r *http.Request, resourcePath, width, height string) {
+	if content.IsVideoExt(resourcePath) {
+		s.handleStatic(w, r, s.store.Root(), resourcePath)
+		return
+	}
+
 	resizedPath, err := s.cache.ResizedPath(resourcePath, width, height)
 	if err != nil {
 		resizedPath = filepath.Join(s.store.Root(), resourcePath)
