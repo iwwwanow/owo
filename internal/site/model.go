@@ -54,3 +54,12 @@ type PageData struct {
 	HiddenResources  []ChildResource
 	Sections         []Section
 }
+
+type ErrorPageData struct {
+	Header     Header
+	Page       Page
+	StatusCode int
+	StatusText string
+	Message    string
+	Path       string
+}

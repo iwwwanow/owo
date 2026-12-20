@@ -237,6 +237,62 @@ func TestRenderResourcePageConfigTemplate(t *testing.T) {
 	}
 }
 
+func TestRenderErrorPage(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderer.RenderErrorPage(site.ErrorPageData{
+		Header:     site.Header{Title: "example.test"},
+		Page:       site.Page{Title: "404 Not Found"},
+		StatusCode: 404,
+		StatusText: "404 Not Found",
+		Message:    "Page not found.",
+		Path:       `/<tag>&`,
+	})
+	if err != nil {
+		t.Fatalf("RenderErrorPage error: %v", err)
+	}
+	page := string(out)
+	for _, want := range []string{
+		`<!doctype html>`,
+		`<title>404 Not Found</title>`,
+		`<h5>example.test</h5>`,
+		`<h1 id="error-404">404 Not Found</h1>`,
+		`Page not found.`,
+		`<code>/&lt;tag&gt;&amp;</code>`,
+		`<a href="/">Home</a>`,
+		`<footer class="grid footer">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered error page missing %q\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, `<tag>`) {
+		t.Errorf("rendered error page did not escape path\n%s", page)
+	}
+}
+
+func TestRenderErrorPageExecuteError(t *testing.T) {
+	dir := t.TempDir()
+	writeTemplateSet(t, dir, map[string]string{
+		"pages/error.page.html.tmpl": `{{ define "error_page" }}{{ .MissingField }}{{ end }}`,
+	})
+	renderer, err := New(dir)
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderer.RenderErrorPage(site.ErrorPageData{})
+	if err == nil {
+		t.Fatalf("expected execute error, got output %q", out)
+	}
+	if out != "" {
+		t.Errorf("error output = %q, want empty", out)
+	}
+}
+
 func TestRenderResourcePageExecuteError(t *testing.T) {
 	dir := t.TempDir()
 	writeTemplateSet(t, dir, map[string]string{

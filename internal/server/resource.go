@@ -37,9 +37,14 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, resource
 		s.logger.Warn("invalid uploads config, using defaults", "error", err)
 	}
 	page := s.site.ResourcePage(resourcePath, hostName, site.Config{HideItems: cfg.HideItems})
+	if page.Resource.Type == "" {
+		s.renderErrorPage(w, r, http.StatusNotFound, r.URL.Path)
+		return
+	}
 	html, err := s.renderer.RenderResourcePage(page)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.logger.Error("render resource page failed", "error", err, "path", resourcePath)
+		s.renderErrorPage(w, r, http.StatusInternalServerError, "")
 		return
 	}
 

@@ -109,6 +109,8 @@ Only the kebab-case key `hide-items` is accepted; unknown keys and wrong value t
 
 `/backup` and `/cache/clear` require `Authorization: Bearer <ADMIN_TOKEN>`; when `ADMIN_TOKEN` is unset both routes return `404`. Missing or invalid token returns `401`, wrong method returns `405`.
 
+Missing resources and invalid paths on the page route return `404 Not Found` as an HTML page in the site layout (the requested path is shown escaped). Page render errors and recovered panics return a generic `500 Internal Server Error` HTML page without internal error details; details are logged. If the error page template itself cannot be rendered, the response falls back to plain-text `500 internal server error`. `/static/*`, `?static`, resize and admin routes keep their existing plain responses.
+
 Resize cache is stored at `CACHE_DIR/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP.
 
 Video files (`.mp4`, `.webm`, `.mov`) play on resource pages and cards; a video can also be used as `.meta/cover.*`. Width/height parameters apply to images only — video requests return the original file with its video `Content-Type` and `Range` support.
