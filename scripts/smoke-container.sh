@@ -170,6 +170,10 @@ CACHE_NO_AUTH="$(curl -sS -X POST -o /dev/null -w '%{http_code}' "http://127.0.0
 CACHE_CLEAR_STATUS="$(curl -sS -X POST -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $SMOKE_ADMIN_TOKEN" "http://127.0.0.1:$HTTP_A/cache/clear")"
 [ "$CACHE_CLEAR_STATUS" = "204" ] || fail "authorized POST /cache/clear status = $CACHE_CLEAR_STATUS, want 204"
 docker exec "$C_A" sh -c 'test -d /var/www/owo/cache && [ -z "$(ls -A /var/www/owo/cache)" ]' || fail "cache dir missing or not empty after clear"
+MISSING_STATUS="$(curl -sS -o "$WORK/missing.html" -w '%{http_code}' "http://127.0.0.1:$HTTP_A/does-not-exist")"
+[ "$MISSING_STATUS" = "404" ] || fail "GET /does-not-exist status = $MISSING_STATUS, want 404"
+grep -q '404 Not Found' "$WORK/missing.html" || fail "404 page does not contain status text"
+grep -q '<header class="grid header">' "$WORK/missing.html" || fail "404 page is not in the shared layout"
 ok "HTTP smoke passed"
 
 KNOWN_A="$WORK/known_hosts_a"

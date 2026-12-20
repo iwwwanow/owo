@@ -43,7 +43,7 @@ docker-compose -f docker-compose.image.yml up
 - **site** — page model and `Service` through its `Reader` port
 - **render** — parses templates once from `TEMPLATES_DIR`, converts markdown to HTML, renders pages
 - **imagecache** — image resize, disk cache, semaphore, `Clear` and periodic `RunCleanup`
-- **server** — HTTP routing, handlers, Content-Type, backup, cache clear and `slog` logging
+- **server** — HTTP routing, handlers, Content-Type, backup, cache clear and `slog` logging; missing page resources and traversal return HTML 404 in the shared layout, render errors and panics return generic HTML 500 (plain-text fallback if the error template fails), while static, `?static`, resize and admin routes keep plain responses
 - **cmd/owo/main.go** — config loading, component wiring, `http.Server` timeouts and graceful shutdown
 
 ### Data flow

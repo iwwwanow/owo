@@ -11,6 +11,7 @@ import (
 var templateFiles = []string{
 	"index.html.tmpl",
 	"pages/resource.page.html.tmpl",
+	"pages/error.page.html.tmpl",
 
 	"fragments/head.fragment.html.tmpl",
 	"fragments/header.fragment.html.tmpl",
@@ -81,6 +82,14 @@ func (r *Renderer) RenderResourcePage(page site.PageData) (template.HTML, error)
 
 	var buf bytes.Buffer
 	if err := r.tmpl.Execute(&buf, props); err != nil {
+		return "", err
+	}
+	return template.HTML(buf.String()), nil
+}
+
+func (r *Renderer) RenderErrorPage(page site.ErrorPageData) (template.HTML, error) {
+	var buf bytes.Buffer
+	if err := r.tmpl.ExecuteTemplate(&buf, "error_page", page); err != nil {
 		return "", err
 	}
 	return template.HTML(buf.String()), nil

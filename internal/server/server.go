@@ -60,15 +60,35 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
+type trackingResponseWriter struct {
+	http.ResponseWriter
+	wroteHeader bool
+	wroteBody   bool
+}
+
+func (w *trackingResponseWriter) WriteHeader(statusCode int) {
+	w.wroteHeader = true
+	w.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (w *trackingResponseWriter) Write(p []byte) (int, error) {
+	w.wroteBody = true
+	return w.ResponseWriter.Write(p)
+}
+
 func (s *Server) recoveryMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		tracker := &trackingResponseWriter{ResponseWriter: w}
 		defer func() {
 			if err := recover(); err != nil {
 				s.logger.Error("panic recovered", "error", err)
-				http.Error(w, "internal server error", http.StatusInternalServerError)
+				if tracker.wroteHeader || tracker.wroteBody {
+					return
+				}
+				s.renderErrorPage(tracker, r, http.StatusInternalServerError, "")
 			}
 		}()
-		next(w, r)
+		next(tracker, r)
 	}
 }
 
@@ -116,7 +136,7 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 
 	resolvedPath, ok := s.resolveRequestPath(requestPath)
 	if !ok {
-		http.NotFound(w, r)
+		s.renderErrorPage(w, r, http.StatusNotFound, r.URL.Path)
 		return
 	}
 	if s.redirectLink(w, r, resolvedPath) {

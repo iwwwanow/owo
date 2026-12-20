@@ -136,6 +136,7 @@ func setupServerTest(t *testing.T) (*Server, string, string, string) {
 var testTemplateFiles = []string{
 	"index.html.tmpl",
 	"pages/resource.page.html.tmpl",
+	"pages/error.page.html.tmpl",
 	"fragments/head.fragment.html.tmpl",
 	"fragments/header.fragment.html.tmpl",
 	"fragments/content.fragment.html.tmpl",
