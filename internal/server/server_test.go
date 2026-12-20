@@ -227,7 +227,7 @@ func TestResourceRoutes(t *testing.T) {
 		t.Errorf("unescaped path in body\n%s", body)
 	}
 
-	// Missing .link resource returns 404 HTML.
+	// Missing .link path has no special handling and returns 404 HTML.
 	rec = httptest.NewRecorder()
 	process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/missing.link", nil))
 	if rec.Code != http.StatusNotFound {
@@ -280,40 +280,5 @@ func TestTraversalPathsRejected(t *testing.T) {
 				t.Errorf("Content-Type = %q, want %q", ct, wantType)
 			}
 		})
-	}
-}
-
-func TestRedirects(t *testing.T) {
-	s, _, _, _ := setupServerTest(t)
-	process := s.Handler()
-
-	cases := []struct {
-		path     string
-		location string
-	}{
-		{"/linked", "/Tsel/fail%20one.jpg"},
-		{"/internal.link", "/Tsel/fail%20one.jpg"},
-		{"/external-https.link", "https://example.com/path?x=1"},
-		{"/external-http.link", "http://example.com/x"},
-	}
-	for _, tc := range cases {
-		rec := httptest.NewRecorder()
-		process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
-		if rec.Code != http.StatusFound {
-			t.Errorf("%s status = %d, want 302", tc.path, rec.Code)
-			continue
-		}
-		if loc := rec.Header().Get("Location"); loc != tc.location {
-			t.Errorf("%s Location = %q, want %q", tc.path, loc, tc.location)
-		}
-	}
-
-	rec := httptest.NewRecorder()
-	process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/empty.link", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("empty link status = %d, want 200", rec.Code)
-	}
-	if !strings.Contains(rec.Body.String(), "<h5>example.com</h5>") {
-		t.Errorf("empty link body = %s", rec.Body.String())
 	}
 }

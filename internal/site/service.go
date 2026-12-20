@@ -186,14 +186,14 @@ func toChildResource(resource content.Resource) ChildResource {
 		Cover:        content.TransliteratePathSegments(resource.Static.CoverPath),
 		CoverIsVideo: content.IsVideoExt(resource.Static.CoverPath),
 		IsDir:        resource.Kind == content.KindDir,
-	}
-	if resource.Kind == content.KindLink {
-		child.Title = strings.TrimSuffix(resource.Name, ".link")
-	} else {
-		child.Title = resource.Name
+		Title:        resource.Name,
 	}
 	if resource.Kind == content.KindText {
-		child.Badge = strings.ToLower(strings.TrimPrefix(filepath.Ext(resource.Name), "."))
+		name := resource.TargetName
+		if name == "" {
+			name = resource.Name
+		}
+		child.Badge = strings.ToLower(strings.TrimPrefix(filepath.Ext(name), "."))
 	}
 	return child
 }

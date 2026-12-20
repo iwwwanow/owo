@@ -1,48 +1,91 @@
 package content
 
 import (
-	"net/url"
+	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 type Store struct {
-	root string
+	root   string
+	logger *slog.Logger
+}
+
+type resolvedPath struct {
+	fullPath   string
+	targetPath string
+	info       os.FileInfo
 }
 
 func NewStore(root string) *Store {
-	return &Store{root: root}
+	return &Store{root: root, logger: slog.Default()}
 }
 
 func (s *Store) Root() string {
 	return s.root
 }
 
+func (s *Store) SetLogger(logger *slog.Logger) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	s.logger = logger
+}
+
+func (s *Store) resolvePath(resourcePath string) (resolvedPath, bool) {
+	fullPath := filepath.Join(s.root, resourcePath)
+	if _, err := os.Lstat(fullPath); err != nil {
+		return resolvedPath{fullPath: fullPath}, false
+	}
+	info, err := os.Stat(fullPath)
+	if err != nil {
+		s.logger.Warn("invalid symlink in uploads", "path", resourcePath, "error", err)
+		return resolvedPath{fullPath: fullPath}, false
+	}
+	targetPath, _, err := ResolveWithinRoot(s.root, fullPath)
+	if err != nil {
+		s.logger.Warn("uploads path rejected", "path", resourcePath, "error", err)
+		return resolvedPath{fullPath: fullPath}, false
+	}
+	return resolvedPath{fullPath: fullPath, targetPath: targetPath, info: info}, true
+}
+
 // Resource loads a single resource from the store. A missing path keeps
 // FullPath populated and leaves the remaining fields empty, matching the
-// historical handler behaviour.
+// historical handler behaviour. Symlink aliases use the alias name/path for
+// identity while metadata, static assets, and kind come from the target.
 func (s *Store) Resource(resourcePath string) Resource {
+	fullPath := filepath.Join(s.root, resourcePath)
+	resolved, ok := s.resolvePath(resourcePath)
+	if !ok {
+		return Resource{FullPath: fullPath}
+	}
+
+	if resolved.targetPath != resourcePath {
+		target := s.Resource(resolved.targetPath)
+		targetName := target.Name
+		target.Path = resourcePath
+		target.FullPath = fullPath
+		target.Name = filepath.Base(fullPath)
+		target.TargetName = targetName
+		return target
+	}
+
 	resource := Resource{
-		FullPath: filepath.Join(s.root, resourcePath),
+		Path:       resourcePath,
+		FullPath:   fullPath,
+		Name:       filepath.Base(fullPath),
+		TargetName: filepath.Base(fullPath),
+		Kind:       Classify(filepath.Base(fullPath), resolved.info),
 	}
-
-	info, err := os.Stat(resource.FullPath)
-	if err != nil {
-		return resource
-	}
-
-	resource.Path = resourcePath
-	resource.Name = info.Name()
-	resource.Kind = Classify(resource.Name, info)
 	applyStatic(&resource)
 	applyMeta(&resource)
 
 	return resource
 }
 
-// Children lists the immediate entries of a resource directory and resolves
-// links and inherited covers for them.
+// Children lists the immediate entries of a resource directory. Invalid or
+// broken symlink entries are skipped with a warning.
 func (s *Store) Children(resource Resource) []Resource {
 	entries, err := os.ReadDir(resource.FullPath)
 	if err != nil {
@@ -56,50 +99,13 @@ func (s *Store) Children(resource Resource) []Resource {
 		}
 		childResourcePath := filepath.Join(resource.Path, entry.Name())
 		child := s.Resource(childResourcePath)
-
-		if link := s.ResourceLink(child.Path); link != "" {
-			child.LinkTarget = link
-			if child.Static.CoverPath == "" {
-				decoded, _ := url.PathUnescape(link)
-				actualPath := ResolveTransliteratedPath(s.root, decoded)
-				target := s.Resource(actualPath)
-				child.Static.CoverPath = target.Static.CoverPath
-			}
+		if child.Path == "" {
+			continue
 		}
-
-		if child.Kind == KindLink {
-			content, err := os.ReadFile(child.FullPath)
-			if err == nil {
-				link := strings.TrimSpace(string(content))
-				child.LinkTarget = link
-				decoded, _ := url.PathUnescape(link)
-				actualPath := ResolveTransliteratedPath(s.root, decoded)
-				target := s.Resource(actualPath)
-				child.Static.CoverPath = target.Static.CoverPath
-			}
-		}
-
 		children = append(children, child)
 	}
 
 	return children
-}
-
-func (s *Store) ResourceLink(resourcePath string) string {
-	linkFile := filepath.Join(s.root, resourcePath, MetaDirName, StaticLinkName)
-	content, err := os.ReadFile(linkFile)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(content))
-}
-
-func (s *Store) FileLinkTarget(resourcePath string) string {
-	content, err := os.ReadFile(filepath.Join(s.root, resourcePath))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(content))
 }
 
 func (s *Store) ReadFile(resourcePath string) ([]byte, error) {

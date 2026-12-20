@@ -113,11 +113,17 @@ func setupServerTest(t *testing.T) (*Server, string, string, string) {
 	writeTestFile(t, filepath.Join(uploads, "bad.webp"), "not an image")
 	writeTestFile(t, filepath.Join(uploads, "anim.gif"), "not an image")
 
-	writeTestFile(t, filepath.Join(uploads, "linked", content.MetaDirName, content.StaticLinkName), "Tsel/fail%20one.jpg")
-	writeTestFile(t, filepath.Join(uploads, "internal.link"), "Tsel/fail%20one.jpg")
-	writeTestFile(t, filepath.Join(uploads, "external-https.link"), "https://example.com/path?x=1")
-	writeTestFile(t, filepath.Join(uploads, "external-http.link"), "http://example.com/x")
-	writeTestFile(t, filepath.Join(uploads, "empty.link"), "")
+	writeTestFile(t, filepath.Join(uploads, "target.txt"), "target text")
+	writeTestFile(t, filepath.Join(uploads, "target-dir", "child.txt"), "target child")
+	writeTestFile(t, filepath.Join(uploads, "target-dir", content.MetaDirName, content.StaticMdName), "# Target\n")
+	writeTestFile(t, filepath.Join(uploads, "target-dir", content.MetaDirName, content.StaticCssName), ".target{}")
+	makeTestPNG(t, filepath.Join(uploads, "target-dir", content.MetaDirName, "cover.png"), 20, 20)
+	if err := os.Symlink("target.txt", filepath.Join(uploads, "alias.txt")); err != nil {
+		t.Fatalf("symlink alias.txt: %v", err)
+	}
+	if err := os.Symlink("target-dir", filepath.Join(uploads, "alias-dir")); err != nil {
+		t.Fatalf("symlink alias-dir: %v", err)
+	}
 
 	writeTestFile(t, filepath.Join(static, "style.css"), "css")
 	writeTestFile(t, filepath.Join(static, "app.js"), "js")

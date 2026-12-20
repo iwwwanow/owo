@@ -39,11 +39,11 @@ docker-compose -f docker-compose.image.yml up
 ### Packages (`internal/`)
 
 - **config** (`config.go`) — reads env once, applies defaults and validates values
-- **content** — `Resource`/`Kind`/`Meta`/`Static` model, file `Store`, uploads root config (`config.json`/`config.yaml`/`config.yml`, `hide-items`, nested `header.extend-content`/`footer.extend-content`), classification, `.meta`, transliteration and safe path resolution
+- **content** — `Resource`/`Kind`/`Meta`/`Static` model, file `Store`, uploads root config (`config.json`/`config.yaml`/`config.yml`, `hide-items`, nested `header.extend-content`/`footer.extend-content`), classification, `.meta`, symlink alias validation (`filepath.EvalSymlinks` inside `PUBLIC_DIR`), transliteration and safe path resolution
 - **site** — page model and `Service` through its `Reader` port
 - **render** — parses templates once from `TEMPLATES_DIR`, converts markdown to HTML, renders pages
 - **imagecache** — image resize, disk cache, semaphore, `Clear` and periodic `RunCleanup`
-- **server** — HTTP routing, handlers, Content-Type, backup, cache clear and `slog` logging; missing page resources and traversal return HTML 404 in the shared layout, render errors and panics return generic HTML 500 (plain-text fallback if the error template fails), while static, `?static`, resize and admin routes keep plain responses; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore`, 404 JSON, `?static` wins over `?api`)
+- **server** — HTTP routing, handlers, Content-Type, backup, cache clear and `slog` logging; missing page resources and traversal return HTML 404 in the shared layout, render errors and panics return generic HTML 500 (plain-text fallback if the error template fails), while static, `?static`, resize and admin routes keep plain responses; `?static`/resize reject symlinks resolving outside `PUBLIC_DIR`; backup skips invalid/external symlinks and directory symlinks; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore`, 404 JSON, `?static` wins over `?api`)
 - **cmd/owo/main.go** — config loading, component wiring, `http.Server` timeouts and graceful shutdown
 
 ### Data flow
@@ -56,6 +56,8 @@ Portfolio items live under `PUBLIC_DIR` (production: `/var/www/owo/uploads`, dev
 - `index.html`, `index.css`, `index.js`, `index.md` — static assets injected into the page
 - `header.md`/`header.html` and `footer.md`/`footer.html` — optional trusted header/footer content included on the directory's own page only when `header.extend-content`/`footer.extend-content` is true in the root uploads config (`.md` rendered by `MarkdownToHTML`, `.html` inline raw, md before html; no inheritance, error pages unchanged)
 - `cover.png` / `cover.jpg` / etc. — directory cover image; takes priority over the fallback, which picks the first visible direct image in the directory (no recursive lookup, hidden `.` files skipped) when `.meta/cover.*` is absent
+
+Symlinks in `PUBLIC_DIR` are resource aliases: alias name/path/title and markers/`hide-items` apply to the alias, while kind/content/cover/description/badge come from the target; targets must resolve inside `PUBLIC_DIR` (external/broken/cyclic symlinks hidden with warning); `.link`/`.meta/index.link` are ordinary files (no redirects).
 
 Name prefixes work only as the first character: `.` hides, `!` pins/expands (`card--span-2`), `#` demotes/compacts (`grid--hidden`), `_directory` renders a section on the parent page. Resource lists put directories before files with an HR divider; `hide-items` hides `.`-prefixed children on every page. Text cards (`KindText`) show their lowercase extension without the dot as a `card__dir-badge border_dashed` badge; directories keep `directory`, other kinds get no badge (no uiu/CSS changes). Videos (`.mp4`, `.webm`, `.mov`) render with `<video>` on pages and cards and can be `.meta/cover.*`; `?static&width/height` returns the original video (no resize).
 

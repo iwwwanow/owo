@@ -63,12 +63,11 @@ func TestResourcePageBuildsProps(t *testing.T) {
 					Static: content.Static{CoverPath: "docs/_Мой раздел/cover.mp4"},
 				},
 				{
-					Name:       "a.link",
-					Path:       "docs/a.link",
-					Kind:       content.KindLink,
-					Static:     content.Static{CoverPath: "docs/a.link/cover.webm"},
-					Meta:       content.Meta{Description: "link desc"},
-					LinkTarget: "target",
+					Name:   "a.link",
+					Path:   "docs/a.link",
+					Kind:   content.KindOther,
+					Static: content.Static{CoverPath: "docs/a.link/cover.webm"},
+					Meta:   content.Meta{Description: "link desc"},
 				},
 				{Name: "note.txt", Path: "docs/note.txt", Kind: content.KindText},
 				{Name: "_note.txt", Path: "docs/_note.txt", Kind: content.KindText},
@@ -76,12 +75,11 @@ func TestResourcePageBuildsProps(t *testing.T) {
 			"docs/_Мой раздел": {
 				{Name: ".hidden.txt", Path: "docs/_Мой раздел/.hidden.txt", Kind: content.KindText},
 				{
-					Name:       "g.link",
-					Path:       "docs/_Мой раздел/g.link",
-					Kind:       content.KindLink,
-					Meta:       content.Meta{Description: "grandchild link"},
-					Static:     content.Static{CoverPath: "docs/_Мой раздел/g.link/cover.webm"},
-					LinkTarget: "https://example.com",
+					Name:   "g.link",
+					Path:   "docs/_Мой раздел/g.link",
+					Kind:   content.KindOther,
+					Meta:   content.Meta{Description: "grandchild link"},
+					Static: content.Static{CoverPath: "docs/_Мой раздел/g.link/cover.webm"},
 				},
 				{
 					Name:   "movie.mov",
@@ -131,7 +129,7 @@ func TestResourcePageBuildsProps(t *testing.T) {
 		byPath[resource.Path] = resource
 	}
 	link := byPath["docs/a.link"]
-	if link.ID != "card-docs-a.link" || link.Title != "a" ||
+	if link.ID != "card-docs-a.link" || link.Title != "a.link" ||
 		link.Description != "link desc" || link.Cover != "docs/a.link/cover.webm" ||
 		!link.CoverIsVideo || link.IsDir {
 		t.Errorf("link card props = %+v", link)
@@ -158,7 +156,7 @@ func TestResourcePageBuildsProps(t *testing.T) {
 		sectionByPath[resource.Path] = resource
 	}
 	gcPrefix := "docs/_Moi%20razdel/"
-	if got := sectionByPath[gcPrefix+"g.link"]; got.Title != "g" || got.Description != "grandchild link" || !got.CoverIsVideo || got.IsDir {
+	if got := sectionByPath[gcPrefix+"g.link"]; got.Title != "g.link" || got.Description != "grandchild link" || !got.CoverIsVideo || got.IsDir {
 		t.Errorf("link grandchild = %+v", got)
 	}
 	if got := sectionByPath[gcPrefix+"movie.mov"]; !got.CoverIsVideo || got.Title != "movie.mov" {
@@ -422,12 +420,12 @@ func TestResourcePageNamingMarkersAndOrdering(t *testing.T) {
 		children: map[string][]content.Resource{
 			"root": {
 				{Name: "!featured", Path: "root/!featured", Kind: content.KindDir},
-				{Name: "!link.link", Path: "root/!link.link", Kind: content.KindLink, LinkTarget: "target"},
+				{Name: "!link.link", Path: "root/!link.link", Kind: content.KindOther},
 				{Name: "!top.txt", Path: "root/!top.txt", Kind: content.KindText},
 				{Name: "!.dotname", Path: "root/!.dotname", Kind: content.KindText},
 				{Name: "!folder", Path: "root/!folder", Kind: content.KindDir},
 				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: content.KindText},
-				{Name: "#link.link", Path: "root/#link.link", Kind: content.KindLink, LinkTarget: "target"},
+				{Name: "#link.link", Path: "root/#link.link", Kind: content.KindOther},
 				{Name: "#old", Path: "root/#old", Kind: content.KindDir},
 				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
 				{Name: "a-folder", Path: "root/a-folder", Kind: content.KindDir},
@@ -452,7 +450,7 @@ func TestResourcePageNamingMarkersAndOrdering(t *testing.T) {
 		divider  bool
 	}{
 		{"featured", "root/%21featured", "card-root-%21featured", true, true, false},
-		{"link", "root/%21link.link", "card-root-%21link.link", false, true, false},
+		{"link.link", "root/%21link.link", "card-root-%21link.link", false, true, false},
 		{"top.txt", "root/%21top.txt", "card-root-%21top.txt", false, true, false},
 		{".dotname", "root/%21.dotname", "card-root-%21.dotname", false, true, false},
 		{"folder", "root/%21folder", "card-root-%21folder", true, true, false},
@@ -480,7 +478,7 @@ func TestResourcePageNamingMarkersAndOrdering(t *testing.T) {
 		isDir bool
 	}{
 		{"bottom.txt", "root/%23bottom.txt", "card-root-%23bottom.txt", false},
-		{"link", "root/%23link.link", "card-root-%23link.link", false},
+		{"link.link", "root/%23link.link", "card-root-%23link.link", false},
 		{"old", "root/%23old", "card-root-%23old", true},
 	}
 	for i, want := range wantDemoted {
@@ -710,7 +708,8 @@ func TestResourcePageBadges(t *testing.T) {
 				{Name: "dir", Path: "root/dir", Kind: content.KindDir},
 				{Name: "photo.png", Path: "root/photo.png", Kind: content.KindImage},
 				{Name: "clip.mp4", Path: "root/clip.mp4", Kind: content.KindVideo},
-				{Name: "link.link", Path: "root/link.link", Kind: content.KindLink},
+				{Name: "link.link", Path: "root/link.link", Kind: content.KindOther},
+				{Name: "alias", Path: "root/alias", Kind: content.KindText, TargetName: "target.md"},
 				{Name: "blob.bin", Path: "root/blob.bin", Kind: content.KindOther},
 			},
 		},
@@ -744,7 +743,8 @@ func TestResourcePageBadges(t *testing.T) {
 		"dir":          "",
 		"photo.png":    "",
 		"clip.mp4":     "",
-		"link":         "",
+		"link.link":    "",
+		"alias":        "md",
 		"blob.bin":     "",
 	}
 	for title, want := range wantBadges {

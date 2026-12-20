@@ -31,7 +31,7 @@ func TestClassify(t *testing.T) {
 		{"a.html", KindText},
 		{"a.css", KindText},
 		{"a.js", KindText},
-		{"a.link", KindLink},
+		{"a.link", KindOther},
 		{"a.bin", KindOther},
 		{"noext", KindOther},
 	}

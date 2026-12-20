@@ -41,6 +41,9 @@ func New(
 	if logger == nil {
 		logger = slog.Default()
 	}
+	if store != nil {
+		store.SetLogger(logger)
+	}
 	return &Server{
 		store:          store,
 		site:           siteService,
@@ -141,9 +144,6 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.renderErrorPage(w, r, http.StatusNotFound, r.URL.Path)
 		}
-		return
-	}
-	if s.redirectLink(w, r, resolvedPath) {
 		return
 	}
 	s.handleResource(w, r, resolvedPath, hostName)

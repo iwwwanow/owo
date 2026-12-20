@@ -435,26 +435,3 @@ func TestPageItemsAPIErrorsAndPriority(t *testing.T) {
 		t.Errorf("GET /plain.txt body missing content")
 	}
 }
-
-func TestPageItemsAPILinkRedirect(t *testing.T) {
-	s, _, _, _ := setupServerTest(t)
-	handler := s.Handler()
-
-	for _, tc := range []struct {
-		target   string
-		location string
-	}{
-		{"/linked?api", "/Tsel/fail%20one.jpg"},
-		{"/internal.link?api", "/Tsel/fail%20one.jpg"},
-	} {
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.target, nil))
-		if rec.Code != http.StatusFound {
-			t.Errorf("GET %s status = %d, want 302", tc.target, rec.Code)
-			continue
-		}
-		if loc := rec.Header().Get("Location"); loc != tc.location {
-			t.Errorf("GET %s Location = %q, want %q", tc.target, loc, tc.location)
-		}
-	}
-}

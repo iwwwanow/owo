@@ -221,9 +221,9 @@ func TestResourceStaticAndMetaData(t *testing.T) {
 		}
 	})
 
-	t.Run("link content", func(t *testing.T) {
+	t.Run("link file is ordinary other content", func(t *testing.T) {
 		data := store.Resource("link.link")
-		if data.Kind != KindLink || data.Static.Content != "target/path" {
+		if data.Kind != KindOther || data.Static.Content != "target/path" {
 			t.Fatalf("link resource = %+v", data)
 		}
 	})

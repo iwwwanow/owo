@@ -69,6 +69,21 @@ func (b *blockingWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+func TestWriteBackupEntryOpenError(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	err := writeBackupEntry(zw, backupEntry{
+		absPath: filepath.Join(t.TempDir(), "missing.txt"),
+		relPath: "missing.txt",
+	})
+	if err == nil {
+		t.Fatal("writeBackupEntry missing file expected error")
+	}
+	if closeErr := zw.Close(); closeErr != nil {
+		t.Fatalf("zip close error: %v", closeErr)
+	}
+}
+
 func TestBackup(t *testing.T) {
 	s, uploads, static, cache := setupServerTest(t)
 	process := s.Handler()
@@ -111,7 +126,7 @@ func TestBackup(t *testing.T) {
 		t.Errorf("backup page/child.txt = %q, want child", files["page/child.txt"])
 	}
 
-	t.Run("open error", func(t *testing.T) {
+	t.Run("dangling symlink skipped", func(t *testing.T) {
 		link := filepath.Join(uploads, "dangling")
 		if err := os.Symlink(filepath.Join(uploads, "missing-target"), link); err != nil {
 			t.Fatal(err)

@@ -8,7 +8,6 @@ const (
 	KindVideo Kind = "video"
 	KindText  Kind = "text"
 	KindDir   Kind = "directory"
-	KindLink  Kind = "link"
 	KindOther Kind = "other"
 )
 
@@ -39,6 +38,6 @@ type Resource struct {
 	Path       string
 	FullPath   string
 	Name       string
+	TargetName string
 	Kind       Kind
-	LinkTarget string
 }
