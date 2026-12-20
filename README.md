@@ -110,6 +110,8 @@ Only the kebab-case key `hide-items` is accepted; unknown keys and wrong value t
 
 Resize cache is stored at `CACHE_DIR/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP.
 
+Video files (`.mp4`, `.webm`, `.mov`) play on resource pages and cards; a video can also be used as `.meta/cover.*`. Width/height parameters apply to images only — video requests return the original file with its video `Content-Type` and `Range` support.
+
 ```sh
 # examples
 GET /projects/cover.jpg?static

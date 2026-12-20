@@ -299,3 +299,34 @@ func TestRenderResourcePageBadges(t *testing.T) {
 		t.Errorf("plain card unexpectedly has a badge\n%s", page[plainStart:plainStart+plainEnd])
 	}
 }
+
+func TestRenderResourcePageVideo(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderer.RenderResourcePage(site.PageData{
+		Resource: site.Resource{Type: "video", ContentPath: "clip.mp4"},
+		Resources: []site.ChildResource{
+			{ID: "card-video", Path: "clip.mp4", Title: "clip.mp4", Cover: "clip.mp4", CoverIsVideo: true},
+			{ID: "card-dir", Path: "dir", Title: "dir", IsDir: true, Cover: "dir/.meta/cover.webm", CoverIsVideo: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	for _, want := range []string{
+		`<video src="/clip.mp4?static" controls autoplay loop muted playsinline style="max-width: 100%;"></video>`,
+		`src="/clip.mp4?static"`,
+		`src="/dir/.meta/cover.webm?static"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered page missing %q\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, `src="/clip.mp4?static&width=190&height=288"`) {
+		t.Errorf("video card should not use image resize URL\n%s", page)
+	}
+}
