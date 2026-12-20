@@ -100,6 +100,7 @@ Only the kebab-case key `hide-items` is accepted; unknown keys and wrong value t
 | URL pattern | Description |
 |---|---|
 | `GET /{path}` | Render owo page for resource at path |
+| `GET /{path}?api` | Return page items as JSON (same groups and ordering as the HTML page) |
 | `GET /{path}?static` | Serve raw file from uploads (no page render) |
 | `GET /{path}?static&width=W` | Serve resized image (preserves aspect ratio) |
 | `GET /{path}?static&height=H` | Serve resized image (preserves aspect ratio) |
@@ -110,6 +111,39 @@ Only the kebab-case key `hide-items` is accepted; unknown keys and wrong value t
 `/backup` and `/cache/clear` require `Authorization: Bearer <ADMIN_TOKEN>`; when `ADMIN_TOKEN` is unset both routes return `404`. Missing or invalid token returns `401`, wrong method returns `405`.
 
 Missing resources and invalid paths on the page route return `404 Not Found` as an HTML page in the site layout (the requested path is shown escaped). Page render errors and recovered panics return a generic `500 Internal Server Error` HTML page without internal error details; details are logged. If the error page template itself cannot be rendered, the response falls back to plain-text `500 internal server error`. `/static/*`, `?static`, resize and admin routes keep their existing plain responses.
+
+### Page items API
+
+`GET /{path}?api` returns the page metadata and all item groups as JSON (`Content-Type: application/json; charset=utf-8`). It uses the same grouping, ordering, markers (`.`/`!`/`#`/`_` sections) and `hide-items` behavior as the HTML page:
+
+```json
+{
+  "page": {"title": "", "description": "", "cover": "cover.jpg"},
+  "resources": [
+    {
+      "id": "card-projects",
+      "path": "projects",
+      "title": "projects",
+      "description": "",
+      "cover": "projects/.meta/cover.jpg",
+      "coverIsVideo": false,
+      "isDir": true,
+      "badge": "",
+      "expanded": false,
+      "dividerBefore": false
+    }
+  ],
+  "sections": [{"label": "docs", "slug": "docs", "resources": [], "demoted": []}],
+  "demotedResources": [],
+  "hiddenResources": []
+}
+```
+
+Missing resources and invalid paths return `404` JSON `{"error":"not found"}`. `?static` takes priority over `?api`; `.link` paths redirect before the API handler; `/backup`, `/cache/clear` and `/static/*` are handled before the page/API route. Empty groups are encoded as `[]`.
+
+```sh
+GET /projects?api
+```
 
 Resize cache is stored at `CACHE_DIR/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP.
 
