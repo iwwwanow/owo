@@ -67,6 +67,100 @@ func TestDirectoryStaticData(t *testing.T) {
 	}
 }
 
+func TestDirectoryCoverFallback(t *testing.T) {
+	store, root := setupStore(t)
+
+	t.Run("first image without .meta", func(t *testing.T) {
+		dir := filepath.Join(root, "plain")
+		writeTestFile(t, filepath.Join(dir, "b.jpg"), "b")
+		writeTestFile(t, filepath.Join(dir, "a.PNG"), "a")
+		writeTestFile(t, filepath.Join(dir, "cover.txt"), "not an image")
+		writeTestFile(t, filepath.Join(dir, ".hidden.jpg"), "hidden")
+		writeTestFile(t, filepath.Join(dir, "nested", "0.png"), "nested")
+
+		data := store.Resource("plain")
+		if data.Static.CoverPath != "plain/a.PNG" {
+			t.Errorf("CoverPath = %q, want plain/a.PNG", data.Static.CoverPath)
+		}
+	})
+
+	t.Run("first image with .meta but no cover", func(t *testing.T) {
+		dir := filepath.Join(root, "withmeta")
+		writeTestFile(t, filepath.Join(dir, MetaDirName, StaticMdName), "# Page")
+		writeTestFile(t, filepath.Join(dir, "photo.jpeg"), "photo")
+
+		data := store.Resource("withmeta")
+		if data.Static.MdPath != "withmeta/.meta/index.md" {
+			t.Errorf("MdPath = %q", data.Static.MdPath)
+		}
+		if data.Static.CoverPath != "withmeta/photo.jpeg" {
+			t.Errorf("CoverPath = %q, want withmeta/photo.jpeg", data.Static.CoverPath)
+		}
+	})
+
+	t.Run("explicit cover wins", func(t *testing.T) {
+		dir := filepath.Join(root, "explicit")
+		writeTestFile(t, filepath.Join(dir, MetaDirName, "cover.png"), "cover")
+		writeTestFile(t, filepath.Join(dir, "a.png"), "image")
+
+		data := store.Resource("explicit")
+		if data.Static.CoverPath != "explicit/.meta/cover.png" {
+			t.Errorf("CoverPath = %q, want explicit/.meta/cover.png", data.Static.CoverPath)
+		}
+	})
+
+	t.Run("explicit video cover wins", func(t *testing.T) {
+		dir := filepath.Join(root, "explicit-video")
+		writeTestFile(t, filepath.Join(dir, MetaDirName, "cover.mp4"), "cover")
+		writeTestFile(t, filepath.Join(dir, "a.png"), "image")
+
+		data := store.Resource("explicit-video")
+		if data.Static.CoverPath != "explicit-video/.meta/cover.mp4" {
+			t.Errorf("CoverPath = %q, want explicit-video/.meta/cover.mp4", data.Static.CoverPath)
+		}
+	})
+
+	t.Run("meta file does not block fallback", func(t *testing.T) {
+		dir := filepath.Join(root, "metafile-image")
+		writeTestFile(t, filepath.Join(dir, MetaDirName), "not a dir")
+		writeTestFile(t, filepath.Join(dir, "photo.webp"), "image")
+
+		data := store.Resource("metafile-image")
+		if data.Static.CoverPath != "metafile-image/photo.webp" {
+			t.Errorf("CoverPath = %q, want metafile-image/photo.webp", data.Static.CoverPath)
+		}
+	})
+
+	t.Run("marker images are visible fallback candidates", func(t *testing.T) {
+		dir := filepath.Join(root, "markers")
+		writeTestFile(t, filepath.Join(dir, "z.png"), "image")
+		writeTestFile(t, filepath.Join(dir, "!photo.png"), "pinned image")
+
+		data := store.Resource("markers")
+		if data.Static.CoverPath != "markers/!photo.png" {
+			t.Errorf("CoverPath = %q, want markers/!photo.png", data.Static.CoverPath)
+		}
+	})
+
+	t.Run("no visible images", func(t *testing.T) {
+		dir := filepath.Join(root, "noimages")
+		writeTestFile(t, filepath.Join(dir, ".hidden.jpg"), "hidden")
+		writeTestFile(t, filepath.Join(dir, "nested", "photo.png"), "nested")
+		writeTestFile(t, filepath.Join(dir, "cover.txt"), "text")
+
+		data := store.Resource("noimages")
+		if data.Static.CoverPath != "" {
+			t.Errorf("CoverPath = %q, want empty", data.Static.CoverPath)
+		}
+	})
+
+	t.Run("read dir error", func(t *testing.T) {
+		if got := findFirstDirectoryImage("missing", filepath.Join(root, "missing")); got != "" {
+			t.Errorf("findFirstDirectoryImage(missing) = %q, want empty", got)
+		}
+	})
+}
+
 func TestResourceStaticAndMetaData(t *testing.T) {
 	store, root := setupStore(t)
 	writeTestFile(t, filepath.Join(root, "text.txt"), "text content")

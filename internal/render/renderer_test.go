@@ -115,6 +115,8 @@ func TestRenderResourcePage(t *testing.T) {
 		`<h1 id="hello">hello</h1>`,
 		`id="card-a"`,
 		"card__dir-badge",
+		`src="/a.png?static&width=190&height=288"`,
+		`srcset="`,
 		`id="grid-hidden"`,
 		`id="grid-section"`,
 	} {

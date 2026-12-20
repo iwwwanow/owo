@@ -63,7 +63,7 @@ uploads/
         ├── index.md      # description, rendered as HTML
         ├── index.css     # custom styles
         ├── index.js      # custom scripts
-        └── cover.jpg     # directory cover image
+        └── cover.jpg     # directory cover image (falls back to the first image)
 ```
 
 ## Naming conventions
@@ -127,7 +127,7 @@ Each directory can override its page layout and behavior via a `.meta/` subfolde
 | `index.html` | Raw HTML injected into the page (iframe) |
 | `index.css` | Custom CSS loaded for this directory's page |
 | `index.js` | Custom JS loaded for this directory's page (deferred) |
-| `cover.jpg` / `cover.png` / etc. | Cover image shown on the parent directory's card |
+| `cover.jpg` / `cover.png` / etc. | Cover shown on the parent directory's card; if absent, the first visible direct image in the directory is used |
 
 Scripts and styles are injected only on the directory's own page, not on parent pages.
 
