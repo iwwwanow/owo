@@ -24,9 +24,16 @@ const (
 // order.
 var ConfigFileNames = []string{ConfigFileJSON, ConfigFileYAML, ConfigFileYML}
 
+// ContentExtension controls optional per-page content extension files.
+type ContentExtension struct {
+	ExtendContent bool `json:"extend-content" yaml:"extend-content"`
+}
+
 // Config is the uploads root configuration.
 type Config struct {
-	HideItems bool `json:"hide-items" yaml:"hide-items"`
+	HideItems bool             `json:"hide-items" yaml:"hide-items"`
+	Header    ContentExtension `json:"header" yaml:"header"`
+	Footer    ContentExtension `json:"footer" yaml:"footer"`
 }
 
 // DefaultConfig returns the configuration used when no uploads config exists.
@@ -90,11 +97,25 @@ func parseJSONConfig(data []byte) (Config, error) {
 	}
 
 	for key, value := range raw {
-		if key != "hide-items" {
+		switch key {
+		case "hide-items":
+			if err := json.Unmarshal(value, &cfg.HideItems); err != nil {
+				return DefaultConfig(), err
+			}
+		case "header":
+			ext, err := parseJSONContentExtension(key, value)
+			if err != nil {
+				return DefaultConfig(), err
+			}
+			cfg.Header = ext
+		case "footer":
+			ext, err := parseJSONContentExtension(key, value)
+			if err != nil {
+				return DefaultConfig(), err
+			}
+			cfg.Footer = ext
+		default:
 			return DefaultConfig(), fmt.Errorf("unknown key %q", key)
-		}
-		if err := json.Unmarshal(value, &cfg.HideItems); err != nil {
-			return DefaultConfig(), err
 		}
 	}
 
@@ -106,6 +127,27 @@ func parseJSONConfig(data []byte) (Config, error) {
 		return DefaultConfig(), err
 	}
 	return cfg, nil
+}
+
+func parseJSONContentExtension(key string, value json.RawMessage) (ContentExtension, error) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return ContentExtension{}, fmt.Errorf("%s: %w", key, err)
+	}
+	if raw == nil {
+		return ContentExtension{}, nil
+	}
+
+	ext := ContentExtension{}
+	for name, rawValue := range raw {
+		if name != "extend-content" {
+			return ContentExtension{}, fmt.Errorf("%s: unknown key %q", key, name)
+		}
+		if err := json.Unmarshal(rawValue, &ext.ExtendContent); err != nil {
+			return ContentExtension{}, fmt.Errorf("%s: %w", key, err)
+		}
+	}
+	return ext, nil
 }
 
 func parseYAMLConfig(data []byte) (Config, error) {

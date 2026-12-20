@@ -129,6 +129,91 @@ func TestRenderResourcePage(t *testing.T) {
 	}
 }
 
+func TestRenderResourcePageHeaderFooterExtensions(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	props := site.PageData{
+		Header: site.Header{
+			Title: "example.test",
+			Extension: site.Extension{
+				Markdown: []byte("Header **md** & co\n"),
+				HTML:     `<span class="raw-header">raw header</span>`,
+			},
+		},
+		Footer: site.Extension{
+			Markdown: []byte("Footer _md_ & co\n"),
+			HTML:     `<span class="raw-footer">raw footer</span>`,
+		},
+	}
+
+	out, err := renderer.RenderResourcePage(props)
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	headerStart := strings.Index(page, `<header class="grid header">`)
+	headerEnd := strings.Index(page, `</header>`)
+	if headerStart < 0 || headerEnd < 0 {
+		t.Fatalf("missing header element\n%s", page)
+	}
+	header := page[headerStart:headerEnd]
+	titleIndex := strings.Index(header, `<h5>example.test</h5>`)
+	headerMDIndex := strings.Index(header, `<strong>md</strong> &amp; co`)
+	headerHTMLIndex := strings.Index(header, `<span class="raw-header">raw header</span>`)
+	if titleIndex < 0 || headerMDIndex < 0 || headerHTMLIndex < 0 ||
+		!(titleIndex < headerMDIndex && headerMDIndex < headerHTMLIndex) {
+		t.Errorf("header extension order/content wrong:\n%s", header)
+	}
+
+	footerStart := strings.Index(page, `<footer class="grid footer">`)
+	footerEnd := strings.Index(page, `</footer>`)
+	if footerStart < 0 || footerEnd < 0 {
+		t.Fatalf("missing footer element\n%s", page)
+	}
+	footer := page[footerStart:footerEnd]
+	dividerIndex := strings.Index(footer, `<legend>`)
+	footerMDIndex := strings.Index(footer, `<em>md</em> &amp; co`)
+	footerHTMLIndex := strings.Index(footer, `<span class="raw-footer">raw footer</span>`)
+	linkIndex := strings.Index(footer, `owo builded`)
+	if dividerIndex < 0 || footerMDIndex < 0 || footerHTMLIndex < 0 || linkIndex < 0 ||
+		!(dividerIndex < footerMDIndex && footerMDIndex < footerHTMLIndex && footerHTMLIndex < linkIndex) {
+		t.Errorf("footer extension order/content wrong:\n%s", footer)
+	}
+
+	if strings.Contains(page, "&lt;span class=&quot;raw") {
+		t.Errorf("raw html was escaped\n%s", page)
+	}
+}
+
+func TestRenderResourcePageDefaultHeaderFooterUnchanged(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderer.RenderResourcePage(site.PageData{})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	for _, unwanted := range []string{
+		`raw-header`,
+		`raw-footer`,
+		`<strong>`,
+		`<em>`,
+	} {
+		if strings.Contains(page, unwanted) {
+			t.Errorf("default page unexpectedly contains %q\n%s", unwanted, page)
+		}
+	}
+	if !strings.Contains(page, `<header class="grid header">`) || !strings.Contains(page, `<footer class="grid footer">`) {
+		t.Errorf("default page missing header/footer\n%s", page)
+	}
+}
+
 func TestRenderResourcePageNamingMarkers(t *testing.T) {
 	renderer, err := New(repoTemplatesDir(t))
 	if err != nil {

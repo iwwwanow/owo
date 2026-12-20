@@ -10,7 +10,10 @@ func TestDirectoryStaticData(t *testing.T) {
 	store, root := setupStore(t)
 
 	full := filepath.Join(root, "full")
-	for _, name := range []string{StaticHtmlName, StaticCssName, StaticJsName, StaticMdName, "cover.png"} {
+	for _, name := range []string{
+		StaticHtmlName, StaticCssName, StaticJsName, StaticMdName, "cover.png",
+		StaticHeaderMdName, StaticHeaderHtmlName, StaticFooterMdName, StaticFooterHtmlName,
+	} {
 		writeTestFile(t, filepath.Join(full, MetaDirName, name), "data")
 	}
 
@@ -29,6 +32,18 @@ func TestDirectoryStaticData(t *testing.T) {
 	}
 	if fullData.Static.CoverPath != "full/.meta/cover.png" {
 		t.Errorf("CoverPath = %q", fullData.Static.CoverPath)
+	}
+	if fullData.Static.Header.MdPath != "full/.meta/header.md" {
+		t.Errorf("Header.MdPath = %q", fullData.Static.Header.MdPath)
+	}
+	if fullData.Static.Header.HtmlPath != "full/.meta/header.html" {
+		t.Errorf("Header.HtmlPath = %q", fullData.Static.Header.HtmlPath)
+	}
+	if fullData.Static.Footer.MdPath != "full/.meta/footer.md" {
+		t.Errorf("Footer.MdPath = %q", fullData.Static.Footer.MdPath)
+	}
+	if fullData.Static.Footer.HtmlPath != "full/.meta/footer.html" {
+		t.Errorf("Footer.HtmlPath = %q", fullData.Static.Footer.HtmlPath)
 	}
 
 	// Covers skip branches in findDirectoryCover and its empty result.
@@ -51,7 +66,9 @@ func TestDirectoryStaticData(t *testing.T) {
 		t.Fatal(err)
 	}
 	noMetaData := store.Resource("nometa")
-	if noMetaData.Static.HtmlPath != "" || noMetaData.Static.CoverPath != "" {
+	if noMetaData.Static.HtmlPath != "" || noMetaData.Static.CoverPath != "" ||
+		noMetaData.Static.Header.MdPath != "" || noMetaData.Static.Header.HtmlPath != "" ||
+		noMetaData.Static.Footer.MdPath != "" || noMetaData.Static.Footer.HtmlPath != "" {
 		t.Errorf("nometa should have no static data: %+v", noMetaData.Static)
 	}
 	if got := findDirectoryCover("nometa", noMeta); got != "" {

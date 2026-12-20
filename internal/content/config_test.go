@@ -127,6 +127,103 @@ func TestStoreConfigParseErrors(t *testing.T) {
 	}
 }
 
+func TestStoreConfigContentExtensions(t *testing.T) {
+	t.Run("json enabled", func(t *testing.T) {
+		store, root := setupStore(t)
+		writeTestFile(t, filepath.Join(root, ConfigFileJSON), `{"hide-items": true, "header": {"extend-content": true}, "footer": {"extend-content": true}}`)
+
+		cfg, err := store.Config()
+		if err != nil {
+			t.Fatalf("Config error: %v", err)
+		}
+		want := Config{
+			HideItems: true,
+			Header:    ContentExtension{ExtendContent: true},
+			Footer:    ContentExtension{ExtendContent: true},
+		}
+		if cfg != want {
+			t.Fatalf("Config = %+v, want %+v", cfg, want)
+		}
+	})
+
+	t.Run("yaml enabled", func(t *testing.T) {
+		store, root := setupStore(t)
+		writeTestFile(t, filepath.Join(root, ConfigFileYAML), "header:\n  extend-content: true\nfooter:\n  extend-content: true\n")
+
+		cfg, err := store.Config()
+		if err != nil {
+			t.Fatalf("Config error: %v", err)
+		}
+		want := Config{
+			Header: ContentExtension{ExtendContent: true},
+			Footer: ContentExtension{ExtendContent: true},
+		}
+		if cfg != want {
+			t.Fatalf("Config = %+v, want %+v", cfg, want)
+		}
+	})
+
+	t.Run("nested empty objects default false", func(t *testing.T) {
+		for _, tc := range []struct {
+			file string
+			data string
+		}{
+			{ConfigFileJSON, `{"header": {}, "footer": {}}`},
+			{ConfigFileJSON, `{"header": null, "footer": null}`},
+			{ConfigFileYAML, "header: {}\nfooter: {}\n"},
+			{ConfigFileYAML, "header:\nfooter:\n"},
+			{ConfigFileYML, "header:\n  extend-content: false\nfooter: {}\n"},
+		} {
+			store, root := setupStore(t)
+			writeTestFile(t, filepath.Join(root, tc.file), tc.data)
+			cfg, err := store.Config()
+			if err != nil {
+				t.Fatalf("Config(%s) error: %v", tc.file, err)
+			}
+			if cfg != DefaultConfig() {
+				t.Fatalf("Config(%s) = %+v, want defaults", tc.file, cfg)
+			}
+		}
+	})
+}
+
+func TestStoreConfigContentExtensionErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		file string
+		data string
+	}{
+		{"json header unknown key", ConfigFileJSON, `{"header": {"extendContent": true}}`},
+		{"json footer unknown key", ConfigFileJSON, `{"footer": {"other": true}}`},
+		{"json header wrong value type", ConfigFileJSON, `{"header": {"extend-content": "yes"}}`},
+		{"json footer wrong value type", ConfigFileJSON, `{"footer": {"extend-content": 1}}`},
+		{"json header not object", ConfigFileJSON, `{"header": true}`},
+		{"json footer array", ConfigFileJSON, `{"footer": []}`},
+		{"yaml header unknown key", ConfigFileYAML, "header:\n  extendContent: true\n"},
+		{"yaml footer unknown key", ConfigFileYAML, "footer:\n  other: true\n"},
+		{"yaml header wrong type", ConfigFileYAML, "header: true\n"},
+		{"yaml footer wrong value type", ConfigFileYML, "footer:\n  extend-content: 2\n"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, root := setupStore(t)
+			writeTestFile(t, filepath.Join(root, tc.file), tc.data)
+
+			cfg, err := store.Config()
+			if err == nil {
+				t.Fatalf("Config(%s) expected error", tc.name)
+			}
+			if !strings.Contains(err.Error(), "parse "+tc.file) {
+				t.Fatalf("Config(%s) error = %v, want parse %s", tc.name, err, tc.file)
+			}
+			if cfg != DefaultConfig() {
+				t.Fatalf("Config(%s) = %+v, want defaults", tc.name, cfg)
+			}
+		})
+	}
+}
+
 func TestStoreConfigEmptyAndFalse(t *testing.T) {
 	cases := []struct {
 		name string

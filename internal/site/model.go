@@ -1,7 +1,13 @@
 package site
 
+type Extension struct {
+	Markdown []byte
+	HTML     string
+}
+
 type Header struct {
-	Title string
+	Title     string
+	Extension Extension
 }
 
 type Page struct {
@@ -41,13 +47,16 @@ type Section struct {
 }
 
 type Config struct {
-	HideItems bool
+	HideItems           bool
+	HeaderExtendContent bool
+	FooterExtendContent bool
 }
 
 type PageData struct {
 	Header           Header
 	Page             Page
 	Config           Config
+	Footer           Extension
 	Resource         Resource
 	Resources        []ChildResource
 	DemotedResources []ChildResource

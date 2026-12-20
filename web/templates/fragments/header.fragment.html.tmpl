@@ -3,5 +3,11 @@
     <a href="/">
       <h5>{{ .Title }}</h5>
     </a>
+    {{ if .Extension.Markdown }}
+      {{ template "html" .Extension.Markdown }}
+    {{ end }}
+    {{ if .Extension.HTML }}
+      {{ template "html" .Extension.HTML }}
+    {{ end }}
   </header>
 {{ end }}

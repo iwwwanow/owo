@@ -2,6 +2,13 @@
   <footer class="grid footer">
     {{ template "hr" "footer" }}
 
+    {{ if .Footer.Markdown }}
+      {{ template "html" .Footer.Markdown }}
+    {{ end }}
+    {{ if .Footer.HTML }}
+      {{ template "html" .Footer.HTML }}
+    {{ end }}
+
     <h5>
       <a href="https://github.com/iwwwanow/owo">owo builded</a>
     </h5>

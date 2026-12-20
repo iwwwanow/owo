@@ -111,8 +111,13 @@ run_sftp() {
         root@127.0.0.1
 }
 
-mkdir -p "$WORK/uploads/with-meta-directory" "$WORK/cache" "$WORK/host_keys"
+mkdir -p "$WORK/uploads/with-meta-directory" "$WORK/uploads/with-header-footer/.meta" "$WORK/cache" "$WORK/host_keys"
 cp "$ROOT/test/uploads/with-meta-directory/2.jpg" "$WORK/uploads/with-meta-directory/2.jpg"
+printf 'smoke header **md**\n' > "$WORK/uploads/with-header-footer/.meta/header.md"
+printf '<span id="smoke-header-html">smoke header html</span>\n' > "$WORK/uploads/with-header-footer/.meta/header.html"
+printf 'smoke footer _md_\n' > "$WORK/uploads/with-header-footer/.meta/footer.md"
+printf '<span id="smoke-footer-html">smoke footer html</span>\n' > "$WORK/uploads/with-header-footer/.meta/footer.html"
+printf '{"header": {"extend-content": true}, "footer": {"extend-content": true}}\n' > "$WORK/uploads/config.json"
 ssh-keygen -q -t ed25519 -N "" -f "$WORK/client_key"
 cp "$WORK/client_key.pub" "$WORK/authorized_keys"
 chmod 600 "$WORK/authorized_keys"
@@ -159,6 +164,11 @@ grep -q '/static/uiu/owo.css' "$WORK/index.css" || fail "/static/css/index.css d
 curl -fsS "http://127.0.0.1:$HTTP_A/static/uiu/owo.css" -o "$WORK/owo.css" || fail "GET /static/uiu/owo.css failed"
 [ -s "$WORK/owo.css" ] || fail "uiu owo.css is empty"
 grep -q -- '--WHITE' "$WORK/owo.css" || fail "uiu owo.css does not contain design tokens"
+curl -fsS "http://127.0.0.1:$HTTP_A/with-header-footer" -o "$WORK/with-header-footer.html" || fail "GET /with-header-footer failed"
+grep -q 'smoke header <strong>md</strong>' "$WORK/with-header-footer.html" || fail "header markdown extension missing"
+grep -q '<span id="smoke-header-html">smoke header html</span>' "$WORK/with-header-footer.html" || fail "header html extension missing"
+grep -q 'smoke footer <em>md</em>' "$WORK/with-header-footer.html" || fail "footer markdown extension missing"
+grep -q '<span id="smoke-footer-html">smoke footer html</span>' "$WORK/with-header-footer.html" || fail "footer html extension missing"
 curl -fsS "http://127.0.0.1:$HTTP_A/with-meta-directory/2.jpg?static&width=20&height=20" -o "$WORK/resized.jpg" || fail "image resize failed"
 [ -s "$WORK/resized.jpg" ] || fail "resized image is empty"
 BACKUP_NO_AUTH="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HTTP_A/backup")"
