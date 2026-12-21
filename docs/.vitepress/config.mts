@@ -4,7 +4,6 @@ export default defineConfig({
   title: 'owo',
   description: 'File-based portfolio web server',
   base: '/owo/',
-  srcExclude: ['styling-guide.md'],
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
