@@ -9,7 +9,7 @@ import (
 
 func TestNewDefaultsLogger(t *testing.T) {
 	s, _, _, _ := setupServerTest(t)
-	withoutLogger := New(s.store, s.site, s.renderer, s.cache, s.staticDir, s.adminToken, s.backupMaxBytes, s.backupMaxFiles, nil)
+	withoutLogger := New(s.store, s.site, s.renderer, s.cache, s.staticDir, s.publicURL, s.adminToken, s.backupMaxBytes, s.backupMaxFiles, nil)
 	if withoutLogger.logger == nil {
 		t.Fatal("New with nil logger should use default logger")
 	}

@@ -15,6 +15,7 @@ func (s *Server) handleResource(w http.ResponseWriter, r *http.Request, resource
 		HideItems:           cfg.HideItems,
 		HeaderExtendContent: cfg.Header.ExtendContent,
 		FooterExtendContent: cfg.Footer.ExtendContent,
+		BaseURL:             s.baseURL(r),
 	})
 	if page.Resource.Type == "" {
 		if r.URL.Query().Has("api") {

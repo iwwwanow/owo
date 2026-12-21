@@ -1,12 +1,14 @@
 {{ define "resource_page" }}
   <head>
-    {{ template "head_fragment" .Page }}
+    {{ template "head_fragment" .Head }}
   </head>
 
   <body>
     <div class="wrapper">
       {{ template "header_fragment" .Header }}
-      {{ template "content_fragment" . }}
+      <main style="display: contents">
+        {{ template "content_fragment" . }}
+      </main>
       {{ template "footer_fragment" . }}
     </div>
 

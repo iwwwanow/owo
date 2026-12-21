@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html/template"
 	"path/filepath"
+	"strings"
 
 	"github.com/iwwwanow/owo/internal/site"
 )
@@ -48,8 +49,25 @@ type headerProps struct {
 	Extension extensionProps
 }
 
+type headProps struct {
+	Title          string
+	Description    string
+	Css            string
+	CanonicalURL   string
+	SiteName       string
+	Locale         string
+	ImageURL       string
+	ImageAlt       string
+	VideoURL       string
+	VideoSecureURL string
+	VideoType      string
+	Noindex        bool
+	JSONLD         template.JS
+}
+
 type pageProps struct {
 	Header           headerProps
+	Head             headProps
 	Page             site.Page
 	Config           site.Config
 	Footer           extensionProps
@@ -62,12 +80,39 @@ type pageProps struct {
 
 type errorPageProps struct {
 	Header     headerProps
+	Head       headProps
 	Page       site.Page
 	Footer     extensionProps
 	StatusCode int
 	StatusText string
 	Message    string
 	Path       string
+}
+
+func newHeadProps(seo site.SEO, page site.Page) headProps {
+	title := seo.Title
+	if title == "" {
+		title = page.Title
+	}
+	description := seo.Description
+	if description == "" {
+		description = page.Description
+	}
+	return headProps{
+		Title:          title,
+		Description:    description,
+		Css:            page.Css,
+		CanonicalURL:   seo.CanonicalURL,
+		SiteName:       seo.SiteName,
+		Locale:         seo.Locale,
+		ImageURL:       seo.ImageURL,
+		ImageAlt:       seo.ImageAlt,
+		VideoURL:       seo.VideoURL,
+		VideoSecureURL: videoSecureURL(seo.VideoURL),
+		VideoType:      seo.VideoType,
+		Noindex:        seo.Noindex,
+		JSONLD:         template.JS(seo.JSONLD),
+	}
 }
 
 func New(templatesDir string) (*Renderer, error) {
@@ -90,6 +135,7 @@ func (r *Renderer) RenderResourcePage(page site.PageData) (template.HTML, error)
 			Title:     page.Header.Title,
 			Extension: extensionToProps(page.Header.Extension),
 		},
+		Head:   newHeadProps(page.SEO, page.Page),
 		Page:   page.Page,
 		Config: page.Config,
 		Footer: extensionToProps(page.Footer),
@@ -112,6 +158,13 @@ func (r *Renderer) RenderResourcePage(page site.PageData) (template.HTML, error)
 	return template.HTML(buf.String()), nil
 }
 
+func videoSecureURL(videoURL string) string {
+	if strings.HasPrefix(videoURL, "https://") {
+		return videoURL
+	}
+	return ""
+}
+
 func extensionToProps(ext site.Extension) extensionProps {
 	return extensionProps{
 		Markdown: MarkdownToHTML(ext.Markdown),
@@ -122,6 +175,7 @@ func extensionToProps(ext site.Extension) extensionProps {
 func (r *Renderer) RenderErrorPage(page site.ErrorPageData) (template.HTML, error) {
 	props := errorPageProps{
 		Header:     headerProps{Title: page.Header.Title},
+		Head:       newHeadProps(page.SEO, page.Page),
 		Page:       page.Page,
 		StatusCode: page.StatusCode,
 		StatusText: page.StatusText,

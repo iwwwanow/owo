@@ -73,6 +73,7 @@ func newTestServer(t *testing.T, uploads, static, cacheDir, templatesDir string)
 		renderer,
 		imagecache.New(uploads, cacheDir),
 		static,
+		"",
 		testAdminToken,
 		config.DefaultBackupMaxBytes,
 		config.DefaultBackupMaxFiles,

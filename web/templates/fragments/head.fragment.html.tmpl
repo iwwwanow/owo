@@ -7,6 +7,58 @@
   {{ if .Description }}
     <meta name="description" content="{{ .Description }}" />
   {{ end }}
+  {{ if .Noindex }}
+    <meta name="robots" content="noindex" />
+  {{ end }}
+  {{ if .CanonicalURL }}
+    <link rel="canonical" href="{{ .CanonicalURL }}" />
+  {{ end }}
+  {{ if not .Noindex }}
+    {{ if .Title }}
+      <meta property="og:title" content="{{ .Title }}" />
+    {{ end }}
+    {{ if .Description }}
+      <meta property="og:description" content="{{ .Description }}" />
+    {{ end }}
+    <meta property="og:type" content="website" />
+    {{ if .CanonicalURL }}
+      <meta property="og:url" content="{{ .CanonicalURL }}" />
+    {{ end }}
+    {{ if .SiteName }}
+      <meta property="og:site_name" content="{{ .SiteName }}" />
+    {{ end }}
+    {{ if .Locale }}
+      <meta property="og:locale" content="{{ .Locale }}" />
+    {{ end }}
+    {{ if .ImageURL }}
+      <meta property="og:image" content="{{ .ImageURL }}" />
+      {{ if .ImageAlt }}
+        <meta property="og:image:alt" content="{{ .ImageAlt }}" />
+      {{ end }}
+    {{ end }}
+    {{ if .VideoURL }}
+      <meta property="og:video:url" content="{{ .VideoURL }}" />
+      {{ if .VideoSecureURL }}
+        <meta property="og:video:secure_url" content="{{ .VideoSecureURL }}" />
+      {{ end }}
+      {{ if .VideoType }}
+        <meta property="og:video:type" content="{{ .VideoType }}" />
+      {{ end }}
+    {{ end }}
+    <meta name="twitter:card" content="{{ if .ImageURL }}summary_large_image{{ else }}summary{{ end }}" />
+    {{ if .Title }}
+      <meta name="twitter:title" content="{{ .Title }}" />
+    {{ end }}
+    {{ if .Description }}
+      <meta name="twitter:description" content="{{ .Description }}" />
+    {{ end }}
+    {{ if .ImageURL }}
+      <meta name="twitter:image" content="{{ .ImageURL }}" />
+    {{ end }}
+    {{ if .JSONLD }}
+      <script type="application/ld+json">{{ .JSONLD }}</script>
+    {{ end }}
+  {{ end }}
 
 
   <link rel="stylesheet" href="/static/css/index.css" />

@@ -2,22 +2,24 @@
 <!doctype html>
 <html>
   <head>
-    {{ template "head_fragment" .Page }}
+    {{ template "head_fragment" .Head }}
   </head>
 
   <body>
     <div class="wrapper">
       {{ template "header_fragment" .Header }}
-      <div class="grid">
-        <div class="grid__right-content">
-          <h1 id="error-{{ .StatusCode }}">{{ .StatusText }}</h1>
-          <p>{{ .Message }}</p>
-          {{ if .Path }}
-            <p><code>{{ .Path }}</code></p>
-          {{ end }}
-          <p><a href="/">Home</a></p>
+      <main style="display: contents">
+        <div class="grid">
+          <div class="grid__right-content">
+            <h1 id="error-{{ .StatusCode }}">{{ .StatusText }}</h1>
+            <p>{{ .Message }}</p>
+            {{ if .Path }}
+              <p><code>{{ .Path }}</code></p>
+            {{ end }}
+            <p><a href="/">Home</a></p>
+          </div>
         </div>
-      </div>
+      </main>
       {{ template "footer_fragment" . }}
     </div>
   </body>

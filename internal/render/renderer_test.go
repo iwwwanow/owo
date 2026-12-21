@@ -471,3 +471,12 @@ func TestRenderResourcePageVideo(t *testing.T) {
 		t.Errorf("video card should not use image resize URL\n%s", page)
 	}
 }
+
+func TestVideoSecureURL(t *testing.T) {
+	if got := videoSecureURL("https://example.test/v.mp4?static"); got != "https://example.test/v.mp4?static" {
+		t.Errorf("https VideoSecureURL = %q", got)
+	}
+	if got := videoSecureURL("http://example.test/v.mp4?static"); got != "" {
+		t.Errorf("http VideoSecureURL = %q, want empty", got)
+	}
+}

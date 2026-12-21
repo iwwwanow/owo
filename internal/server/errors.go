@@ -14,8 +14,15 @@ func (s *Server) renderErrorPage(w http.ResponseWriter, r *http.Request, status 
 		message = "Page not found."
 	}
 	page := site.ErrorPageData{
-		Header:     site.Header{Title: r.Host},
-		Page:       site.Page{Title: statusText},
+		Header: site.Header{Title: r.Host},
+		Page:   site.Page{Title: statusText},
+		SEO: site.SEO{
+			Title:       statusText,
+			Description: message,
+			SiteName:    r.Host,
+			Locale:      "ru_RU",
+			Noindex:     true,
+		},
 		StatusCode: status,
 		StatusText: statusText,
 		Message:    message,
