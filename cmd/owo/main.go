@@ -44,6 +44,16 @@ var (
 	notifyContext  = signal.NotifyContext
 )
 
+// @title           owo
+// @version         dev
+// @description     File-based portfolio web server HTTP API.
+// @description     The server renders HTML pages from files in PUBLIC_DIR; the same routes expose a JSON page-items API (?api), raw files (?static), image resizing, SEO routes (/robots.txt, /sitemap.xml) and token-protected admin routes (/backup, /cache/clear).
+// @BasePath        /
+// @schemes         http https
+// @securityDefinitions.apikey BearerAuth
+// @in              header
+// @name            Authorization
+// @description     Bearer token from the ADMIN_TOKEN environment variable: "Bearer <token>".
 func main() {
 	if err := run(); err != nil {
 		logger.Error("owo server failed", "error", err)

@@ -61,6 +61,15 @@ func allowGETOnly(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
+// handleRobots serves /robots.txt.
+//
+// @Summary  Serve robots.txt
+// @Description  Allows crawling and points to /sitemap.xml. Only GET and HEAD are allowed; other methods return 405.
+// @Tags     seo
+// @Produce  text/plain
+// @Success  200  {string}  string  "robots.txt contents"
+// @Failure  405  {string}  string  "method not allowed"
+// @Router   /robots.txt [get]
 func (s *Server) handleRobots(w http.ResponseWriter, r *http.Request) {
 	if !allowGETOnly(w, r) {
 		return
@@ -69,6 +78,15 @@ func (s *Server) handleRobots(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("User-agent: *\nAllow: /\nSitemap: " + s.baseURL(r) + "/sitemap.xml\n"))
 }
 
+// handleSitemap serves /sitemap.xml.
+//
+// @Summary  Serve sitemap.xml
+// @Description  Returns a sitemap of visible pages with transliterated URLs. Skips dot-hidden resources, does not recurse into directory symlinks, and caps output at 50000 URLs. Only GET and HEAD are allowed; other methods return 405.
+// @Tags     seo
+// @Produce  application/xml
+// @Success  200  {string}  string  "sitemap XML"
+// @Failure  405  {string}  string  "method not allowed"
+// @Router   /sitemap.xml [get]
 func (s *Server) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	if !allowGETOnly(w, r) {
 		return
