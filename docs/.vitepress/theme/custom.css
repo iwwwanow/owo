@@ -1,0 +1,9 @@
+.VPPage {
+  padding: 24px;
+}
+
+@media (min-width: 768px) {
+  .VPPage {
+    padding: 32px 48px 64px;
+  }
+}
