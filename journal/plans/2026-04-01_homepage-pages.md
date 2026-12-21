@@ -4,6 +4,8 @@ topics: [ui, homepage, design]
 ---
 # 2026-04-01 — Дизайн страниц (prompt-1)
 
+> Обновление 2026-12-21: пункт 9 мастер-плана `journal/plans/2026-12-19.master.owo-backlog-implementation.md` (homepage, Code, About и компоненты) пропущен агентом в текущем цикле по решению владельца — владелец делает сам позже, в конце цикла. Актуальная заметка по структуре главной: `journal/backlog/2026-12-21_homepage-structure.md`.
+
 > Источник: `.claude/prompts/prompt-1.html` — Figma-экспорт. Три экрана 1920×1080px.
 
 ---
