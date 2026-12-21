@@ -1,0 +1,92 @@
+name: Docs
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build docs
+    runs-on: ubuntu-latest
+    concurrency:
+      group: docs-build-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.3.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - name: Setup Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: "lts/*"
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate OpenAPI spec
+        run: ./scripts/generate-openapi.sh
+      - name: Check OpenAPI spec is up to date
+        run: git diff --exit-code -- docs/public/openapi.json
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build ./...
+      - name: Test
+        run: go test -race -coverprofile=coverage.out ./...
+      - name: Check coverage
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {print $NF}')
+          echo "total coverage: $total"
+          if [ "$total" != "100.0%" ]; then
+            echo "coverage must be 100.0%, got $total" >&2
+            exit 1
+          fi
+      - name: Set OpenAPI version from latest tag
+        run: |
+          tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          version="${tag#v}"
+          if [ -z "$version" ]; then
+            version="dev"
+          fi
+          jq --arg version "$version" '.info.version = $version' docs/public/openapi.json > openapi.versioned.json
+          mv openapi.versioned.json docs/public/openapi.json
+          echo "OpenAPI version: $version"
+      - name: Build docs
+        run: pnpm docs:build
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
