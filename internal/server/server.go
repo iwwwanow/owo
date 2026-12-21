@@ -121,6 +121,7 @@ func (s *Server) resolveRequestPath(requestPath string) (string, bool) {
 // @Param    width   query  int   false  "Target image width for resize (requires static)"
 // @Param    height  query  int   false  "Target image height for resize (requires static)"
 // @Success  200  {object}  apiPageItems  "Page items JSON when api is present; HTML page or raw/resized file otherwise"
+// @Failure  404  {object}  apiError      "JSON error when api is present; HTML 404 page otherwise"
 // @Failure  500  {string}  string        "Internal server error (HTML page for page render errors)"
 // @Router   / [get]
 func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {

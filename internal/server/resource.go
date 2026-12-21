@@ -13,7 +13,7 @@ import (
 // @Tags     pages
 // @Produce  html
 // @Produce  json
-// @Param    path    path   string  false  "Resource path relative to uploads (transliterated; nested segments allowed)"
+// @Param    path    path   string  true   "Resource path relative to uploads (transliterated; nested segments allowed)"
 // @Param    api     query  bool    false  "Return page items JSON (presence flag)"
 // @Param    static  query  bool    false  "Serve the raw file instead of the rendered page (presence flag)"
 // @Param    width   query  int     false  "Target image width for resize (requires static)"

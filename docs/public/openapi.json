@@ -56,6 +56,12 @@
                             "$ref": "#/definitions/server.apiPageItems"
                         }
                     },
+                    "404": {
+                        "description": "JSON error when api is present; HTML 404 page otherwise",
+                        "schema": {
+                            "$ref": "#/definitions/server.apiError"
+                        }
+                    },
                     "500": {
                         "description": "Internal server error (HTML page for page render errors)",
                         "schema": {
@@ -282,7 +288,8 @@
                         "type": "string",
                         "description": "Resource path relative to uploads (transliterated; nested segments allowed)",
                         "name": "path",
-                        "in": "path"
+                        "in": "path",
+                        "required": true
                     },
                     {
                         "type": "boolean",
