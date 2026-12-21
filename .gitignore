@@ -1,5 +1,7 @@
 /src/data/*
 **/dist
+docs/.vitepress/cache
+docs/.vitepress/dist
 todo.md
 /secrets/
 bundle*
