@@ -32,6 +32,10 @@ docker build -t owo .
 docker-compose -f docker-compose.image.yml up
 ```
 
+## Documentation
+
+User documentation lives in `docs/` (VitePress, English) and is published at https://iwwwanow.github.io/owo/. Build with `pnpm docs:build`, preview with `pnpm docs:preview`. The HTTP API is described by swag annotations in Go; `./scripts/generate-openapi.sh` regenerates `docs/public/openapi.json`, and `internal/server/openapi_contract_test.go` enforces the contract.
+
 ## Architecture
 
 **owo** is a file-based portfolio web server written in Go. It reads a directory of uploaded files and renders them as a dynamic website.
