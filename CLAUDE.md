@@ -40,10 +40,10 @@ docker-compose -f docker-compose.image.yml up
 
 - **config** (`config.go`) — reads env once, applies defaults and validates values
 - **content** — `Resource`/`Kind`/`Meta`/`Static` model, file `Store`, uploads root config (`config.json`/`config.yaml`/`config.yml`, `hide-items`, nested `header.extend-content`/`footer.extend-content`), classification, `.meta`, symlink alias validation (`filepath.EvalSymlinks` inside `PUBLIC_DIR`), transliteration and safe path resolution
-- **site** — page model and `Service` through its `Reader` port
-- **render** — parses templates once from `TEMPLATES_DIR`, converts markdown to HTML, renders pages
+- **site** — page model and `Service` through its `Reader` port; builds separate SEO fields (`SEO`: title/description, canonical, site name/locale, `og:image`/`og:video` URLs, JSON-LD) without changing the `?api` page fields
+- **render** — parses templates once from `TEMPLATES_DIR`, converts markdown to HTML, renders pages and head metadata (`title/description`, canonical, OG/Twitter, JSON-LD, `noindex` on errors)
 - **imagecache** — image resize, disk cache, semaphore, `Clear` and periodic `RunCleanup`
-- **server** — HTTP routing, handlers, Content-Type, backup, cache clear and `slog` logging; missing page resources and traversal return HTML 404 in the shared layout, render errors and panics return generic HTML 500 (plain-text fallback if the error template fails), while static, `?static`, resize and admin routes keep plain responses; `?static`/resize reject symlinks resolving outside `PUBLIC_DIR`; backup skips invalid/external symlinks and directory symlinks; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore`, 404 JSON, `?static` wins over `?api`)
+- **server** — HTTP routing, handlers, Content-Type, backup, cache clear and `slog` logging; missing page resources and traversal return HTML 404 in the shared layout, render errors and panics return generic HTML 500 (plain-text fallback if the error template fails), while static, `?static`, resize and admin routes keep plain responses; `?static`/resize reject symlinks resolving outside `PUBLIC_DIR`; backup skips invalid/external symlinks and directory symlinks; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore`, 404 JSON, `?static` wins over `?api`); `GET /robots.txt` and `GET /sitemap.xml` are reserved routes generated from uploads (visible transliterated URLs, no `.`-hidden, no directory-symlink recursion); base URL comes from `PUBLIC_URL`/`SITE_URL` or request `Host` + `X-Forwarded-Proto`/TLS
 - **cmd/owo/main.go** — config loading, component wiring, `http.Server` timeouts and graceful shutdown
 
 ### Data flow
@@ -82,6 +82,7 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `STATIC_DIR` | `/var/www/owo/static` | Path to application static files |
 | `CACHE_DIR` | `/var/www/owo/cache` | Path to image resize cache |
 | `TEMPLATES_DIR` | `/var/www/owo/templates` | Path to page templates |
+| `PUBLIC_URL` | — | Public base URL for canonical/OG URLs, `robots.txt` and `sitemap.xml` (falls back to `SITE_URL`, then request host/scheme) |
 | `TZ` | `Europe/Moscow` | Timezone |
 | `ADMIN_TOKEN` | — | Bearer token for `GET /backup` and `POST /cache/clear`; routes return `404` when unset |
 | `BACKUP_MAX_BYTES` | `1073741824` | Maximum uncompressed uploads size for `/backup` (`413` above) |

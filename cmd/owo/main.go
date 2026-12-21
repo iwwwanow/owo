@@ -70,6 +70,7 @@ func run() error {
 		renderer,
 		imageCache,
 		cfg.StaticDir,
+		cfg.PublicURL,
 		cfg.AdminToken,
 		cfg.BackupMaxBytes,
 		cfg.BackupMaxFiles,

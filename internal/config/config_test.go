@@ -40,6 +40,7 @@ func TestLoadOverrides(t *testing.T) {
 		"STATIC_DIR":             "/srv/static",
 		"CACHE_DIR":              "/srv/cache",
 		"TEMPLATES_DIR":          "web/templates",
+		"PUBLIC_URL":             "https://iwwwanow.ru",
 		"ADMIN_TOKEN":            "secret-token",
 		"BACKUP_MAX_BYTES":       "1048576",
 		"BACKUP_MAX_FILES":       "42",
@@ -55,6 +56,7 @@ func TestLoadOverrides(t *testing.T) {
 		StaticDir:            "/srv/static",
 		CacheDir:             "/srv/cache",
 		TemplatesDir:         "web/templates",
+		PublicURL:            "https://iwwwanow.ru",
 		AdminToken:           "secret-token",
 		BackupMaxBytes:       1048576,
 		BackupMaxFiles:       42,
@@ -113,5 +115,42 @@ func TestLoadCacheCleanupIntervalValidation(t *testing.T) {
 				t.Errorf("CacheCleanupInterval = %v, want %v", cfg.CacheCleanupInterval, tc.want)
 			}
 		})
+	}
+}
+
+func TestLoadPublicURLFallback(t *testing.T) {
+	cfg, err := Load(envMap(map[string]string{"SITE_URL": "https://site.example"}))
+	if err != nil {
+		t.Fatalf("Load error: %v", err)
+	}
+	if cfg.PublicURL != "https://site.example" {
+		t.Errorf("PublicURL = %q, want SITE_URL fallback", cfg.PublicURL)
+	}
+	cfg, err = Load(envMap(map[string]string{
+		"PUBLIC_URL": "https://public.example",
+		"SITE_URL":   "https://site.example",
+	}))
+	if err != nil {
+		t.Fatalf("Load error: %v", err)
+	}
+	if cfg.PublicURL != "https://public.example" {
+		t.Errorf("PublicURL = %q, want PUBLIC_URL priority", cfg.PublicURL)
+	}
+}
+
+func TestLoadPublicURLValidation(t *testing.T) {
+	for _, key := range []string{"PUBLIC_URL", "SITE_URL"} {
+		for _, raw := range []string{"iwwwanow.ru", "ftp://example.org", "://bad"} {
+			if _, err := Load(envMap(map[string]string{key: raw})); err == nil {
+				t.Fatalf("Load(%s=%q) expected validation error", key, raw)
+			}
+		}
+	}
+	cfg, err := Load(envMap(map[string]string{"PUBLIC_URL": "http://localhost:3000"}))
+	if err != nil {
+		t.Fatalf("Load(http PUBLIC_URL) error: %v", err)
+	}
+	if cfg.PublicURL != "http://localhost:3000" {
+		t.Errorf("PublicURL = %q", cfg.PublicURL)
 	}
 }

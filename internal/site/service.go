@@ -32,6 +32,7 @@ func (s *Service) ResourcePage(resourcePath, hostName string, config Config) Pag
 	props := PageData{Config: config}
 	props.Header.Title = hostName
 	s.mapData(&props, resource, children)
+	props.SEO = s.buildSEO(resource, hostName, config)
 	return props
 }
 

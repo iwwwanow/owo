@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [seo, preview, meta, templates, ai-agents]
 ---
 # 2026-12-21 — SEO и превью
@@ -8,13 +8,13 @@ topics: [seo, preview, meta, templates, ai-agents]
 
 ## Порядок работ
 
-1. [ ] Зафиксировать согласованные требования и открытые вопросы (см. «Решения» и «Открытые вопросы»: базовые head-теги/OG/Twitter, canonical, JSON-LD, robots/sitemap, семантический HTML; llms.txt/Markdown-альтернативы отложены) — план обновлён до кода.
-2. [ ] Создать ветку от свежего `master` — `git fetch origin && git switch -c feat/seo-preview origin/master`; приёмка: ветка от актуального `origin/master`.
-3. [ ] Реализовать head-метаданные и превью (title/description/canonical/og/twitter, абсолютные URL, og:image из обложки, og:video для видео) — правки контента/модели/рендера/сервера и шаблона; приёмка: HTML страниц содержит теги, `?api` не сломан.
-4. [ ] Реализовать машиночитаемые слои (JSON-LD, robots/sitemap, семантический HTML) — отдельными коммитами/шагами; приёмка: каждый слой проверен тестами или smoke, разметка валидируется.
-5. [ ] Покрыть изменения тестами и smoke, проверить превью в Telegram и валидаторах — `gofmt -l cmd internal` (пусто), `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...` (100.0% statements), smoke образа; приёмка: всё зелёное, превью в Telegram и валидаторах проверено.
-6. [ ] Обновить документацию и журнал — README/CLAUDE, дневник и заметки в журнале; приёмка: диффы соответствуют коду.
-7. [ ] Провести ревью диффа, влить ветку в `master` merge-ом и запушить — `code-reviewer`, merge `--no-ff`, push; приёмка: CI зелёный, рабочее дерево чистое.
+1. [x] Зафиксировать согласованные требования и открытые вопросы (см. «Решения» и «Открытые вопросы»: базовые head-теги/OG/Twitter, canonical, JSON-LD, robots/sitemap, семантический HTML; llms.txt/Markdown-альтернативы отложены) — план обновлён до кода.
+2. [x] Создать ветку от свежего `master` — `git fetch origin && git switch -c feat/seo-preview origin/master`; приёмка: ветка от актуального `origin/master`.
+3. [x] Реализовать head-метаданные и превью (title/description/canonical/og/twitter, абсолютные URL, og:image из обложки, og:video для видео) — правки контента/модели/рендера/сервера и шаблона; приёмка: HTML страниц содержит теги, `?api` не сломан.
+4. [x] Реализовать машиночитаемые слои (JSON-LD, robots/sitemap, семантический HTML) — отдельными коммитами/шагами; приёмка: каждый слой проверен тестами или smoke, разметка валидируется.
+5. [x] Покрыть изменения тестами и smoke, проверить превью в Telegram и валидаторах — `gofmt -l cmd internal` (пусто), `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...` (100.0% statements), smoke образа; приёмка: всё зелёное, превью в Telegram и валидаторах проверено.
+6. [x] Обновить документацию и журнал — README/CLAUDE, дневник и заметки в журнале; приёмка: диффы соответствуют коду.
+7. [x] Провести ревью диффа, влить ветку в `master` merge-ом и запушить — `code-reviewer`, merge `--no-ff`, push; приёмка: CI зелёный, рабочее дерево чистое.
 
 ## Цель и приёмка
 

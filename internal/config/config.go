@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -24,6 +25,7 @@ type Config struct {
 	StaticDir            string
 	CacheDir             string
 	TemplatesDir         string
+	PublicURL            string
 	AdminToken           string
 	BackupMaxBytes       int64
 	BackupMaxFiles       int64
@@ -50,12 +52,21 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 
+	publicURL := getenv("PUBLIC_URL")
+	if publicURL == "" {
+		publicURL = getenv("SITE_URL")
+	}
+	if publicURL != "" && !strings.HasPrefix(publicURL, "http://") && !strings.HasPrefix(publicURL, "https://") {
+		return Config{}, fmt.Errorf("invalid PUBLIC_URL/SITE_URL %q: must start with http:// or https://", publicURL)
+	}
+
 	return Config{
 		Port:                 port,
 		PublicDir:            valueOrDefault(getenv("PUBLIC_DIR"), DefaultPublicDir),
 		StaticDir:            valueOrDefault(getenv("STATIC_DIR"), DefaultStaticDir),
 		CacheDir:             valueOrDefault(getenv("CACHE_DIR"), DefaultCacheDir),
 		TemplatesDir:         valueOrDefault(getenv("TEMPLATES_DIR"), DefaultTemplatesDir),
+		PublicURL:            publicURL,
 		AdminToken:           getenv("ADMIN_TOKEN"),
 		BackupMaxBytes:       maxBytes,
 		BackupMaxFiles:       maxFiles,

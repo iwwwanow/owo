@@ -50,11 +50,27 @@ type Config struct {
 	HideItems           bool
 	HeaderExtendContent bool
 	FooterExtendContent bool
+	BaseURL             string
+}
+
+type SEO struct {
+	Title        string
+	Description  string
+	CanonicalURL string
+	SiteName     string
+	Locale       string
+	ImageURL     string
+	ImageAlt     string
+	VideoURL     string
+	VideoType    string
+	Noindex      bool
+	JSONLD       string
 }
 
 type PageData struct {
 	Header           Header
 	Page             Page
+	SEO              SEO
 	Config           Config
 	Footer           Extension
 	Resource         Resource
@@ -67,6 +83,7 @@ type PageData struct {
 type ErrorPageData struct {
 	Header     Header
 	Page       Page
+	SEO        SEO
 	StatusCode int
 	StatusText string
 	Message    string

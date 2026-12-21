@@ -46,6 +46,7 @@ docker run -d \
 | `STATIC_DIR` | `/var/www/owo/static` | Path to application static files |
 | `CACHE_DIR` | `/var/www/owo/cache` | Path to image resize cache |
 | `TEMPLATES_DIR` | `/var/www/owo/templates` | Path to page templates |
+| `PUBLIC_URL` | — | Public base URL for canonical/OG URLs, `robots.txt` and `sitemap.xml` (for example `https://iwwwanow.ru`); falls back to `SITE_URL`, then to the request `Host` and `X-Forwarded-Proto`/TLS |
 | `TZ` | `Europe/Moscow` | Timezone |
 | `ADMIN_TOKEN` | — | Bearer token for `GET /backup` and `POST /cache/clear`; routes return `404` when unset |
 | `BACKUP_MAX_BYTES` | `1073741824` | Maximum uncompressed uploads size for `/backup`; larger returns `413` |
@@ -118,6 +119,8 @@ Only the kebab-case keys `hide-items`, `header.extend-content`, and `footer.exte
 | `GET /{path}?static&width=W` | Serve resized image (preserves aspect ratio) |
 | `GET /{path}?static&height=H` | Serve resized image (preserves aspect ratio) |
 | `GET /{path}?static&width=W&height=H` | Serve resized image (exact dimensions) |
+| `GET /robots.txt` | Allow crawling and point to `/sitemap.xml` |
+| `GET /sitemap.xml` | Sitemap of visible pages using transliterated URLs |
 | `GET /backup` | Download zip archive of all uploads (Bearer `ADMIN_TOKEN`; only one at a time, `429`) |
 | `POST /cache/clear` | Clear and recreate image resize cache (Bearer `ADMIN_TOKEN`, `204`) |
 
@@ -177,7 +180,7 @@ Each directory can override its page layout and behavior via a `.meta/` subfolde
 
 | File | Description |
 |---|---|
-| `index.md` | Markdown description injected above the file grid |
+| `index.md` | Markdown description injected above the file grid; also the source of the directory's meta description excerpt |
 | `index.html` | Raw HTML injected into the page (iframe) |
 | `index.css` | Custom CSS loaded for this directory's page |
 | `index.js` | Custom JS loaded for this directory's page (deferred) |
@@ -188,6 +191,12 @@ Each directory can override its page layout and behavior via a `.meta/` subfolde
 Scripts, styles, and header/footer content are injected only on the directory's own page, not on parent or error pages; header/footer inheritance is not supported yet. Header/footer `.md` files are rendered like Markdown, `.html` files are embedded inline as trusted raw HTML without sanitizing, and when both exist `.md` is rendered first. Separate header/footer CSS/JS files do not exist — use `index.css` / `index.js`.
 
 Inside `index.js`, card links are available as `a[href$=".mp4"]`, `a[href$=".png"]` etc. — append `?static` to the href to get the raw file URL.
+
+## SEO and link previews
+
+HTML pages include `<title>`, a meta description (directories use a plain-text excerpt of `.meta/index.md`), `link rel="canonical"`, Open Graph and Twitter Card tags, JSON-LD (`WebSite` plus `CreativeWork`/`VisualArtwork` for the resource), and `og:video` for video resources/video covers. Raster covers are exposed as a 1200×630 `og:image` through the existing resize endpoint; GIF/WebP covers keep the original URL without resize dimensions. Error pages return `noindex` and omit OG/JSON-LD.
+
+`/robots.txt` allows crawling and references `/sitemap.xml`; the sitemap lists visible transliterated URLs, skips `.`-hidden resources, and does not recurse into directory symlinks. Both root paths are reserved routes and shadow same-named files in `uploads` (like `backup`). Canonical and OG URLs use `PUBLIC_URL`/`SITE_URL` when set, otherwise the request host and `X-Forwarded-Proto`/TLS. `llms.txt` and Markdown alternates are not implemented.
 
 ## Development
 

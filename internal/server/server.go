@@ -20,6 +20,7 @@ type Server struct {
 	renderer       *render.Renderer
 	cache          *imagecache.Cache
 	staticDir      string
+	publicURL      string
 	adminToken     string
 	backupMaxBytes int64
 	backupMaxFiles int64
@@ -33,6 +34,7 @@ func New(
 	renderer *render.Renderer,
 	cache *imagecache.Cache,
 	staticDir string,
+	publicURL string,
 	adminToken string,
 	backupMaxBytes int64,
 	backupMaxFiles int64,
@@ -50,6 +52,7 @@ func New(
 		renderer:       renderer,
 		cache:          cache,
 		staticDir:      staticDir,
+		publicURL:      publicURL,
 		adminToken:     adminToken,
 		backupMaxBytes: backupMaxBytes,
 		backupMaxFiles: backupMaxFiles,
@@ -108,6 +111,12 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 	requestPath := strings.TrimPrefix(r.URL.Path, "/")
 
 	switch requestPath {
+	case "robots.txt":
+		s.handleRobots(w, r)
+		return
+	case "sitemap.xml":
+		s.handleSitemap(w, r)
+		return
 	case "backup":
 		s.handleAdminRoute(w, r, http.MethodGet, s.handleBackup)
 		return
