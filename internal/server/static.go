@@ -47,7 +47,7 @@ func (s *Server) safeStaticPath(staticDir, requestPath string) (string, bool) {
 // handleStatic serves static application files and raw uploads.
 //
 // @Summary  Serve a static file
-// @Description  Serves application static files from STATIC_DIR without a page render. Symlinks resolving outside the static root are rejected with 404.
+// @Description  Serves application static files from STATIC_DIR without a page render. Symlinks resolving outside the static root are rejected with 404. Only GET is documented; the handler does not reject other methods.
 // @Tags     static
 // @Produce  text/css
 // @Produce  application/javascript

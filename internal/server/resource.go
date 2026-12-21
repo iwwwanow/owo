@@ -9,7 +9,7 @@ import (
 // handleResource serves GET /{path} (including / for the uploads root).
 //
 // @Summary  Render a page, page items JSON or a raw file
-// @Description  Renders the owo HTML page for the resource at path. When the api query parameter is present, returns the page metadata and resource groups as JSON. When the static query parameter is present, serves the raw file from uploads instead (static takes precedence over api). With static plus width and/or height, images are resized (images only; video requests return the original file). The empty path is the uploads root (/).
+// @Description  Renders the owo HTML page for the resource at path. When the api query parameter is present, returns the page metadata and resource groups as JSON. When the static query parameter is present, serves the raw file from uploads instead (static takes precedence over api). With static plus width and/or height, images are resized (images only; video requests return the original file). The empty path is the uploads root (/). The path may contain nested segments (shown without slashes in this path template); only GET is documented, and the handler does not reject other methods.
 // @Tags     pages
 // @Produce  html
 // @Produce  json

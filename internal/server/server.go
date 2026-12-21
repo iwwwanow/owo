@@ -112,7 +112,7 @@ func (s *Server) resolveRequestPath(requestPath string) (string, bool) {
 // root URL explicitly.
 //
 // @Summary  Render the uploads root page
-// @Description  Same handler as GET /{path} with the empty path: renders the uploads root HTML page, page items JSON with api, or the raw/resized file with static.
+// @Description  Same handler as GET /{path} with the empty path: renders the uploads root HTML page, page items JSON with api, or the raw/resized file with static. Only GET is documented; the handler does not reject other methods.
 // @Tags     pages
 // @Produce  html
 // @Produce  json

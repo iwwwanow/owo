@@ -14,7 +14,7 @@
     "paths": {
         "/": {
             "get": {
-                "description": "Same handler as GET /{path} with the empty path: renders the uploads root HTML page, page items JSON with api, or the raw/resized file with static.",
+                "description": "Same handler as GET /{path} with the empty path: renders the uploads root HTML page, page items JSON with api, or the raw/resized file with static. Only GET is documented; the handler does not reject other methods.",
                 "produces": [
                     "text/html",
                     "application/json"
@@ -232,7 +232,7 @@
         },
         "/static/{path}": {
             "get": {
-                "description": "Serves application static files from STATIC_DIR without a page render. Symlinks resolving outside the static root are rejected with 404.",
+                "description": "Serves application static files from STATIC_DIR without a page render. Symlinks resolving outside the static root are rejected with 404. Only GET is documented; the handler does not reject other methods.",
                 "produces": [
                     "text/css",
                     "application/javascript",
@@ -274,7 +274,7 @@
         },
         "/{path}": {
             "get": {
-                "description": "Renders the owo HTML page for the resource at path. When the api query parameter is present, returns the page metadata and resource groups as JSON. When the static query parameter is present, serves the raw file from uploads instead (static takes precedence over api). With static plus width and/or height, images are resized (images only; video requests return the original file). The empty path is the uploads root (/).",
+                "description": "Renders the owo HTML page for the resource at path. When the api query parameter is present, returns the page metadata and resource groups as JSON. When the static query parameter is present, serves the raw file from uploads instead (static takes precedence over api). With static plus width and/or height, images are resized (images only; video requests return the original file). The empty path is the uploads root (/). The path may contain nested segments (shown without slashes in this path template); only GET is documented, and the handler does not reject other methods.",
                 "produces": [
                     "text/html",
                     "application/json"

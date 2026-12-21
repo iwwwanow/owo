@@ -429,6 +429,18 @@ func TestOpenAPIContractHTMLErrorsAndSEORoutes(t *testing.T) {
 		t.Fatalf("missing page Content-Type = %q, want text/html", ct)
 	}
 
+	rec = performContractRequest(s, httptest.NewRequest(http.MethodGet, "/static/style.css", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("static file status = %d, want 200", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "text/css" {
+		t.Fatalf("static file Content-Type = %q, want text/css", ct)
+	}
+	rec = performContractRequest(s, httptest.NewRequest(http.MethodGet, "/static/missing.css", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing static file status = %d, want 404", rec.Code)
+	}
+
 	for _, route := range []string{"/robots.txt", "/sitemap.xml"} {
 		rec := performContractRequest(s, httptest.NewRequest(http.MethodGet, route, nil))
 		if rec.Code != http.StatusOK {
@@ -501,9 +513,20 @@ func TestOpenAPIContractAdminRoutes(t *testing.T) {
 		}
 	})
 
+	t.Run("backup", func(t *testing.T) {
+		rec := performContractRequest(s, authorizedRequest(http.MethodGet, "/backup"))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /backup status = %d, want 200", rec.Code)
+		}
+		if ct := rec.Header().Get("Content-Type"); ct != "application/zip" {
+			t.Fatalf("GET /backup Content-Type = %q, want application/zip", ct)
+		}
+	})
+
 	t.Run("backup too large", func(t *testing.T) {
+		original := s.backupMaxFiles
 		s.backupMaxFiles = 0
-		defer func() { s.backupMaxFiles = 10000 }()
+		defer func() { s.backupMaxFiles = original }()
 
 		rec := performContractRequest(s, authorizedRequest(http.MethodGet, "/backup"))
 		if rec.Code != http.StatusRequestEntityTooLarge {
@@ -512,8 +535,9 @@ func TestOpenAPIContractAdminRoutes(t *testing.T) {
 	})
 
 	t.Run("token unset", func(t *testing.T) {
+		original := s.adminToken
 		s.adminToken = ""
-		defer func() { s.adminToken = testAdminToken }()
+		defer func() { s.adminToken = original }()
 
 		if rec := performContractRequest(s, httptest.NewRequest(http.MethodGet, "/backup", nil)); rec.Code != http.StatusNotFound {
 			t.Fatalf("GET /backup with unset token status = %d, want 404", rec.Code)
