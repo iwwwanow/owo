@@ -106,6 +106,23 @@ func (s *Server) resolveRequestPath(requestPath string) (string, bool) {
 	return resolved, true
 }
 
+// processRequest dispatches all owo routes.
+//
+// The root page route is documented separately from /{path} so tools see the
+// root URL explicitly.
+//
+// @Summary  Render the uploads root page
+// @Description  Same handler as GET /{path} with the empty path: renders the uploads root HTML page, page items JSON with api, or the raw/resized file with static.
+// @Tags     pages
+// @Produce  html
+// @Produce  json
+// @Param    api     query  bool  false  "Return page items JSON (presence flag)"
+// @Param    static  query  bool  false  "Serve a raw file from uploads root (presence flag)"
+// @Param    width   query  int   false  "Target image width for resize (requires static)"
+// @Param    height  query  int   false  "Target image height for resize (requires static)"
+// @Success  200  {object}  apiPageItems  "Page items JSON when api is present; HTML page or raw/resized file otherwise"
+// @Failure  500  {string}  string        "Internal server error (HTML page for page render errors)"
+// @Router   / [get]
 func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 	hostName := r.Host
 	requestPath := strings.TrimPrefix(r.URL.Path, "/")

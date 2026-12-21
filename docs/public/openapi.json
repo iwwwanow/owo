@@ -1,0 +1,457 @@
+{
+    "schemes": [
+        "http",
+        "https"
+    ],
+    "swagger": "2.0",
+    "info": {
+        "description": "File-based portfolio web server HTTP API.\nThe server renders HTML pages from files in PUBLIC_DIR; the same routes expose a JSON page-items API (?api), raw files (?static), image resizing, SEO routes (/robots.txt, /sitemap.xml) and token-protected admin routes (/backup, /cache/clear).",
+        "title": "owo",
+        "contact": {},
+        "version": "dev"
+    },
+    "basePath": "/",
+    "paths": {
+        "/": {
+            "get": {
+                "description": "Same handler as GET /{path} with the empty path: renders the uploads root HTML page, page items JSON with api, or the raw/resized file with static.",
+                "produces": [
+                    "text/html",
+                    "application/json"
+                ],
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Render the uploads root page",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Return page items JSON (presence flag)",
+                        "name": "api",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Serve a raw file from uploads root (presence flag)",
+                        "name": "static",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Target image width for resize (requires static)",
+                        "name": "width",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Target image height for resize (requires static)",
+                        "name": "height",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Page items JSON when api is present; HTML page or raw/resized file otherwise",
+                        "schema": {
+                            "$ref": "#/definitions/server.apiPageItems"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error (HTML page for page render errors)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/backup": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Downloads a zip archive of all files in uploads. Only one backup runs at a time; a concurrent request returns 429. Invalid or external symlinks are skipped and directory symlinks are not recursed into. Requires Authorization: Bearer \u003cADMIN_TOKEN\u003e; returns 404 when ADMIN_TOKEN is unset.",
+                "produces": [
+                    "application/zip"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Download a backup archive",
+                "responses": {
+                    "200": {
+                        "description": "Zip archive (owo-backup-YYYYMMDD-HHMMSS.zip)",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "not found (ADMIN_TOKEN is unset)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "405": {
+                        "description": "method not allowed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "413": {
+                        "description": "backup exceeds BACKUP_MAX_BYTES or BACKUP_MAX_FILES",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "429": {
+                        "description": "another backup is already running",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "backup failed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/cache/clear": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Clears and recreates the image resize cache directory. Requires Authorization: Bearer \u003cADMIN_TOKEN\u003e; returns 404 when ADMIN_TOKEN is unset.",
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Clear the image cache",
+                "responses": {
+                    "204": {
+                        "description": "cache cleared",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "not found (ADMIN_TOKEN is unset)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "405": {
+                        "description": "method not allowed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "cache clear failed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/robots.txt": {
+            "get": {
+                "description": "Allows crawling and points to /sitemap.xml. Only GET and HEAD are allowed; other methods return 405.",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "seo"
+                ],
+                "summary": "Serve robots.txt",
+                "responses": {
+                    "200": {
+                        "description": "robots.txt contents",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "405": {
+                        "description": "method not allowed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/sitemap.xml": {
+            "get": {
+                "description": "Returns a sitemap of visible pages with transliterated URLs. Skips dot-hidden resources, does not recurse into directory symlinks, and caps output at 50000 URLs. Only GET and HEAD are allowed; other methods return 405.",
+                "produces": [
+                    "application/xml"
+                ],
+                "tags": [
+                    "seo"
+                ],
+                "summary": "Serve sitemap.xml",
+                "responses": {
+                    "200": {
+                        "description": "sitemap XML",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "405": {
+                        "description": "method not allowed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/static/{path}": {
+            "get": {
+                "description": "Serves application static files from STATIC_DIR without a page render. Symlinks resolving outside the static root are rejected with 404.",
+                "produces": [
+                    "text/css",
+                    "application/javascript",
+                    "image/png",
+                    "image/jpeg",
+                    "image/svg+xml",
+                    "video/mp4",
+                    "video/webm",
+                    "video/quicktime"
+                ],
+                "tags": [
+                    "static"
+                ],
+                "summary": "Serve a static file",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Static file path under /static/",
+                        "name": "path",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Static file",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/{path}": {
+            "get": {
+                "description": "Renders the owo HTML page for the resource at path. When the api query parameter is present, returns the page metadata and resource groups as JSON. When the static query parameter is present, serves the raw file from uploads instead (static takes precedence over api). With static plus width and/or height, images are resized (images only; video requests return the original file). The empty path is the uploads root (/).",
+                "produces": [
+                    "text/html",
+                    "application/json"
+                ],
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Render a page, page items JSON or a raw file",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Resource path relative to uploads (transliterated; nested segments allowed)",
+                        "name": "path",
+                        "in": "path"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Return page items JSON (presence flag)",
+                        "name": "api",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Serve the raw file instead of the rendered page (presence flag)",
+                        "name": "static",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Target image width for resize (requires static)",
+                        "name": "width",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Target image height for resize (requires static)",
+                        "name": "height",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Page items JSON when api is present; HTML page or raw/resized file otherwise",
+                        "schema": {
+                            "$ref": "#/definitions/server.apiPageItems"
+                        }
+                    },
+                    "404": {
+                        "description": "JSON error when api is present; HTML 404 page otherwise",
+                        "schema": {
+                            "$ref": "#/definitions/server.apiError"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error (HTML page for page render errors)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "server.apiError": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                }
+            }
+        },
+        "server.apiItem": {
+            "type": "object",
+            "properties": {
+                "badge": {
+                    "type": "string"
+                },
+                "cover": {
+                    "type": "string"
+                },
+                "coverIsVideo": {
+                    "type": "boolean"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "dividerBefore": {
+                    "type": "boolean"
+                },
+                "expanded": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isDir": {
+                    "type": "boolean"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "server.apiPage": {
+            "type": "object",
+            "properties": {
+                "cover": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "server.apiPageItems": {
+            "type": "object",
+            "properties": {
+                "demotedResources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/server.apiItem"
+                    }
+                },
+                "hiddenResources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/server.apiItem"
+                    }
+                },
+                "page": {
+                    "$ref": "#/definitions/server.apiPage"
+                },
+                "resources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/server.apiItem"
+                    }
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/server.apiSection"
+                    }
+                }
+            }
+        },
+        "server.apiSection": {
+            "type": "object",
+            "properties": {
+                "demoted": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/server.apiItem"
+                    }
+                },
+                "label": {
+                    "type": "string"
+                },
+                "resources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/server.apiItem"
+                    }
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "Bearer token from the ADMIN_TOKEN environment variable: \"Bearer \u003ctoken\u003e\".",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
+    }
+}
