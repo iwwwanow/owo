@@ -132,7 +132,7 @@ func TestMainWiring(t *testing.T) {
 		}
 
 		rec := httptest.NewRecorder()
-		captured.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/probe.css", nil))
+		captured.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/assets/probe.css", nil))
 		if rec.Code != http.StatusOK || rec.Body.String() != "probe" {
 			t.Errorf("static wiring = %d %q", rec.Code, rec.Body.String())
 		}

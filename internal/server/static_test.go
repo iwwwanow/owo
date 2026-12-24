@@ -89,15 +89,15 @@ func TestStaticAndUploadRoutes(t *testing.T) {
 			path string
 			want string
 		}{
-			{"/static/style.css", "text/css"},
-			{"/static/app.js", "application/javascript"},
-			{"/static/img.png", "image/png"},
-			{"/static/img.jpg", "image/jpeg"},
-			{"/static/img.jpeg", "image/jpeg"},
-			{"/static/icon.svg", "image/svg+xml"},
-			{"/static/video.mp4", "video/mp4"},
-			{"/static/clip.webm", "video/webm"},
-			{"/static/movie.mov", "video/quicktime"},
+			{"/assets/style.css", "text/css"},
+			{"/assets/app.js", "application/javascript"},
+			{"/assets/img.png", "image/png"},
+			{"/assets/img.jpg", "image/jpeg"},
+			{"/assets/img.jpeg", "image/jpeg"},
+			{"/assets/icon.svg", "image/svg+xml"},
+			{"/assets/video.mp4", "video/mp4"},
+			{"/assets/clip.webm", "video/webm"},
+			{"/assets/movie.mov", "video/quicktime"},
 		}
 		for _, tc := range cases {
 			rec := httptest.NewRecorder()
@@ -111,20 +111,20 @@ func TestStaticAndUploadRoutes(t *testing.T) {
 		}
 
 		rec := httptest.NewRecorder()
-		process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/data.bin", nil))
+		process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/assets/data.bin", nil))
 		if rec.Code != http.StatusOK || rec.Body.String() != "bin" {
 			t.Fatalf("default static = %d %q", rec.Code, rec.Body.String())
 		}
 
 		rec = httptest.NewRecorder()
-		process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/nope.css", nil))
+		process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/assets/nope.css", nil))
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("missing static status = %d, want 404", rec.Code)
 		}
 	})
 
 	t.Run("static traversal rejected", func(t *testing.T) {
-		for _, path := range []string{"/static/../secret.css", "/static//etc/passwd"} {
+		for _, path := range []string{"/assets/../secret.css", "/assets//etc/passwd"} {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.URL.Path = path
 			rec := httptest.NewRecorder()
