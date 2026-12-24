@@ -20,12 +20,14 @@ WORK="$(mktemp -d)"
 SUFFIX="$$-$RANDOM"
 C_A="owo-smoke-a-$SUFFIX"
 C_B="owo-smoke-b-$SUFFIX"
+C_C="owo-smoke-c-$SUFFIX"
 
 cleanup() {
     status=$?
     set +e
     docker rm -f "$C_A" >/dev/null 2>&1
     docker rm -f "$C_B" >/dev/null 2>&1
+    docker rm -f "$C_C" >/dev/null 2>&1
     if [ -d "$WORK" ]; then
         docker run --rm --entrypoint sh -v "$WORK:/work" "$IMAGE" -c 'rm -rf /work/*' >/dev/null 2>&1
         rm -rf "$WORK"
@@ -94,8 +96,8 @@ check_no_zombies() {
 }
 
 make_known_hosts() {
-    local port="$1" out="$2"
-    printf '[127.0.0.1]:%s %s\n' "$port" "$(awk '{print $1 " " $2}' "$WORK/host_keys/ssh_host_rsa_key.pub")" > "$out"
+    local port="$1" out="$2" pub="${3:-$WORK/host_keys/ssh_host_rsa_key.pub}"
+    printf '[127.0.0.1]:%s %s\n' "$port" "$(awk '{print $1 " " $2}' "$pub")" > "$out"
 }
 
 run_sftp() {
@@ -273,19 +275,20 @@ EXIT_A="$(docker inspect -f '{{.State.ExitCode}}' "$C_A")"
 docker rm "$C_A" >/dev/null
 ok "container A stopped gracefully"
 
-# Container B: host keys mounted like in docker-compose.image.yml.
+# Container B: host keys mounted like in docker-compose.image.yml, SSH_PORT override.
 docker run -d --name "$C_B" \
+    -e SSH_PORT=2222 \
     -v "$WORK/uploads:/var/www/owo/uploads" \
     -v "$WORK/cache:/var/www/owo/cache" \
     -v "$WORK/authorized_keys:/root/.ssh/authorized_keys" \
     -v "$WORK/host_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key" \
     -v "$WORK/host_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub" \
     -p 127.0.0.1::8080 \
-    -p 127.0.0.1::22 \
+    -p 127.0.0.1::2222 \
     "$IMAGE" >/dev/null
 
 HTTP_B="$(host_port "$C_B" 8080/tcp)"
-SSH_B="$(host_port "$C_B" 22/tcp)"
+SSH_B="$(host_port "$C_B" 2222/tcp)"
 
 wait_http "$HTTP_B" || fail "HTTP did not start in container B"
 wait_ssh "$SSH_B" || fail "SSH did not start in container B"
@@ -307,5 +310,45 @@ EXIT_B="$(docker inspect -f '{{.State.ExitCode}}' "$C_B")"
 [ "$EXIT_B" = "0" ] || fail "container B exited with code $EXIT_B (not a graceful stop)"
 docker rm "$C_B" >/dev/null
 ok "container B stopped gracefully"
+
+# Container C: read-only sshd_config with Port 2222 (production layout) and custom PUBLIC_DIR.
+mkdir -p "$WORK/alt_uploads" "$WORK/host_keys_c"
+sed -e 's/^Port 22$/Port 2222/' \
+    -e 's|^ForceCommand.*|ForceCommand internal-sftp -d /stale/uploads|' \
+    "$ROOT/configs/sshd_config" > "$WORK/sshd_config_ro"
+chmod 444 "$WORK/sshd_config_ro"
+docker run -d --name "$C_C" \
+    -e PUBLIC_DIR=/srv/owo-alt \
+    -v "$WORK/uploads:/var/www/owo/uploads" \
+    -v "$WORK/alt_uploads:/srv/owo-alt" \
+    -v "$WORK/authorized_keys:/root/.ssh/authorized_keys" \
+    -v "$WORK/sshd_config_ro:/etc/ssh/sshd_config:ro" \
+    -p 127.0.0.1::8080 \
+    -p 127.0.0.1::2222 \
+    "$IMAGE" >/dev/null
+
+HTTP_C="$(host_port "$C_C" 8080/tcp)"
+SSH_C="$(host_port "$C_C" 2222/tcp)"
+wait_http "$HTTP_C" || fail "HTTP did not start in container C"
+wait_ssh "$SSH_C" || fail "SSH on Port 2222 did not start with read-only sshd_config"
+docker exec "$C_C" grep -q '^ForceCommand internal-sftp -d /srv/owo-alt$' /tmp/owo_sshd_config \
+    || fail "rendered ForceCommand does not use PUBLIC_DIR"
+docker exec "$C_C" grep -q '^ForceCommand internal-sftp -d /stale/uploads$' /etc/ssh/sshd_config \
+    || fail "source sshd_config was modified"
+docker cp "$C_C:/etc/ssh/ssh_host_rsa_key.pub" "$WORK/host_keys_c/ssh_host_rsa_key.pub" >/dev/null
+KNOWN_C="$WORK/known_hosts_c"
+make_known_hosts "$SSH_C" "$KNOWN_C" "$WORK/host_keys_c/ssh_host_rsa_key.pub"
+printf 'put %s custom-root.txt\n' "$WORK/upload.txt" > "$WORK/sftp_c_batch"
+run_sftp "$SSH_C" "$KNOWN_C" "$WORK/sftp_c_batch" || fail "sftp failed in container C"
+cmp -s "$WORK/upload.txt" "$WORK/alt_uploads/custom-root.txt" \
+    || fail "SFTP root did not follow PUBLIC_DIR in container C"
+[ ! -e "$WORK/uploads/custom-root.txt" ] || fail "container C wrote outside PUBLIC_DIR"
+ok "read-only sshd_config on Port 2222 and PUBLIC_DIR SFTP root passed"
+
+docker stop -t 10 "$C_C" >/dev/null || fail "docker stop failed for container C"
+EXIT_C="$(docker inspect -f '{{.State.ExitCode}}' "$C_C")"
+[ "$EXIT_C" = "0" ] || fail "container C exited with code $EXIT_C (not a graceful stop)"
+docker rm "$C_C" >/dev/null
+ok "container C stopped gracefully"
 
 echo "container smoke passed"
