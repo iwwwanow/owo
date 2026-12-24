@@ -311,8 +311,12 @@ EXIT_B="$(docker inspect -f '{{.State.ExitCode}}' "$C_B")"
 docker rm "$C_B" >/dev/null
 ok "container B stopped gracefully"
 
-# Container C: read-only sshd_config with Port 2222 (production layout) and custom PUBLIC_DIR.
-mkdir -p "$WORK/alt_uploads" "$WORK/host_keys_c"
+# Container C: read-only sshd_config with Port 2222 (production layout),
+# custom PUBLIC_DIR and host keys from an existing ./owo/ssh_keys installation.
+mkdir -p "$WORK/alt_uploads" "$WORK/legacy_owo/ssh_keys"
+ssh-keygen -q -t rsa -b 4096 -N "" -f "$WORK/legacy_owo/ssh_keys/ssh_host_rsa_key"
+chmod 600 "$WORK/legacy_owo/ssh_keys/ssh_host_rsa_key"
+chmod 644 "$WORK/legacy_owo/ssh_keys/ssh_host_rsa_key.pub"
 sed -e 's/^Port 22$/Port 2222/' \
     -e 's|^ForceCommand.*|ForceCommand internal-sftp -d /stale/uploads|' \
     "$ROOT/configs/sshd_config" > "$WORK/sshd_config_ro"
@@ -322,6 +326,8 @@ docker run -d --name "$C_C" \
     -v "$WORK/uploads:/var/www/owo/uploads" \
     -v "$WORK/alt_uploads:/srv/owo-alt" \
     -v "$WORK/authorized_keys:/root/.ssh/authorized_keys" \
+    -v "$WORK/legacy_owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key" \
+    -v "$WORK/legacy_owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub" \
     -v "$WORK/sshd_config_ro:/etc/ssh/sshd_config:ro" \
     -p 127.0.0.1::8080 \
     -p 127.0.0.1::2222 \
@@ -335,15 +341,17 @@ docker exec "$C_C" grep -q '^ForceCommand internal-sftp -d /srv/owo-alt$' /tmp/o
     || fail "rendered ForceCommand does not use PUBLIC_DIR"
 docker exec "$C_C" grep -q '^ForceCommand internal-sftp -d /stale/uploads$' /etc/ssh/sshd_config \
     || fail "source sshd_config was modified"
-docker cp "$C_C:/etc/ssh/ssh_host_rsa_key.pub" "$WORK/host_keys_c/ssh_host_rsa_key.pub" >/dev/null
+LEGACY_FP="$(awk '{print $2}' "$WORK/legacy_owo/ssh_keys/ssh_host_rsa_key.pub")"
+SERVED_C="$(ssh-keyscan -T 5 -p "$SSH_C" -t rsa 127.0.0.1 2>/dev/null | awk '$2 == "ssh-rsa" {print $3; exit}')"
+[ "$SERVED_C" = "$LEGACY_FP" ] || fail "container C did not use the existing ./owo host key"
 KNOWN_C="$WORK/known_hosts_c"
-make_known_hosts "$SSH_C" "$KNOWN_C" "$WORK/host_keys_c/ssh_host_rsa_key.pub"
+make_known_hosts "$SSH_C" "$KNOWN_C" "$WORK/legacy_owo/ssh_keys/ssh_host_rsa_key.pub"
 printf 'put %s custom-root.txt\n' "$WORK/upload.txt" > "$WORK/sftp_c_batch"
 run_sftp "$SSH_C" "$KNOWN_C" "$WORK/sftp_c_batch" || fail "sftp failed in container C"
 cmp -s "$WORK/upload.txt" "$WORK/alt_uploads/custom-root.txt" \
     || fail "SFTP root did not follow PUBLIC_DIR in container C"
 [ ! -e "$WORK/uploads/custom-root.txt" ] || fail "container C wrote outside PUBLIC_DIR"
-ok "read-only sshd_config on Port 2222 and PUBLIC_DIR SFTP root passed"
+ok "read-only sshd_config on Port 2222, PUBLIC_DIR SFTP root and existing ./owo host key passed"
 
 docker stop -t 10 "$C_C" >/dev/null || fail "docker stop failed for container C"
 EXIT_C="$(docker inspect -f '{{.State.ExitCode}}' "$C_C")"
