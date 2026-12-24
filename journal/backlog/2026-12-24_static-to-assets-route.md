@@ -1,0 +1,7 @@
+---
+status: done
+topics: [static, assets, routes]
+---
+# 2026-12-24 — итог: маршрут /static/ переименован в /assets/
+
+Публичный маршрут ресурсов приложения переименован с `/static/{path}` на `/assets/{path}` без алиаса и редиректа; `?static`, `STATIC_DIR`, `web/static/` и подмодуль не менялись. Обновлены диспетчер, шаблоны/CSS, swag-аннотации и регенерированный `docs/public/openapi.json`, тесты, smoke и документация репозитория; все проверки зелёные (`gofmt`/`vet`/`build`, `go test -race -coverprofile=coverage.out ./...` 100.0% total, сборка образа + `scripts/smoke-container.sh`, ручная проверка URL, CI Docs и Release зелёные на master `611b7b02`, тег `v2.12.0`). Ограничение: владелец исключил проверку uploads на прод-инстансах (проверен только локальный `test/uploads`, без верхнеуровневых `assets`/`static`), поэтому если в прод-uploads есть такие каталоги, `/assets/` перекрывает их содержимое, а `/static/` становится доступным; кэшированные открытые страницы теряют стили до перезагрузки, внешние старые ссылки возвращают 404. Блокирующих открытых пунктов нет; опциональные продолжения: проверка prod-uploads перед деплоем, README подмодуля `web/static/uiu` до сих пор упоминает старый URL (отдельный репозиторий), решение о редиректе внешних ссылок. Источники: план `journal/plans/2026-12-21_static-to-assets-route.md`, запуск `journal/runs/2026-12-24_static-to-assets-route.md`, пункт 22 мастер-плана `journal/plans/2026-12-19.master.owo-backlog-implementation.md`, исходная backlog-заметка `journal/backlog/2026-12-21_static-to-assets-route.md`.
