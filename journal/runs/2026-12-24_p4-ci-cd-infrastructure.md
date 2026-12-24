@@ -24,7 +24,7 @@ deadline: 2026-12-25T01:53:36+03:00
 ## Шаги плана
 
 1. [x] Открытые решения зафиксированы, план/ссылка в мастер-плане закоммичены
-2. [ ] Задача 1: доработка SSH в образе (`feat/p4-ssh-config`)
+2. [x] Задача 1: доработка SSH в образе (`feat/p4-ssh-config`)
 3. [ ] Задача 2: сохранение host keys (`feat/p4-host-keys`)
 4. [ ] Задача 3: uploads backup / bind-mounts (`feat/p4-named-volumes`)
 5. [ ] Задача 4: CLI-установщик `curl | sh` (`feat/p4-installer`)
@@ -35,3 +35,4 @@ deadline: 2026-12-25T01:53:36+03:00
 ## Прогресс
 
 - 2026-12-24T19:57+03:00 — шаг 1 плана подтверждён (решения и план уже закоммичены ранее, шаг отмечен `[x]`); запуск и границы согласованы владельцем.
+- 2026-12-24T20:10+03:00 — задача 1 (SSH): entrypoint рендерит `/tmp/owo_sshd_config` из `/etc/ssh/sshd_config` с `ForceCommand internal-sftp -d "$PUBLIC_DIR"` и заменой `Port` при заданном `SSH_PORT`; compose использует `${SSH_HOST_PORT:-2222}:${SSH_PORT:-22}`; smoke проверяет дефолт, `SSH_PORT=2222` и read-only `sshd_config` с Port 2222 + кастомным `PUBLIC_DIR`. Проверки зелёные: gofmt/vet/build, тесты 100.0%, `docker build`, `scripts/smoke-container.sh owo`, `docker compose config`.
