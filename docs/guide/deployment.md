@@ -21,7 +21,35 @@ The image sets default environment values:
 | `TEMPLATES_DIR` | `/var/www/owo/templates` |
 | `TZ` | `Europe/Moscow` |
 
+The container entrypoint also reads:
+
+| Variable | Default | Description |
+|---|---|---|
+| `SSH_PORT` | `22` (from `configs/sshd_config`) | Port `sshd` listens on inside the container. When set, the entrypoint replaces `Port` in the runtime sshd config. |
+| `PUBLIC_DIR` | `/var/www/owo/uploads` | Also rendered into the runtime `ForceCommand internal-sftp -d "$PUBLIC_DIR"` SFTP root. |
+
+The entrypoint renders `/tmp/owo_sshd_config` from `/etc/ssh/sshd_config` and starts `sshd -f` with it; `/etc/ssh/sshd_config` itself is never modified, so a read-only config mount works (for example a production config with `Port 2222`).
+
 The container exposes ports `8080` (HTTP) and `22` (SSH). Styles come from the [`iwwwanow/uiu`](https://github.com/iwwwanow/uiu) submodule at `web/static/uiu`; initialize it after cloning (`git submodule update --init`) before building.
+
+## Installer
+
+`scripts/install.sh` is a POSIX `sh` installer for a clean directory. Run it as root (or with write access to `./owo` and Docker):
+
+```sh
+curl -sSL https://raw.githubusercontent.com/iwwwanow/owo/master/scripts/install.sh | sh -s -- 'YOUR_SSH_PUBLIC_KEY'
+```
+
+It creates `./owo/uploads`, `./owo/cache`, `./owo/authorized_keys`, `./owo/ssh_keys/ssh_host_rsa_key[.pub]` and a managed `./docker-compose.yml`, then runs `docker compose pull` and `docker compose up -d`. `./owo/authorized_keys` is appended with deduplication (existing keys are kept); keys are taken from positional arguments (key strings or files), `SSH_PUBLIC_KEY`/`SSH_PUBLIC_KEY_FILE`, an existing `./owo/authorized_keys`, `/root/.ssh/authorized_keys` of the host, `~/.ssh/*.pub` or a `/dev/tty` prompt. The RSA host key is generated once (4096 bits) and kept on update.
+
+Options and environment:
+
+- `update` — alias for an idempotent rerun (pull + recreate the container, keeping uploads, keys and fingerprint);
+- `--version TAG`/`OWO_VERSION` — image tag (default `latest`, or pin a release);
+- `OWO_IMAGE` — image repository (default `ghcr.io/iwwwanow/owo`), `OWO_SKIP_PULL=1` skips the pull (local image);
+- `HTTP_HOST_PORT` (default `8080`) and `SSH_HOST_PORT` (default `2222`) — published host ports; `SSH_PORT` (default `22`) — container SSH port.
+
+Existing `./owo` directories created by the old `owo-init.sh` are migrated in place without changing the host key fingerprint or uploads. A non-managed `docker-compose.yml` is never overwritten.
 
 ## Production compose
 
@@ -39,13 +67,14 @@ services:
       - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
     ports:
       - "8080:8080"
-      - "2222:22"
+      - "${SSH_HOST_PORT:-2222}:${SSH_PORT:-22}"
     environment:
       - PORT=8080
       - TZ=Europe/Moscow
+      - SSH_PORT=${SSH_PORT:-22}
 ```
 
-The script `scripts/docker-compose-image.sh` starts it. Host keys are mounted from `./owo/ssh_keys/` so the SSH fingerprint stays stable across container recreation; if no host keys are mounted, the entrypoint generates them on startup.
+The script `scripts/docker-compose-image.sh` starts it. The compose file uses bind mounts (`./owo/uploads`, `./owo/cache`, `./owo/ssh_keys`), so `docker compose down` without `-v` keeps uploads, authorized keys and host keys. Host keys are mounted from `./owo/ssh_keys/` so the SSH fingerprint stays stable across container recreation; if no host keys are mounted, the entrypoint generates them on startup.
 
 ## Admin endpoints
 
