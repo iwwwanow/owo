@@ -21,10 +21,16 @@ SUFFIX="$$-$RANDOM"
 C_A="owo-smoke-a-$SUFFIX"
 C_B="owo-smoke-b-$SUFFIX"
 C_C="owo-smoke-c-$SUFFIX"
+COMPOSE_PROJECT="owo-smoke-$SUFFIX"
+COMPOSE_DIR="$WORK/compose"
+COMPOSE_FILE="$COMPOSE_DIR/compose.yml"
 
 cleanup() {
     status=$?
     set +e
+    if [ -f "$COMPOSE_FILE" ]; then
+        docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" down -v --remove-orphans >/dev/null 2>&1
+    fi
     docker rm -f "$C_A" >/dev/null 2>&1
     docker rm -f "$C_B" >/dev/null 2>&1
     docker rm -f "$C_C" >/dev/null 2>&1
@@ -358,5 +364,54 @@ EXIT_C="$(docker inspect -f '{{.State.ExitCode}}' "$C_C")"
 [ "$EXIT_C" = "0" ] || fail "container C exited with code $EXIT_C (not a graceful stop)"
 docker rm "$C_C" >/dev/null
 ok "container C stopped gracefully"
+
+# Compose bind-mount persistence: docker compose down (without -v) keeps data.
+mkdir -p "$COMPOSE_DIR/owo/uploads" "$COMPOSE_DIR/owo/cache" "$COMPOSE_DIR/owo/ssh_keys"
+cp "$WORK/client_key.pub" "$COMPOSE_DIR/owo/authorized_keys"
+chmod 600 "$COMPOSE_DIR/owo/authorized_keys"
+ssh-keygen -q -t rsa -b 4096 -N "" -f "$COMPOSE_DIR/owo/ssh_keys/ssh_host_rsa_key"
+chmod 600 "$COMPOSE_DIR/owo/ssh_keys/ssh_host_rsa_key"
+chmod 644 "$COMPOSE_DIR/owo/ssh_keys/ssh_host_rsa_key.pub"
+cat > "$COMPOSE_FILE" <<EOF
+services:
+  owo:
+    image: "$IMAGE"
+    volumes:
+      - ./owo/uploads:/var/www/owo/uploads
+      - ./owo/cache:/var/www/owo/cache
+      - ./owo/authorized_keys:/root/.ssh/authorized_keys
+      - ./owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
+      - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1
+      - target: 22
+        host_ip: 127.0.0.1
+EOF
+docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" up -d >/dev/null
+COMPOSE_HTTP="$(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" port owo 8080 | sed 's/.*://')"
+COMPOSE_SSH="$(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" port owo 22 | sed 's/.*://')"
+wait_http "$COMPOSE_HTTP" || fail "HTTP did not start in compose project"
+wait_ssh "$COMPOSE_SSH" || fail "SSH did not start in compose project"
+make_known_hosts "$COMPOSE_SSH" "$WORK/known_hosts_compose" "$COMPOSE_DIR/owo/ssh_keys/ssh_host_rsa_key.pub"
+printf 'put %s compose-persist.txt\n' "$WORK/upload.txt" > "$WORK/sftp_compose_batch"
+run_sftp "$COMPOSE_SSH" "$WORK/known_hosts_compose" "$WORK/sftp_compose_batch" || fail "sftp put failed in compose project"
+cmp -s "$WORK/upload.txt" "$COMPOSE_DIR/owo/uploads/compose-persist.txt" || fail "compose upload missing on host"
+docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" down >/dev/null || fail "docker compose down failed"
+[ -f "$COMPOSE_DIR/owo/uploads/compose-persist.txt" ] || fail "docker compose down removed uploads bind mount data"
+[ -f "$COMPOSE_DIR/owo/ssh_keys/ssh_host_rsa_key" ] || fail "docker compose down removed host key"
+docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" up -d >/dev/null
+COMPOSE_HTTP="$(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" port owo 8080 | sed 's/.*://')"
+COMPOSE_SSH="$(docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" port owo 22 | sed 's/.*://')"
+wait_http "$COMPOSE_HTTP" || fail "HTTP did not recover after compose down/up"
+wait_ssh "$COMPOSE_SSH" || fail "SSH did not recover after compose down/up"
+curl -fsS "http://127.0.0.1:$COMPOSE_HTTP/compose-persist.txt?static" -o "$WORK/compose-download.txt" || fail "persisted upload not served over HTTP"
+cmp -s "$WORK/upload.txt" "$WORK/compose-download.txt" || fail "persisted upload differs after compose down/up"
+make_known_hosts "$COMPOSE_SSH" "$WORK/known_hosts_compose" "$COMPOSE_DIR/owo/ssh_keys/ssh_host_rsa_key.pub"
+printf 'get compose-persist.txt %s\n' "$WORK/compose-download-sftp.txt" > "$WORK/sftp_compose_get_batch"
+run_sftp "$COMPOSE_SSH" "$WORK/known_hosts_compose" "$WORK/sftp_compose_get_batch" || fail "sftp get failed after compose down/up"
+cmp -s "$WORK/upload.txt" "$WORK/compose-download-sftp.txt" || fail "persisted upload differs over SFTP after compose down/up"
+docker compose -p "$COMPOSE_PROJECT" -f "$COMPOSE_FILE" down >/dev/null || fail "final docker compose down failed"
+ok "compose bind-mount persistence across down/up passed"
 
 echo "container smoke passed"
