@@ -1,10 +1,11 @@
 ---
-status: open
+status: done
 topics: [ci-cd, infrastructure, installer, ssh, backup]
 ---
 # 2026-12-22 — P4: CI/CD и инфраструктура (актуальные задачи)
 
 Мастер-план: journal/plans/2026-12-19.master.owo-backlog-implementation.md (пункт 12)
+Итог: journal/backlog/2026-12-24_p4-ci-cd-infrastructure.md; дневник: journal/diary/2026-12-24_p4-ci-cd-infrastructure.md; запуск: journal/runs/2026-12-24_p4-ci-cd-infrastructure.md
 
 ## Порядок работ
 
@@ -15,7 +16,7 @@ topics: [ci-cd, infrastructure, installer, ssh, backup]
 5. [x] Задача 4: CLI-установщик `curl | sh` — заменить `scripts/owo-init.sh` полноценным установщиком `scripts/install.sh` (POSIX sh; структура, authorized_keys, host keys, compose, pull образа, запуск, идемпотентное обновление); источник SSH-ключа и SSH-правки — по решениям 2026-12-23; приёмка: чистая установка по curl, идемпотентный повторный запуск/обновление, smoke зелёный.
 6. [x] Проверки: `gofmt -l cmd internal`, `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...` (100% statements), сборка образа и `scripts/smoke-container.sh`; приёмка: всё зелёное.
 7. [x] Документация: обновить `docs/guide/getting-started.md`, `docs/guide/configuration.md`, `docs/guide/deployment.md`, `docs/guide/infrastructure.md`, `CLAUDE.md` под новый install/SSH/host keys/bind-mounts; приёмка: документация соответствует поведению.
-8. [ ] Ревью, merge и push каждой задачи; обновить журнал/backlog/мастер-план; приёмка: CI зелёный, `git status` чистый.
+8. [x] Ревью, merge и push каждой задачи; обновить журнал/backlog/мастер-план; приёмка: CI зелёный, `git status` чистый.
 
 ## Цель и приёмка
 
