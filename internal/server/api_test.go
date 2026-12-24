@@ -404,12 +404,12 @@ func TestPageItemsAPIErrorsAndPriority(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/style.css?api", nil))
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/assets/style.css?api", nil))
 	if rec.Code != http.StatusOK || rec.Body.String() != "css" {
-		t.Errorf("GET /static/style.css?api = %d %q", rec.Code, rec.Body.String())
+		t.Errorf("GET /assets/style.css?api = %d %q", rec.Code, rec.Body.String())
 	}
 	if ct := rec.Header().Get("Content-Type"); ct != "text/css" {
-		t.Errorf("GET /static/style.css?api Content-Type = %q", ct)
+		t.Errorf("GET /assets/style.css?api Content-Type = %q", ct)
 	}
 
 	rec = httptest.NewRecorder()

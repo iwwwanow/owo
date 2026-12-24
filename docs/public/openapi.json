@@ -71,6 +71,48 @@
                 }
             }
         },
+        "/assets/{path}": {
+            "get": {
+                "description": "Serves application static files from STATIC_DIR under /assets/ without a page render. Symlinks resolving outside the static root are rejected with 404. Only GET is documented; the handler does not reject other methods.",
+                "produces": [
+                    "text/css",
+                    "application/javascript",
+                    "image/png",
+                    "image/jpeg",
+                    "image/svg+xml",
+                    "video/mp4",
+                    "video/webm",
+                    "video/quicktime"
+                ],
+                "tags": [
+                    "static"
+                ],
+                "summary": "Serve a static file",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Static file path under /assets/",
+                        "name": "path",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Static file",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "404": {
+                        "description": "not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/backup": {
             "get": {
                 "security": [
@@ -223,48 +265,6 @@
                     },
                     "405": {
                         "description": "method not allowed",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            }
-        },
-        "/static/{path}": {
-            "get": {
-                "description": "Serves application static files from STATIC_DIR without a page render. Symlinks resolving outside the static root are rejected with 404. Only GET is documented; the handler does not reject other methods.",
-                "produces": [
-                    "text/css",
-                    "application/javascript",
-                    "image/png",
-                    "image/jpeg",
-                    "image/svg+xml",
-                    "video/mp4",
-                    "video/webm",
-                    "video/quicktime"
-                ],
-                "tags": [
-                    "static"
-                ],
-                "summary": "Serve a static file",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Static file path under /static/",
-                        "name": "path",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Static file",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "404": {
-                        "description": "not found",
                         "schema": {
                             "type": "string"
                         }

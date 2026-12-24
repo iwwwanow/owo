@@ -67,7 +67,7 @@ Name prefixes work only as the first character: `.` hides, `!` pins/expands (`ca
 
 ### Styles (`web/static/`)
 
-Styles come from the `web/static/uiu` submodule (`iwwwanow/uiu`, pinned to a release tag); `web/static/css/index.css` only imports `/static/uiu/owo.css`. Initialize the submodule after cloning with `git submodule update --init`. For local `uiu` edits, create gitignored `docker-compose.override.yml` mounting `../iwwwanow_uiu:/var/www/owo/static/uiu` into the `air` service (see README).
+Styles come from the `web/static/uiu` submodule (`iwwwanow/uiu`, pinned to a release tag); `web/static/css/index.css` only imports `/assets/uiu/owo.css`. Initialize the submodule after cloning with `git submodule update --init`. For local `uiu` edits, create gitignored `docker-compose.override.yml` mounting `../iwwwanow_uiu:/var/www/owo/static/uiu` into the `air` service (see README).
 
 ### Templates (`web/templates/`)
 

@@ -1,6 +1,6 @@
 # Styling and customization
 
-Each folder can have its own `.meta/index.css`, loaded only for that folder's page. Use it for page-specific styles; global styles live in the [`iwwwanow/uiu`](https://github.com/iwwwanow/uiu) design system included as `web/static/uiu/owo.css` and imported by `/static/css/index.css`.
+Each folder can have its own `.meta/index.css`, loaded only for that folder's page. Use it for page-specific styles; global styles live in the [`iwwwanow/uiu`](https://github.com/iwwwanow/uiu) design system included as `web/static/uiu/owo.css` and imported by `/assets/css/index.css`.
 
 ```text
 uploads/

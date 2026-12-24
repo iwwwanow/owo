@@ -47,7 +47,7 @@ func (s *Server) safeStaticPath(staticDir, requestPath string) (string, bool) {
 // handleStatic serves static application files and raw uploads.
 //
 // @Summary  Serve a static file
-// @Description  Serves application static files from STATIC_DIR without a page render. Symlinks resolving outside the static root are rejected with 404. Only GET is documented; the handler does not reject other methods.
+// @Description  Serves application static files from STATIC_DIR under /assets/ without a page render. Symlinks resolving outside the static root are rejected with 404. Only GET is documented; the handler does not reject other methods.
 // @Tags     static
 // @Produce  text/css
 // @Produce  application/javascript
@@ -57,10 +57,10 @@ func (s *Server) safeStaticPath(staticDir, requestPath string) (string, bool) {
 // @Produce  video/mp4
 // @Produce  video/webm
 // @Produce  video/quicktime
-// @Param    path  path  string  true  "Static file path under /static/"
+// @Param    path  path  string  true  "Static file path under /assets/"
 // @Success  200   {file}  file     "Static file"
 // @Failure  404   {string}  string  "not found"
-// @Router   /static/{path} [get]
+// @Router   /assets/{path} [get]
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request, staticDir, requestPath string) {
 	realPath, ok := s.safeStaticPath(staticDir, requestPath)
 	if !ok {

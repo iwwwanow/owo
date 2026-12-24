@@ -56,7 +56,7 @@ var contractRoutes = []contractRoute{
 		responses: []string{"200", "404", "500"},
 	},
 	{
-		path:   "/static/{path}",
+		path:   "/assets/{path}",
 		method: http.MethodGet,
 		params: []contractParam{
 			{name: "path", in: "path", typ: "string"},
@@ -429,14 +429,14 @@ func TestOpenAPIContractHTMLErrorsAndSEORoutes(t *testing.T) {
 		t.Fatalf("missing page Content-Type = %q, want text/html", ct)
 	}
 
-	rec = performContractRequest(s, httptest.NewRequest(http.MethodGet, "/static/style.css", nil))
+	rec = performContractRequest(s, httptest.NewRequest(http.MethodGet, "/assets/style.css", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("static file status = %d, want 200", rec.Code)
 	}
 	if ct := rec.Header().Get("Content-Type"); ct != "text/css" {
 		t.Fatalf("static file Content-Type = %q, want text/css", ct)
 	}
-	rec = performContractRequest(s, httptest.NewRequest(http.MethodGet, "/static/missing.css", nil))
+	rec = performContractRequest(s, httptest.NewRequest(http.MethodGet, "/assets/missing.css", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("missing static file status = %d, want 404", rec.Code)
 	}

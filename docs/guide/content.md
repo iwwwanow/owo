@@ -74,4 +74,4 @@ HTML pages include `<title>`, a meta description (directories use a plain-text e
 
 ## Errors
 
-Missing resources and invalid paths on the page route return `404 Not Found` as an HTML page in the site layout (the requested path is shown escaped). Page render errors and recovered panics return a generic `500 Internal Server Error` HTML page without internal error details; details are logged. If the error page template itself cannot be rendered, the response falls back to plain-text `500 internal server error`. `/static/*`, `?static`, resize and admin routes keep their existing plain responses.
+Missing resources and invalid paths on the page route return `404 Not Found` as an HTML page in the site layout (the requested path is shown escaped). Page render errors and recovered panics return a generic `500 Internal Server Error` HTML page without internal error details; details are logged. If the error page template itself cannot be rendered, the response falls back to plain-text `500 internal server error`. `/assets/*`, `?static`, resize and admin routes keep their existing plain responses.
