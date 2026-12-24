@@ -25,7 +25,7 @@ deadline: 2026-12-25T01:53:36+03:00
 
 1. [x] Открытые решения зафиксированы, план/ссылка в мастер-плане закоммичены
 2. [x] Задача 1: доработка SSH в образе (`feat/p4-ssh-config`)
-3. [ ] Задача 2: сохранение host keys (`feat/p4-host-keys`)
+3. [x] Задача 2: сохранение host keys (`feat/p4-host-keys`)
 4. [ ] Задача 3: uploads backup / bind-mounts (`feat/p4-named-volumes`)
 5. [ ] Задача 4: CLI-установщик `curl | sh` (`feat/p4-installer`)
 6. [ ] Проверки: gofmt, vet, build, тесты 100%, образ, smoke
@@ -36,3 +36,4 @@ deadline: 2026-12-25T01:53:36+03:00
 
 - 2026-12-24T19:57+03:00 — шаг 1 плана подтверждён (решения и план уже закоммичены ранее, шаг отмечен `[x]`); запуск и границы согласованы владельцем.
 - 2026-12-24T20:10+03:00 — задача 1 (SSH): entrypoint рендерит `/tmp/owo_sshd_config` из `/etc/ssh/sshd_config` с `ForceCommand internal-sftp -d "$PUBLIC_DIR"` и заменой `Port` при заданном `SSH_PORT`; compose использует `${SSH_HOST_PORT:-2222}:${SSH_PORT:-22}`; smoke проверяет дефолт, `SSH_PORT=2222` и read-only `sshd_config` с Port 2222 + кастомным `PUBLIC_DIR`. Проверки зелёные: gofmt/vet/build, тесты 100.0%, `docker build`, `scripts/smoke-container.sh owo`, `docker compose config`.
+- 2026-12-24T20:15+03:00 — задача 2 (host keys): smoke проверяет совместимость с существующей установкой `./owo/ssh_keys` (RSA 4096, монтирование отдельных файлов) вместе с read-only `sshd_config` и кастомным `PUBLIC_DIR`; генерация при отсутствии ключей и сохранение fingerprint при пересоздании уже покрыты контейнерами A/B. `scripts/smoke-container.sh owo` зелёный.
