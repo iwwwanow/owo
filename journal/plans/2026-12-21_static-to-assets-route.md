@@ -123,3 +123,10 @@ topics: [static, assets, routes, templates, openapi]
 - Раунд 1: приняты блокер с предусловием влития `feat/documentation` в `master` (на `origin/master` нет OpenAPI-генератора, контрактного теста и VitePress-документации), уточнение семантики `api_test.go`, grep-паттерн smoke, HTML-404 на старом URL, риск коллизии uploads `assets`, коммит journal-файлов. Отклонено: «текущая ветка master» — факт неверен, исправлено на `feat/documentation`.
 - Раунд 2: приняты зеркальная коллизия uploads `static` и bare `/assets`, JSON-404 для `/static/…?api`, fallback при грязном дереве для `git switch`, порядок journal-коммита и post-merge `status: done`.
 - Вердикт: готов (2 раунда, блокеров нет).
+
+## Ревью 2026-12-24
+
+- Код-ревью `code-reviewer` (read-only, shell недоступен, проверка по файлам и инвентарю плана): блокеров и ошибок нет; аннотации, спека, тесты, шаблоны, CSS, smoke и документация согласованы, `?static` и защита путей не изменены.
+- Принято: добавлены негативные проверки 404 для старого `/static/css/index.css` в `internal/server/static_test.go` и `scripts/smoke-container.sh`.
+- Решение владельца 2026-12-24: проверка коллизий uploads на прод-инстансах не выполняется (только локальные `test/uploads`, верхнеуровневых `assets`/`static` нет); риск остаётся зафиксированным в дневнике и итогах запуска.
+- Вне scope: упоминания старого URL в README сабмодуля `web/static/uiu` (отдельный репозиторий).

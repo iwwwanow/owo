@@ -167,6 +167,8 @@ grep -q '/assets/uiu/owo.css' "$WORK/index.css" || fail "/assets/css/index.css d
 curl -fsS "http://127.0.0.1:$HTTP_A/assets/uiu/owo.css" -o "$WORK/owo.css" || fail "GET /assets/uiu/owo.css failed"
 [ -s "$WORK/owo.css" ] || fail "uiu owo.css is empty"
 grep -q -- '--WHITE' "$WORK/owo.css" || fail "uiu owo.css does not contain design tokens"
+OLD_STATIC_CODE="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$HTTP_A/static/css/index.css")"
+[ "$OLD_STATIC_CODE" = "404" ] || fail "GET /static/css/index.css = $OLD_STATIC_CODE, want 404"
 curl -fsS "http://127.0.0.1:$HTTP_A/with-header-footer" -o "$WORK/with-header-footer.html" || fail "GET /with-header-footer failed"
 grep -q 'smoke header <strong>md</strong>' "$WORK/with-header-footer.html" || fail "header markdown extension missing"
 grep -q '<span id="smoke-header-html">smoke header html</span>' "$WORK/with-header-footer.html" || fail "header html extension missing"

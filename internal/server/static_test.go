@@ -121,6 +121,12 @@ func TestStaticAndUploadRoutes(t *testing.T) {
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("missing static status = %d, want 404", rec.Code)
 		}
+
+		rec = httptest.NewRecorder()
+		process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/style.css", nil))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("old static route status = %d, want 404", rec.Code)
+		}
 	})
 
 	t.Run("static traversal rejected", func(t *testing.T) {
