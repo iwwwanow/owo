@@ -32,6 +32,12 @@ docker build -t owo .
 docker-compose -f docker-compose.image.yml up
 ```
 
+**Install/update (host):**
+```bash
+curl -sSL https://raw.githubusercontent.com/iwwwanow/owo/master/scripts/install.sh | sh -s -- 'YOUR_SSH_PUBLIC_KEY'
+```
+Creates `./owo/{uploads,cache,authorized_keys,ssh_keys}` and a managed `./docker-compose.yml`; rerun or pass `update` to pull and recreate without touching data or host keys (`OWO_VERSION`/`--version` pins the image).
+
 ## Documentation
 
 User documentation lives in `docs/` (VitePress, English) and is published at https://iwwwanow.github.io/owo/. Build with `pnpm docs:build`, preview with `pnpm docs:preview`. The HTTP API is described by swag annotations in Go; `./scripts/generate-openapi.sh` regenerates `docs/public/openapi.json`, and `internal/server/openapi_contract_test.go` enforces the contract.
@@ -93,6 +99,8 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `BACKUP_MAX_FILES` | `10000` | Maximum file count for `/backup` (`413` above) |
 | `CACHE_CLEANUP_INTERVAL` | `120h` | Interval for periodic full `imagecache` cleanup (Go duration); empty uses default, invalid or non-positive fails startup |
 
+The Docker entrypoint also reads `SSH_PORT` (runtime `Port` in `/tmp/owo_sshd_config`; default from `/etc/ssh/sshd_config`, `22`) and `PUBLIC_DIR` (rendered into `ForceCommand internal-sftp -d`). It starts `sshd -f /tmp/owo_sshd_config`, leaving `/etc/ssh/sshd_config` untouched; the entrypoint generates RSA host keys if missing and preserves mounted host keys. Compose and the installer use bind mounts for `./owo/uploads`, `./owo/cache`, `./owo/authorized_keys` and `./owo/ssh_keys/ssh_host_rsa_key[.pub]`.
+
 ### Deployment
 
-Push to `master` triggers GitHub Actions: Semantic Release → Docker multi-platform build → push to GHCR → Dokku deploy to production.
+Push to `master` triggers GitHub Actions: Semantic Release → Docker multi-platform build → push to GHCR → Dokku deploy to production. `scripts/install.sh` installs or updates a host installation and writes a managed `docker-compose.yml`.

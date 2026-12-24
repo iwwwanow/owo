@@ -6,20 +6,32 @@ The container runs OpenSSH with the configuration in `configs/sshd_config`:
 
 - public key authentication only (`PasswordAuthentication no`, `PubkeyAuthentication yes`);
 - `root` login is allowed with keys from `/root/.ssh/authorized_keys`;
-- `ForceCommand internal-sftp -d /var/www/owo/uploads` closes shell access and starts SFTP in the uploads directory;
+- the entrypoint renders `/tmp/owo_sshd_config` from `/etc/ssh/sshd_config` with `ForceCommand internal-sftp -d "$PUBLIC_DIR"` (default `/var/www/owo/uploads`) and starts `sshd -f` on it; the source config is not modified, so a read-only config mount with a custom `Port` works;
+- `SSH_PORT` overrides the runtime `Port` when set (default is the config value, `22`); the source config stays untouched;
 - the only SSH host key configured is RSA at `/etc/ssh/ssh_host_rsa_key`.
 
-`scripts/owo-init.sh 'YOUR_SSH_PUBLIC_KEY'` prepares the host side in `./owo/`:
+`scripts/install.sh` prepares the host side in `./owo/` and starts the service:
+
+```sh
+curl -sSL https://raw.githubusercontent.com/iwwwanow/owo/master/scripts/install.sh | sh -s -- 'YOUR_SSH_PUBLIC_KEY'
+```
+
+It creates the following layout and a managed `./docker-compose.yml`:
 
 ```text
 owo/
-├── uploads/              # uploads root
+├── uploads/              # uploads root (PUBLIC_DIR)
+├── cache/                # image resize cache
 ├── authorized_keys       # mounted to /root/.ssh/authorized_keys
 └── ssh_keys/
     └── ssh_host_rsa_key  # 4096-bit RSA host key (+ .pub)
 ```
 
-Mount `./owo/authorized_keys` into the container and publish port 22 (for example `-p 2222:22`). Mount the host key pair from `./owo/ssh_keys/` to keep the host fingerprint stable. If the container starts without `/etc/ssh/ssh_host_*_key`, the entrypoint runs `ssh-keygen -A`.
+Run the installer as root (or with write access to `./owo` and Docker). The container entrypoint runs as root and sets ownership of the mounted `/root/.ssh/authorized_keys`; without the needed permissions the installer stops with an ownership error. Re-running the installer (or passing `update`) pulls the image and recreates the container without touching `uploads`, `authorized_keys` or host keys. Existing `./owo` installs from the old `owo-init.sh` are reused in place with the same key layout.
+
+SSH public keys are appended with deduplication and never overwrite existing lines. Sources in order: positional key strings or key files, `SSH_PUBLIC_KEY` / `SSH_PUBLIC_KEY_FILE`, an existing `./owo/authorized_keys` (kept), `/root/.ssh/authorized_keys` of the host, `~/.ssh/*.pub`, and a `/dev/tty` prompt. The RSA host key is generated once if absent (and the entrypoint falls back to `ssh-keygen -A` if no host keys are mounted).
+
+Mount `./owo/authorized_keys` into the container and publish SSH. The generated compose and `docker-compose.image.yml` map host port `SSH_HOST_PORT` (default `2222`) to container port `SSH_PORT` (default `22`): `${SSH_HOST_PORT:-2222}:${SSH_PORT:-22}`. Mount the host key pair from `./owo/ssh_keys/` to keep the host fingerprint stable. If the container starts without `/etc/ssh/ssh_host_*_key`, the entrypoint runs `ssh-keygen -A`.
 
 ### Uploading files
 
@@ -40,8 +52,9 @@ Graphical SFTP clients often cannot create symlinks; use the SFTP CLI `symlink t
 `scripts/docker-entrypoint.sh` runs as the entrypoint under `tini`:
 
 - ensures `/root/.ssh` permissions and `600` on `authorized_keys` if present;
+- renders `/tmp/owo_sshd_config` from `/etc/ssh/sshd_config` with `ForceCommand internal-sftp -d "$PUBLIC_DIR"` and runtime `SSH_PORT`;
 - generates missing SSH host keys and fixes their permissions;
-- starts `/usr/sbin/sshd -D` and `/app/server`;
+- starts `/usr/sbin/sshd -D -f /tmp/owo_sshd_config` and `/app/server`;
 - restarts either process if it exits;
 - forwards `TERM`/`INT` to both processes with a graceful shutdown window.
 
@@ -59,6 +72,7 @@ The `release.yml` workflow runs on every push to `master`:
 
 - HTTP pages, static assets, SEO tags, image resize, `?api`, 404 layout and `robots.txt`/`sitemap.xml`;
 - Bearer protection and behavior of `/backup` and `/cache/clear`;
-- SFTP upload/download, symlink aliases, `.link` files, host key persistence;
+- SFTP upload/download, symlink aliases, `.link` files, host key persistence, `SSH_PORT` override, read-only `sshd_config` on `Port 2222` with a custom `PUBLIC_DIR`, and an existing `./owo` host key layout;
+- compose bind-mount persistence across `docker compose down`/`up`;
 - absence of zombie processes after repeated SFTP sessions and process restarts;
 - graceful container stop.

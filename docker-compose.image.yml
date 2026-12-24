@@ -14,3 +14,4 @@ services:
     environment:
       - PORT=8080
       - TZ=Europe/Moscow
+      - SSH_PORT=${SSH_PORT:-22}
