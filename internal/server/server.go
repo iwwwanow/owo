@@ -159,8 +159,8 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if strings.HasPrefix(requestPath, "static/") {
-		s.handleStatic(w, r, s.staticDir, strings.TrimPrefix(requestPath, "static/"))
+	if strings.HasPrefix(requestPath, "assets/") {
+		s.handleStatic(w, r, s.staticDir, strings.TrimPrefix(requestPath, "assets/"))
 		return
 	}
 
