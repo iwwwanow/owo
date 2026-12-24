@@ -1,0 +1,37 @@
+---
+topics: [p4, ci-cd, infrastructure, installer, ssh, run]
+status: running
+mode: force
+started_at: 2026-12-24T19:53:36+03:00
+deadline: 2026-12-25T01:53:36+03:00
+---
+# 2026-12-24 — запуск P4: CI/CD и инфраструктура
+
+Мастер-план: journal/plans/2026-12-19.master.owo-backlog-implementation.md (пункт 12)
+Активный план: journal/plans/2026-12-22_p4-ci-cd-infrastructure.md
+
+## Полномочия и границы
+
+- Согласовано владельцем 2026-12-24: все 4 задачи P4 (фазы 2–6 плана), режим force, ожидаемо 4 ч, лимит 6 ч (Europe/Moscow, дедлайн 2026-12-25T01:53:36+03:00).
+- Разрешено: записи в журнал (runs, планы, дневник, итоги), локальные тесты и проверки, изменение кода и конфигов owo, локальный Docker-стенд для smoke и проверки установщика, локальные коммиты, push в origin/master по плану (включая локальный docs-коммит 7a2e2664).
+- Запрещено/исключено: изменения в `iwwwanow_infrastructure` (решение владельца 2026-12-23), правки прода, force push, расширение объёма без отдельного согласования.
+
+## Репозитории и ветки
+
+- `/home/iwwwanow/Projects/iwwwanow_owo`, исходная ветка `master` на `7a2e2664` (ahead origin/master на 1 docs-коммит), далее ветки задач от свежего `master`: `feat/p4-ssh-config`, `feat/p4-host-keys`, `feat/p4-named-volumes`, `feat/p4-installer`.
+- `iwwwanow_infrastructure` не трогается.
+
+## Шаги плана
+
+1. [ ] Открытые решения зафиксированы, план/ссылка в мастер-плане закоммичены
+2. [ ] Задача 1: доработка SSH в образе (`feat/p4-ssh-config`)
+3. [ ] Задача 2: сохранение host keys (`feat/p4-host-keys`)
+4. [ ] Задача 3: uploads backup / bind-mounts (`feat/p4-named-volumes`)
+5. [ ] Задача 4: CLI-установщик `curl | sh` (`feat/p4-installer`)
+6. [ ] Проверки: gofmt, vet, build, тесты 100%, образ, smoke
+7. [ ] Документация
+8. [ ] Ревью, merge и push каждой задачи; журнал/backlog/мастер-план
+
+## Прогресс
+
+- 2026-12-24T19:53+03:00 — запуск согласован, создана запись запуска.
