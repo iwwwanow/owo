@@ -92,7 +92,7 @@ case "$VERSION" in
     *[!A-Za-z0-9._-]*) die "invalid image version: $VERSION" ;;
 esac
 case "$IMAGE_REPO" in
-    ''|*[!A-Za-z0-9._/:@-]*) die "invalid image repository: $IMAGE_REPO" ;;
+    ''|*[!A-Za-z0-9._/:-]*) die "invalid image repository: $IMAGE_REPO" ;;
 esac
 
 if [ "$#" -gt 0 ] || [ -n "${SSH_PUBLIC_KEY:-}" ] || [ -n "${SSH_PUBLIC_KEY_FILE:-}" ]; then
@@ -125,6 +125,7 @@ normalize_key() {
 key_exists() {
     [ -f "$AUTH_KEYS" ] || return 1
     awk -v id="$1" '
+        /^[[:space:]]*$/ || /^[[:space:]]*#/ { next }
         {
             for (i = 1; i <= NF; i++) {
                 if ($i ~ /^(ssh|ecdsa|sk-ssh|sk-ecdsa)-/ && i + 1 <= NF) {
@@ -145,6 +146,7 @@ valid_key_count() {
         return 0
     fi
     awk '
+        /^[[:space:]]*$/ || /^[[:space:]]*#/ { next }
         {
             for (i = 1; i <= NF; i++) {
                 if ($i ~ /^(ssh|ecdsa|sk-ssh|sk-ecdsa)-/ && i + 1 <= NF) {
@@ -191,7 +193,9 @@ add_file_strict() {
 
 add_file_lenient() {
     file="$1"
-    [ -f "$file" ] || return 0
+    if [ ! -f "$file" ] || [ ! -r "$file" ]; then
+        return 0
+    fi
     while IFS= read -r line || [ -n "$line" ]; do
         case "$line" in
             ''|'#'*) continue ;;
@@ -263,7 +267,12 @@ if [ ! -f "$HOST_KEY" ]; then
     ssh-keygen -q -t rsa -b 4096 -N "" -f "$HOST_KEY"
 fi
 if [ ! -f "$HOST_KEY.pub" ]; then
-    ssh-keygen -y -f "$HOST_KEY" > "$HOST_KEY.pub"
+    tmp_pub="$HOST_KEY.pub.tmp.$$"
+    if ! ssh-keygen -y -f "$HOST_KEY" > "$tmp_pub"; then
+        rm -f "$tmp_pub"
+        die "failed to derive public key from $HOST_KEY"
+    fi
+    mv "$tmp_pub" "$HOST_KEY.pub"
 fi
 chmod 600 "$HOST_KEY"
 chmod 644 "$HOST_KEY.pub"
