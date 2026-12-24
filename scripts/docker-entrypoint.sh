@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 
+SSHD_SOURCE_CONFIG="${SSHD_SOURCE_CONFIG:-/etc/ssh/sshd_config}"
+SSHD_RUNTIME_CONFIG="${SSHD_RUNTIME_CONFIG:-/tmp/owo_sshd_config}"
+PUBLIC_DIR="${PUBLIC_DIR:-/var/www/owo/uploads}"
+
 mkdir -p /root/.ssh
 chmod 700 /root/.ssh
 
@@ -16,12 +20,48 @@ fi
 chmod 600 /etc/ssh/ssh_host_*_key 2>/dev/null || true
 chmod 644 /etc/ssh/ssh_host_*_key.pub 2>/dev/null || true
 
+render_sshd_config() {
+    awk -v public_dir="$PUBLIC_DIR" -v ssh_port="${SSH_PORT:-}" '
+        BEGIN { force_seen = 0; port_seen = 0 }
+        $1 == "Port" {
+            if (ssh_port != "") {
+                if (!port_seen) {
+                    print "Port " ssh_port
+                    port_seen = 1
+                }
+                next
+            }
+            print
+            next
+        }
+        $1 == "ForceCommand" {
+            if (!force_seen) {
+                print "ForceCommand internal-sftp -d " public_dir
+                force_seen = 1
+            }
+            next
+        }
+        { print }
+        END {
+            if (!force_seen) {
+                print "ForceCommand internal-sftp -d " public_dir
+            }
+            if (ssh_port != "" && !port_seen) {
+                print "Port " ssh_port
+            }
+        }
+    ' "$SSHD_SOURCE_CONFIG" > "$SSHD_RUNTIME_CONFIG"
+    chmod 600 "$SSHD_RUNTIME_CONFIG"
+    /usr/sbin/sshd -t -f "$SSHD_RUNTIME_CONFIG"
+}
+
 sshd_pid=
 server_pid=
 
 start_sshd() {
+    render_sshd_config
     echo "Starting SSH daemon..." >&2
-    /usr/sbin/sshd -D &
+    /usr/sbin/sshd -D -f "$SSHD_RUNTIME_CONFIG" &
     sshd_pid=$!
 }
 

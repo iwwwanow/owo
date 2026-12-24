@@ -10,7 +10,7 @@ services:
       - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
     ports:
       - "8080:8080"
-      - "2222:22"
+      - "${SSH_HOST_PORT:-2222}:${SSH_PORT:-22}"
     environment:
       - PORT=8080
       - TZ=Europe/Moscow
