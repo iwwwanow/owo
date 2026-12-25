@@ -1,0 +1,9 @@
+---
+status: open
+topics: [scripts, client, native, community, admin, registry]
+---
+# 2026-12-24 — библиотека скриптов: owo native и community
+
+Тип: идея / недетализированная фича.
+
+Библиотека скриптов делится на два уровня доверия: **owo native scripts** живут в директории `extensions/` того же публичного репозитория `iwwwanow/owo` (создана 2026-12-24) и берутся оттуда с пиннингом по тегу/коммиту — это реестр native, доверенные; **community scripts** — внешние/пользовательские скрипты из публичного GitHub-репозитория (см. `journal/backlog/2026-12-20_community-js-scripts.md`), недоверенные, требуют trust-политики/песочницы; доверие local/community — только явным флагом в конфиге инстанса. Реестр — каталог/источник обновлений, в инстансе хранится установленная копия с пиннингом версии/коммита/хэша, рантайм работает офлайн; детальное версионирование и защита от подмены кода отложены ближе к реализации (`journal/backlog/2026-12-24_extension-versioning-and-timestamp.md`). Подключение и управление должны работать без админки (файлы/`.meta`/конфиг/CLI/HTTP), предпросмотр в админке — опционально; сегодня `.meta/index.js` подключается как `<script type="module" src="/.../index.js?static">`, поэтому вариант `import("script-url")` для клиентских скриптов технически возможен, но открыты вопросы CORS/внешних URL, self-hosting, версионирования/целостности, офлайна, порядка загрузки и параметров. Не путать с серверными модулями (`journal/backlog/2026-12-24_server-modules-runtime.md`) и prerender-«server scripts» (`journal/backlog/2026-10-10_ssr-prerender-meta-scripts.md`); рядом — `journal/backlog/2026-12-24_extension-security-and-limits.md`, `journal/backlog/2026-12-24_extension-architecture-design-scope.md`, `journal/backlog/2026-12-24_script-registry-and-catalog.md`; мастер-план — пункт 15. Документация: `docs/architecture/extensions.md`.

@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+Product boundaries and service independence rules are in @AGENTS.md.
+
 ## Commands
 
 **Build:**

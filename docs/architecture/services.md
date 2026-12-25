@@ -1,0 +1,85 @@
+# Services and boundaries
+
+Agreed boundary model for owo services and shared code (2026-12-25). Open
+implementation and deployment questions stay in the linked backlog notes.
+
+## Code layout
+
+- `internal/domain` is a shared pure Go package: entities, invariants, types and
+  rules without I/O. Any service may import it; it depends on nothing.
+- Each service has its own package and entrypoint: `cmd/core`, `cmd/gateway`,
+  `cmd/renderer`, `cmd/worker`. The CLI lives in `cmd/cli` and is built as the
+  `owo` binary (`owo init master`, backup and diagnostics).
+- Internal contracts use gRPC (shared protobuf package); domain stays an
+  ordinary Go package.
+
+## Services
+
+- **core** — platform engine and owner of state: instance config and storage,
+  events catalog, outbox and delivery, extension manifests/permissions/trust,
+  Lua runtime and module data API, module OpenAPI part, keys and secrets,
+  diagnostics, service feature registry. It does not serve public HTTP, render
+  HTML or run background jobs.
+- **gateway** — thin HTTP facade: public HTTP contract and its own OpenAPI
+  (static `swag` part), auth, HTTP-level routing/validation, translation to
+  core gRPC calls, streaming responses. It holds no business logic, state or
+  database.
+- **renderer** — HTML presentation: templates, markdown, SEO/head, client
+  scripts and optional rendering of features. It has no durable state.
+- **worker** — background work: periodic uploads scanner, git status/pull queue,
+  future `.env` encryption. It owns `owo.data/worker.db` and does not serve
+  public HTTP or own the content model.
+- `domain` is not a service.
+
+## Dependencies and ownership
+
+- gateway, renderer and worker may call core; core does not depend on them.
+- worker registers itself in core, publishes features/heartbeats/read models and
+  events, and pulls queued commands from core. Core does not call worker for
+  per-request health checks: business use cases read the feature registry and
+  projections through ports, and domain stays free of I/O.
+- OpenAPI split: core owns the module OpenAPI part (route descriptors and
+  schemas from Lua route declarations); gateway owns the OpenAPI contract of
+  its own HTTP API. Publication/merge of the two remains open
+  (`journal/backlog/2026-12-24_server-modules-runtime.md`).
+- Backup belongs to core; gateway exposes only the HTTP route, backup includes
+  `owo.keys/` and stays a streaming archive without separate backup storage
+  (`journal/backlog/2026-12-25_backup-core-streaming-keys.md`).
+- Storage layout and groups are in
+  [Extension architecture](./extensions.md#instance-layout).
+
+## Service features and optional setup
+
+- Every service is independently runnable and publishes a versioned list of
+  features: feature id, contract version, `requires` and runtime status
+  (`active`/`inactive` with a reason).
+- A feature is active only when enabled by config and all its dependencies are
+  active. Services start independently; missing dependencies disable only the
+  dependent features. Behavior is fail-closed: renderer does not render an
+  unavailable feature and gateway does not expose its routes or data; there is
+  no silent degradation with empty or stale data.
+- Worker registration uses a service record plus heartbeat/lease TTL and
+  unregister; core computes feature availability. Features are activated after
+  registration and deactivated when the lease expires.
+- The feature registry, dependency gating, feature-absent behavior and ownership
+  boundaries must be covered by tests.
+
+## Packaging and deployment
+
+- Service entrypoints are separate binaries; the preferred packaging is a
+  separate image per service.
+- Candidate A: one container runs the service processes under a supervisor
+  (no inner Docker), sharing one rootfs, localhost/UDS, one cgroup and one
+  `ROOT_DIR`; `docker ps` inside shows no containers.
+- Candidate D: an outer container (`owo` or `owo-master`) runs a nested
+  Docker/Podman daemon or orchestrator; the host sees only the outer container,
+  while inner `docker ps` shows service containers (normal install) or instance
+  containers such as `owo_iwwwanow` (master).
+- Both candidates are preserved for a decision closer to platform
+  implementation, including how per-service images fit candidate A, nested
+  runtime privileges, ports, image delivery, logs and updates
+  (`journal/backlog/2026-12-25_deployment-models-services-and-containers.md`).
+- Logs for the single-container candidate are deferred
+  (`journal/backlog/2026-12-25_service-logs-single-container.md`).
+- A release artifact with an embedded docker-compose is a separate idea
+  (`journal/backlog/2026-12-25_service-bundle-compose-image.md`).
