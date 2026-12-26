@@ -8,21 +8,21 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
+	"github.com/iwwwanow/owo/internal/domain"
 	"gopkg.in/yaml.v3"
 )
 
 const (
-	ConfigFileJSON = "config.json"
-	ConfigFileYAML = "config.yaml"
-	ConfigFileYML  = "config.yml"
+	ConfigFileJSON = domain.ConfigFileJSON
+	ConfigFileYAML = domain.ConfigFileYAML
+	ConfigFileYML  = domain.ConfigFileYML
 )
 
 // ConfigFileNames lists the supported uploads root config files in priority
 // order.
-var ConfigFileNames = []string{ConfigFileJSON, ConfigFileYAML, ConfigFileYML}
+var ConfigFileNames = domain.ConfigFileNames
 
 // ContentExtension controls optional per-page content extension files.
 type ContentExtension struct {
@@ -42,9 +42,7 @@ func DefaultConfig() Config {
 }
 
 // IsConfigFile reports whether name is one of the reserved root config names.
-func IsConfigFile(name string) bool {
-	return slices.Contains(ConfigFileNames, name)
-}
+var IsConfigFile = domain.IsConfigFile
 
 // Config reads the uploads root config file. The first existing candidate in
 // ConfigFileNames wins; a missing file returns DefaultConfig.

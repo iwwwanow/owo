@@ -2,30 +2,15 @@ package content
 
 import (
 	"os"
-	"path/filepath"
-	"strings"
+
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
+// Classify is kept for compatibility; new code uses domain.Classify.
 func Classify(filename string, info os.FileInfo) Kind {
-	if info.IsDir() {
-		return KindDir
-	}
-
-	ext := strings.ToLower(filepath.Ext(filename))
-
-	switch ext {
-	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp":
-		return KindImage
-	case ".mp4", ".webm", ".mov":
-		return KindVideo
-	case ".txt", ".md", ".csv", ".json", ".xml", ".html", ".css", ".js":
-		return KindText
-	default:
-		return KindOther
-	}
+	return domain.Classify(filename, info.IsDir())
 }
 
 func IsVideoExt(path string) bool {
-	ext := strings.ToLower(filepath.Ext(path))
-	return ext == ".mp4" || ext == ".webm" || ext == ".mov"
+	return domain.IsVideoExt(path)
 }

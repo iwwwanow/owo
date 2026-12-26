@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 	"github.com/iwwwanow/owo/internal/site"
 )
 
@@ -132,7 +132,7 @@ func setupAPITestServer(t *testing.T) (*Server, string, string) {
 	writeTestFile(t, filepath.Join(uploads, "plain.txt"), "plain")
 	writeTestFile(t, filepath.Join(uploads, "файл.txt"), "cyrillic")
 	writeTestFile(t, filepath.Join(uploads, "folder", "child.txt"), "child")
-	writeTestFile(t, filepath.Join(uploads, "folder", content.MetaDirName, "cover.mp4"), "mp4")
+	writeTestFile(t, filepath.Join(uploads, "folder", domain.MetaDirName, "cover.mp4"), "mp4")
 	writeTestFile(t, filepath.Join(uploads, "_docs", "!pin.txt"), "pin")
 	writeTestFile(t, filepath.Join(uploads, "_docs", "#old.txt"), "old")
 	writeTestFile(t, filepath.Join(uploads, "_docs", "guide.md"), "# guide")
@@ -329,18 +329,18 @@ func TestPageItemsAPIHideItems(t *testing.T) {
 		t.Fatalf("hidden resources without config = %#v", visible.HiddenResources)
 	}
 
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"hide-items": true}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"hide-items": true}`)
 	_, hidden := getAPIPage(t, handler, "/?api")
 	if len(hidden.HiddenResources) != 0 {
 		t.Errorf("hidden resources with hide-items true = %#v, want empty", hidden.HiddenResources)
 	}
 	for _, item := range hidden.Resources {
-		if item.Path == content.ConfigFileJSON {
+		if item.Path == domain.ConfigFileJSON {
 			t.Errorf("config file listed as resource: %#v", item)
 		}
 	}
 
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"hide-items": "yes"}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"hide-items": "yes"}`)
 	_, invalid := getAPIPage(t, handler, "/?api")
 	if len(invalid.HiddenResources) != 1 || invalid.HiddenResources[0].Path != ".hidden.txt" {
 		t.Errorf("hidden resources with invalid config = %#v", invalid.HiddenResources)

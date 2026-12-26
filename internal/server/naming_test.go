@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 func TestNamingMarkersPageRendering(t *testing.T) {
@@ -95,7 +95,7 @@ func TestNamingMarkersPageRendering(t *testing.T) {
 	}
 
 	// hide-items hides only dot resources and keeps markers/order intact.
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"hide-items": true}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"hide-items": true}`)
 	body = get("/").Body.String()
 	if strings.Contains(body, "card-.hidden.txt") || strings.Contains(body, `id="grid-hidden"`) {
 		t.Errorf("root page with hide-items true still shows hidden resources\n%s", body)

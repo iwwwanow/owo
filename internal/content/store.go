@@ -4,6 +4,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 type Store struct {
@@ -76,7 +78,7 @@ func (s *Store) Resource(resourcePath string) Resource {
 		FullPath:   fullPath,
 		Name:       filepath.Base(fullPath),
 		TargetName: filepath.Base(fullPath),
-		Kind:       Classify(filepath.Base(fullPath), resolved.info),
+		Kind:       domain.Classify(filepath.Base(fullPath), resolved.info.IsDir()),
 	}
 	applyStatic(&resource)
 	applyMeta(&resource)
@@ -94,7 +96,7 @@ func (s *Store) Children(resource Resource) []Resource {
 
 	var children []Resource
 	for _, entry := range entries {
-		if resource.Path == "" && IsConfigFile(entry.Name()) {
+		if resource.Path == "" && domain.IsConfigFile(entry.Name()) {
 			continue
 		}
 		childResourcePath := filepath.Join(resource.Path, entry.Name())

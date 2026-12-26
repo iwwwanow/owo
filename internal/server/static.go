@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 func (s *Server) handleImageResize(w http.ResponseWriter, r *http.Request, resourcePath, width, height string) {
@@ -14,7 +15,7 @@ func (s *Server) handleImageResize(w http.ResponseWriter, r *http.Request, resou
 		http.NotFound(w, r)
 		return
 	}
-	if content.IsVideoExt(realPath) {
+	if domain.IsVideoExt(realPath) {
 		s.handleStatic(w, r, s.store.Root(), resourcePath)
 		return
 	}

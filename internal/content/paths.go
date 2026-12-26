@@ -2,25 +2,17 @@ package content
 
 import (
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/mozillazg/go-unidecode"
+	"github.com/iwwwanow/owo/internal/text"
 )
 
-func TransliterateToLatin(s string) string {
-	return strings.ReplaceAll(unidecode.Unidecode(s), "'", "")
-}
-
-func TransliteratePathSegments(path string) string {
-	parts := strings.Split(path, "/")
-	for i, p := range parts {
-		parts[i] = url.PathEscape(TransliterateToLatin(p))
-	}
-	return strings.Join(parts, "/")
-}
+var (
+	TransliterateToLatin      = text.TransliterateToLatin
+	TransliteratePathSegments = text.TransliteratePathSegments
+)
 
 func resolveTransliteratedSegment(dirFullPath, segment string) string {
 	entries, err := os.ReadDir(dirFullPath)
@@ -28,7 +20,7 @@ func resolveTransliteratedSegment(dirFullPath, segment string) string {
 		return segment
 	}
 	for _, entry := range entries {
-		if TransliterateToLatin(entry.Name()) == segment {
+		if text.TransliterateToLatin(entry.Name()) == segment {
 			return entry.Name()
 		}
 	}

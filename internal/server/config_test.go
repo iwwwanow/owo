@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 func TestHeaderFooterExtensionsPageBehavior(t *testing.T) {
@@ -18,10 +18,10 @@ func TestHeaderFooterExtensionsPageBehavior(t *testing.T) {
 
 	pageDir := filepath.Join(uploads, "extended")
 	writeTestFile(t, filepath.Join(pageDir, "photo.txt"), "photo")
-	writeTestFile(t, filepath.Join(pageDir, content.MetaDirName, content.StaticHeaderMdName), "Header **markdown**\n")
-	writeTestFile(t, filepath.Join(pageDir, content.MetaDirName, content.StaticHeaderHtmlName), `<span id="header-html">header html</span>`)
-	writeTestFile(t, filepath.Join(pageDir, content.MetaDirName, content.StaticFooterMdName), "Footer _markdown_\n")
-	writeTestFile(t, filepath.Join(pageDir, content.MetaDirName, content.StaticFooterHtmlName), `<span id="footer-html">footer html</span>`)
+	writeTestFile(t, filepath.Join(pageDir, domain.MetaDirName, domain.StaticHeaderMdName), "Header **markdown**\n")
+	writeTestFile(t, filepath.Join(pageDir, domain.MetaDirName, domain.StaticHeaderHtmlName), `<span id="header-html">header html</span>`)
+	writeTestFile(t, filepath.Join(pageDir, domain.MetaDirName, domain.StaticFooterMdName), "Footer _markdown_\n")
+	writeTestFile(t, filepath.Join(pageDir, domain.MetaDirName, domain.StaticFooterHtmlName), `<span id="footer-html">footer html</span>`)
 
 	var logs bytes.Buffer
 	s.logger = slog.New(slog.NewTextHandler(&logs, nil))
@@ -46,7 +46,7 @@ func TestHeaderFooterExtensionsPageBehavior(t *testing.T) {
 	}
 
 	// Flags enable extensions inside header/footer, markdown before raw HTML.
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"header": {"extend-content": true}, "footer": {"extend-content": true}}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"header": {"extend-content": true}, "footer": {"extend-content": true}}`)
 	body = get("/extended")
 	headerStart := strings.Index(body, `<header class="grid header">`)
 	headerEnd := strings.Index(body, `</header>`)
@@ -79,7 +79,7 @@ func TestHeaderFooterExtensionsPageBehavior(t *testing.T) {
 	}
 
 	// Only header flag enabled keeps footer without extension.
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"header": {"extend-content": true}}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"header": {"extend-content": true}}`)
 	body = get("/extended")
 	if !strings.Contains(body, "Header <strong>markdown</strong>") {
 		t.Fatalf("header extension missing when header flag set:\n%s", body)
@@ -89,10 +89,10 @@ func TestHeaderFooterExtensionsPageBehavior(t *testing.T) {
 	}
 
 	// YAML flags also work and changes apply without restart.
-	if err := os.Remove(filepath.Join(uploads, content.ConfigFileJSON)); err != nil {
+	if err := os.Remove(filepath.Join(uploads, domain.ConfigFileJSON)); err != nil {
 		t.Fatal(err)
 	}
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileYAML), "footer:\n  extend-content: true\n")
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileYAML), "footer:\n  extend-content: true\n")
 	body = get("/extended")
 	if strings.Contains(body, "Header <strong>markdown</strong>") {
 		t.Fatalf("header extension shown without header flag:\n%s", body)
@@ -102,10 +102,10 @@ func TestHeaderFooterExtensionsPageBehavior(t *testing.T) {
 	}
 
 	// Error pages keep the default layout without page extensions.
-	if err := os.Remove(filepath.Join(uploads, content.ConfigFileYAML)); err != nil {
+	if err := os.Remove(filepath.Join(uploads, domain.ConfigFileYAML)); err != nil {
 		t.Fatal(err)
 	}
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"header": {"extend-content": true}, "footer": {"extend-content": true}}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"header": {"extend-content": true}, "footer": {"extend-content": true}}`)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/missing-page", nil))
 	if rec.Code != http.StatusNotFound {
@@ -121,10 +121,10 @@ func TestHeaderFooterExtensionsPageBehavior(t *testing.T) {
 	// Unreadable extension paths do not break the page.
 	brokenDir := filepath.Join(uploads, "broken-ext")
 	writeTestFile(t, filepath.Join(brokenDir, "note.txt"), "note")
-	if err := os.MkdirAll(filepath.Join(brokenDir, content.MetaDirName, content.StaticHeaderMdName), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(brokenDir, domain.MetaDirName, domain.StaticHeaderMdName), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(brokenDir, content.MetaDirName, content.StaticFooterHtmlName), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(brokenDir, domain.MetaDirName, domain.StaticFooterHtmlName), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	body = get("/broken-ext")
@@ -164,7 +164,7 @@ func TestUploadsConfigPageBehavior(t *testing.T) {
 	}
 
 	// hide-items: true hides hidden resources and the config file itself is not listed.
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"hide-items": true}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"hide-items": true}`)
 	body = get().Body.String()
 	if strings.Contains(body, "card-.hidden.txt") || strings.Contains(body, `id="grid-hidden"`) {
 		t.Fatalf("root page with hide-items true still shows hidden resources:\n%s", body)
@@ -180,7 +180,7 @@ func TestUploadsConfigPageBehavior(t *testing.T) {
 	}
 
 	// Invalid config falls back to defaults and logs a warning.
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"hide-items": "yes"}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"hide-items": "yes"}`)
 	body = get().Body.String()
 	if !strings.Contains(body, "card-.hidden.txt") {
 		t.Fatalf("root page with invalid config missing hidden resources:\n%s", body)
@@ -192,17 +192,17 @@ func TestUploadsConfigPageBehavior(t *testing.T) {
 
 	// Changes apply on the next request without restarting.
 	logs.Reset()
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"hide-items": false}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"hide-items": false}`)
 	body = get().Body.String()
 	if !strings.Contains(body, "card-.hidden.txt") {
 		t.Fatalf("root page after config false missing hidden resources:\n%s", body)
 	}
 
 	// YAML config is read from the same root.
-	if err := os.Remove(filepath.Join(uploads, content.ConfigFileJSON)); err != nil {
+	if err := os.Remove(filepath.Join(uploads, domain.ConfigFileJSON)); err != nil {
 		t.Fatal(err)
 	}
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileYAML), "hide-items: true\n")
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileYAML), "hide-items: true\n")
 	body = get().Body.String()
 	if strings.Contains(body, "card-.hidden.txt") {
 		t.Fatalf("root page with yaml config still shows hidden resources:\n%s", body)

@@ -5,13 +5,15 @@ import (
 	"strings"
 
 	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/text"
 )
 
 // Reader is the content port used by the site service. It is declared here,
 // where it is consumed, and implemented by content.Store.
 type Reader interface {
-	Resource(path string) content.Resource
-	Children(resource content.Resource) []content.Resource
+	Resource(path string) domain.Resource
+	Children(resource domain.Resource) []domain.Resource
 	ReadFile(path string) ([]byte, error)
 }
 
@@ -36,13 +38,13 @@ func (s *Service) ResourcePage(resourcePath, hostName string, config Config) Pag
 	return props
 }
 
-func (s *Service) mapData(props *PageData, resource content.Resource, children []content.Resource) {
+func (s *Service) mapData(props *PageData, resource domain.Resource, children []domain.Resource) {
 	props.Page.Title = resource.Meta.Title
 	props.Page.Description = resource.Meta.Description
 	props.Page.Html = resource.Static.HtmlPath
-	props.Page.Css = content.TransliteratePathSegments(resource.Static.CssPath)
-	props.Page.Js = content.TransliteratePathSegments(resource.Static.JsPath)
-	props.Page.Cover = content.TransliteratePathSegments(resource.Static.CoverPath)
+	props.Page.Css = text.TransliteratePathSegments(resource.Static.CssPath)
+	props.Page.Js = text.TransliteratePathSegments(resource.Static.JsPath)
+	props.Page.Cover = text.TransliteratePathSegments(resource.Static.CoverPath)
 
 	if props.Config.HeaderExtendContent {
 		props.Header.Extension = s.readExtension(resource.Static.Header)
@@ -53,8 +55,8 @@ func (s *Service) mapData(props *PageData, resource content.Resource, children [
 
 	props.Resource.Type = string(resource.Kind)
 	props.Resource.Content = resource.Static.Content
-	if resource.Kind == content.KindImage || resource.Kind == content.KindVideo {
-		props.Resource.ContentPath = content.TransliteratePathSegments(resource.Path)
+	if resource.Kind == domain.KindImage || resource.Kind == domain.KindVideo {
+		props.Resource.ContentPath = text.TransliteratePathSegments(resource.Path)
 	}
 	if resource.Static.MdPath != "" {
 		props.Resource.Type = "html"
@@ -76,7 +78,7 @@ func (s *Service) mapData(props *PageData, resource content.Resource, children [
 				props.HiddenResources = append(props.HiddenResources, toChildResource(child))
 			}
 
-		case strings.HasPrefix(child.Name, "_") && child.Kind == content.KindDir:
+		case strings.HasPrefix(child.Name, "_") && child.Kind == domain.KindDir:
 			subgroups := newResourceGroups()
 			for _, gc := range s.reader.Children(child) {
 				if strings.HasPrefix(gc.Name, ".") {
@@ -110,7 +112,7 @@ func (s *Service) mapData(props *PageData, resource content.Resource, children [
 	}
 }
 
-func (s *Service) readExtension(ext content.Extension) Extension {
+func (s *Service) readExtension(ext domain.Extension) Extension {
 	result := Extension{}
 	if ext.MdPath != "" {
 		if markdown, err := s.reader.ReadFile(ext.MdPath); err == nil {
@@ -141,7 +143,7 @@ func newResourceGroups() *resourceGroups {
 	}
 }
 
-func (g *resourceGroups) add(resource content.Resource) {
+func (g *resourceGroups) add(resource domain.Resource) {
 	switch {
 	case strings.HasPrefix(resource.Name, "!"):
 		child := toChildResource(resource)
@@ -178,18 +180,18 @@ func (g *resourceGroups) visible() []ChildResource {
 	return resources
 }
 
-func toChildResource(resource content.Resource) ChildResource {
-	path := content.TransliteratePathSegments(resource.Path)
+func toChildResource(resource domain.Resource) ChildResource {
+	path := text.TransliteratePathSegments(resource.Path)
 	child := ChildResource{
 		ID:           "card-" + strings.NewReplacer("/", "-", " ", "-").Replace(path),
 		Path:         path,
 		Description:  resource.Meta.Description,
-		Cover:        content.TransliteratePathSegments(resource.Static.CoverPath),
-		CoverIsVideo: content.IsVideoExt(resource.Static.CoverPath),
-		IsDir:        resource.Kind == content.KindDir,
+		Cover:        text.TransliteratePathSegments(resource.Static.CoverPath),
+		CoverIsVideo: domain.IsVideoExt(resource.Static.CoverPath),
+		IsDir:        resource.Kind == domain.KindDir,
 		Title:        resource.Name,
 	}
-	if resource.Kind == content.KindText {
+	if resource.Kind == domain.KindText {
 		name := resource.TargetName
 		if name == "" {
 			name = resource.Name
@@ -200,5 +202,5 @@ func toChildResource(resource content.Resource) ChildResource {
 }
 
 func sectionSlug(label string) string {
-	return strings.ToLower(strings.NewReplacer(" ", "-").Replace(content.TransliterateToLatin(label)))
+	return strings.ToLower(strings.NewReplacer(" ", "-").Replace(text.TransliterateToLatin(label)))
 }

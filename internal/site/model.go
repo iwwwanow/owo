@@ -1,9 +1,8 @@
 package site
 
-type Extension struct {
-	Markdown []byte
-	HTML     string
-}
+import "github.com/iwwwanow/owo/internal/domain"
+
+type Extension = domain.PageExtension
 
 type Header struct {
 	Title     string

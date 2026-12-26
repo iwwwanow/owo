@@ -6,18 +6,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 func TestSEOTitleDescriptionAndURLs(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
+		resources: map[string]domain.Resource{
 			"": {
 				Name: "uploads",
 				Path: "",
-				Kind: content.KindDir,
-				Meta: content.Meta{Title: "Explicit title"},
-				Static: content.Static{
+				Kind: domain.KindDir,
+				Meta: domain.Meta{Title: "Explicit title"},
+				Static: domain.Static{
 					CoverPath: "cover.png",
 					MdPath:    "root/.meta/index.md",
 				},
@@ -25,65 +25,65 @@ func TestSEOTitleDescriptionAndURLs(t *testing.T) {
 			"folder": {
 				Name:   "!folder",
 				Path:   "folder",
-				Kind:   content.KindDir,
-				Static: content.Static{CoverPath: "folder/cover.png"},
+				Kind:   domain.KindDir,
+				Static: domain.Static{CoverPath: "folder/cover.png"},
 			},
 			"gif": {
 				Name:   "gif",
 				Path:   "gif",
-				Kind:   content.KindDir,
-				Static: content.Static{CoverPath: "gif/cover.gif"},
+				Kind:   domain.KindDir,
+				Static: domain.Static{CoverPath: "gif/cover.gif"},
 			},
 			"webp": {
 				Name:   "webp",
 				Path:   "webp",
-				Kind:   content.KindDir,
-				Static: content.Static{CoverPath: "webp/cover.webp"},
+				Kind:   domain.KindDir,
+				Static: domain.Static{CoverPath: "webp/cover.webp"},
 			},
 			"video-cover": {
 				Name:   "video-cover",
 				Path:   "video-cover",
-				Kind:   content.KindDir,
-				Static: content.Static{CoverPath: "video-cover/.meta/cover.mp4"},
+				Kind:   domain.KindDir,
+				Static: domain.Static{CoverPath: "video-cover/.meta/cover.mp4"},
 			},
 			"clip.webm": {
 				Name: "clip.webm",
 				Path: "clip.webm",
-				Kind: content.KindVideo,
+				Kind: domain.KindVideo,
 			},
 			"movie.mov": {
 				Name: "movie.mov",
 				Path: "movie.mov",
-				Kind: content.KindVideo,
+				Kind: domain.KindVideo,
 			},
 			"marker": {
 				Name: ".",
 				Path: "marker",
-				Kind: content.KindDir,
+				Kind: domain.KindDir,
 			},
 			"empty-name": {
 				Name: "",
 				Path: "empty-name",
-				Kind: content.KindDir,
+				Kind: domain.KindDir,
 			},
 			"dir-meta": {
 				Name: "dir-meta",
 				Path: "dir-meta",
-				Kind: content.KindDir,
-				Meta: content.Meta{Description: "  fallback   meta  desc "},
+				Kind: domain.KindDir,
+				Meta: domain.Meta{Description: "  fallback   meta  desc "},
 			},
 			"dir-read-error": {
 				Name:   "dir-read-error",
 				Path:   "dir-read-error",
-				Kind:   content.KindDir,
-				Static: content.Static{MdPath: "broken.md"},
-				Meta:   content.Meta{Description: "fallback on error"},
+				Kind:   domain.KindDir,
+				Static: domain.Static{MdPath: "broken.md"},
+				Meta:   domain.Meta{Description: "fallback on error"},
 			},
 			"long.txt": {
 				Name: "long.txt",
 				Path: "long.txt",
-				Kind: content.KindText,
-				Meta: content.Meta{Description: strings.Repeat("а", 201)},
+				Kind: domain.KindText,
+				Meta: domain.Meta{Description: strings.Repeat("а", 201)},
 			},
 		},
 		files: map[string][]byte{
@@ -138,8 +138,8 @@ func TestSEOTitleDescriptionAndURLs(t *testing.T) {
 		if got := service.ResourcePage("empty-name", "host", Config{}).SEO.Title; got != "host" {
 			t.Errorf("empty-name Title = %q, want host", got)
 		}
-		noTitleReader := &fakeReader{resources: map[string]content.Resource{
-			"": {Name: "root", Path: "", Kind: content.KindDir},
+		noTitleReader := &fakeReader{resources: map[string]domain.Resource{
+			"": {Name: "root", Path: "", Kind: domain.KindDir},
 		}}
 		if got := NewService(noTitleReader).ResourcePage("", "host", Config{}).SEO.Title; got != "host" {
 			t.Errorf("root Title = %q, want host", got)
@@ -195,21 +195,21 @@ func TestSEOTitleDescriptionAndURLs(t *testing.T) {
 
 func TestSEOJSONLD(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
-			"": {Name: "root", Path: "", Kind: content.KindDir},
+		resources: map[string]domain.Resource{
+			"": {Name: "root", Path: "", Kind: domain.KindDir},
 			"pic.png": {
 				Name:   "pic.png",
 				Path:   "pic.png",
-				Kind:   content.KindImage,
-				Static: content.Static{CoverPath: "pic.png"},
-				Meta:   content.Meta{Title: "Pic <script>"},
+				Kind:   domain.KindImage,
+				Static: domain.Static{CoverPath: "pic.png"},
+				Meta:   domain.Meta{Title: "Pic <script>"},
 			},
 			"dir": {
 				Name: "dir",
 				Path: "dir",
-				Kind: content.KindDir,
-				Meta: content.Meta{Description: "Desc"},
-				Static: content.Static{
+				Kind: domain.KindDir,
+				Meta: domain.Meta{Description: "Desc"},
+				Static: domain.Static{
 					MdPath: "dir/.meta/index.md",
 				},
 			},

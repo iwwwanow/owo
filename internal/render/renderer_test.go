@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/iwwwanow/owo/internal/domain"
 	"github.com/iwwwanow/owo/internal/site"
 )
 
@@ -138,12 +139,12 @@ func TestRenderResourcePageHeaderFooterExtensions(t *testing.T) {
 	props := site.PageData{
 		Header: site.Header{
 			Title: "example.test",
-			Extension: site.Extension{
+			Extension: domain.PageExtension{
 				Markdown: []byte("Header **md** & co\n"),
 				HTML:     `<span class="raw-header">raw header</span>`,
 			},
 		},
-		Footer: site.Extension{
+		Footer: domain.PageExtension{
 			Markdown: []byte("Footer _md_ & co\n"),
 			HTML:     `<span class="raw-footer">raw footer</span>`,
 		},

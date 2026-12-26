@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/iwwwanow/owo/internal/domain"
 	"github.com/iwwwanow/owo/internal/site"
 )
 
@@ -165,7 +166,7 @@ func videoSecureURL(videoURL string) string {
 	return ""
 }
 
-func extensionToProps(ext site.Extension) extensionProps {
+func extensionToProps(ext domain.PageExtension) extensionProps {
 	return extensionProps{
 		Markdown: MarkdownToHTML(ext.Markdown),
 		HTML:     template.HTML(ext.HTML),

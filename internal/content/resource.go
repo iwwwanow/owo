@@ -1,43 +1,21 @@
 package content
 
-// Kind classifies a filesystem entry exposed to the site.
-type Kind string
+import "github.com/iwwwanow/owo/internal/domain"
+
+type Kind = domain.Kind
 
 const (
-	KindImage Kind = "image"
-	KindVideo Kind = "video"
-	KindText  Kind = "text"
-	KindDir   Kind = "directory"
-	KindOther Kind = "other"
+	KindImage = domain.KindImage
+	KindVideo = domain.KindVideo
+	KindText  = domain.KindText
+	KindDir   = domain.KindDir
+	KindOther = domain.KindOther
 )
 
-type Meta struct {
-	Title       string
-	Description string
-}
+type Meta = domain.Meta
 
-type Extension struct {
-	MdPath   string
-	HtmlPath string
-}
+type Extension = domain.Extension
 
-type Static struct {
-	HtmlPath  string
-	MdPath    string
-	CssPath   string
-	JsPath    string
-	CoverPath string
-	Content   string
-	Header    Extension
-	Footer    Extension
-}
+type Static = domain.Static
 
-type Resource struct {
-	Meta       Meta
-	Static     Static
-	Path       string
-	FullPath   string
-	Name       string
-	TargetName string
-	Kind       Kind
-}
+type Resource = domain.Resource

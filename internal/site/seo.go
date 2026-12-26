@@ -7,7 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/text"
 )
 
 const (
@@ -23,14 +24,14 @@ var (
 	markdownInline  = regexp.MustCompile("[*_`~]+")
 )
 
-func (s *Service) buildSEO(resource content.Resource, hostName string, config Config) SEO {
+func (s *Service) buildSEO(resource domain.Resource, hostName string, config Config) SEO {
 	base := strings.TrimRight(config.BaseURL, "/")
 	if base == "" {
 		base = "http://" + hostName
 	}
 	canonicalPath := "/"
 	if resource.Path != "" {
-		canonicalPath = "/" + content.TransliteratePathSegments(resource.Path)
+		canonicalPath = "/" + text.TransliteratePathSegments(resource.Path)
 	}
 
 	title := seoTitle(resource, hostName)
@@ -48,7 +49,7 @@ func (s *Service) buildSEO(resource content.Resource, hostName string, config Co
 	return seo
 }
 
-func seoTitle(resource content.Resource, hostName string) string {
+func seoTitle(resource domain.Resource, hostName string) string {
 	if title := strings.TrimSpace(resource.Meta.Title); title != "" {
 		return title
 	}
@@ -69,8 +70,8 @@ func seoTitle(resource content.Resource, hostName string) string {
 	return title
 }
 
-func (s *Service) seoDescription(resource content.Resource) string {
-	if resource.Kind == content.KindDir {
+func (s *Service) seoDescription(resource domain.Resource) string {
+	if resource.Kind == domain.KindDir {
 		if resource.Static.MdPath == "" {
 			return normalizeDescription(resource.Meta.Description)
 		}
@@ -119,10 +120,10 @@ func normalizeDescription(raw string) string {
 }
 
 func coverImageURL(base, cover string) string {
-	if cover == "" || content.IsVideoExt(cover) {
+	if cover == "" || domain.IsVideoExt(cover) {
 		return ""
 	}
-	translated := content.TransliteratePathSegments(cover)
+	translated := text.TransliteratePathSegments(cover)
 	switch strings.ToLower(filepath.Ext(cover)) {
 	case ".jpg", ".jpeg", ".png", ".bmp":
 		return base + "/" + translated + "?static&width=1200&height=630"
@@ -131,17 +132,17 @@ func coverImageURL(base, cover string) string {
 	}
 }
 
-func seoVideoURL(base string, resource content.Resource) (string, string) {
+func seoVideoURL(base string, resource domain.Resource) (string, string) {
 	videoPath := ""
-	if resource.Kind == content.KindVideo {
+	if resource.Kind == domain.KindVideo {
 		videoPath = resource.Path
-	} else if content.IsVideoExt(resource.Static.CoverPath) {
+	} else if domain.IsVideoExt(resource.Static.CoverPath) {
 		videoPath = resource.Static.CoverPath
 	}
 	if videoPath == "" {
 		return "", ""
 	}
-	return base + "/" + content.TransliteratePathSegments(videoPath) + "?static", videoMIME(videoPath)
+	return base + "/" + text.TransliteratePathSegments(videoPath) + "?static", videoMIME(videoPath)
 }
 
 func videoMIME(path string) string {
@@ -171,7 +172,7 @@ type jsonLDCreativeWork struct {
 	Image       string `json:"image,omitempty"`
 }
 
-func buildJSONLD(seo SEO, resource content.Resource, base string) string {
+func buildJSONLD(seo SEO, resource domain.Resource, base string) string {
 	graph := make([]any, 0, 2)
 	graph = append(graph, jsonLDWebSite{
 		Type: "WebSite",
@@ -180,7 +181,7 @@ func buildJSONLD(seo SEO, resource content.Resource, base string) string {
 	})
 	if resource.Path != "" {
 		workType := "CreativeWork"
-		if resource.Kind == content.KindImage {
+		if resource.Kind == domain.KindImage {
 			workType = "VisualArtwork"
 		}
 		graph = append(graph, jsonLDCreativeWork{

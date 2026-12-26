@@ -11,8 +11,10 @@ import (
 	"testing"
 
 	"github.com/disintegration/imaging"
+
 	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 	"github.com/iwwwanow/owo/internal/imagecache"
 	"github.com/iwwwanow/owo/internal/render"
 	"github.com/iwwwanow/owo/internal/site"
@@ -104,9 +106,9 @@ func setupServerTest(t *testing.T) (*Server, string, string, string) {
 
 	writeTestFile(t, filepath.Join(uploads, "plain.txt"), "plain")
 	writeTestFile(t, filepath.Join(uploads, "файл.txt"), "cyrillic")
-	writeTestFile(t, filepath.Join(uploads, "page", content.MetaDirName, content.StaticMdName), "# Page\n")
-	writeTestFile(t, filepath.Join(uploads, "page", content.MetaDirName, content.StaticCssName), "body{}")
-	writeTestFile(t, filepath.Join(uploads, "page", content.MetaDirName, content.StaticJsName), "console.log(1)")
+	writeTestFile(t, filepath.Join(uploads, "page", domain.MetaDirName, domain.StaticMdName), "# Page\n")
+	writeTestFile(t, filepath.Join(uploads, "page", domain.MetaDirName, domain.StaticCssName), "body{}")
+	writeTestFile(t, filepath.Join(uploads, "page", domain.MetaDirName, domain.StaticJsName), "console.log(1)")
 	writeTestFile(t, filepath.Join(uploads, "page", "child.txt"), "child")
 	makeTestPNG(t, filepath.Join(uploads, "photo.png"), 20, 20)
 	writeTestFile(t, filepath.Join(uploads, "bad.jpg"), "not an image")
@@ -116,9 +118,9 @@ func setupServerTest(t *testing.T) (*Server, string, string, string) {
 
 	writeTestFile(t, filepath.Join(uploads, "target.txt"), "target text")
 	writeTestFile(t, filepath.Join(uploads, "target-dir", "child.txt"), "target child")
-	writeTestFile(t, filepath.Join(uploads, "target-dir", content.MetaDirName, content.StaticMdName), "# Target\n")
-	writeTestFile(t, filepath.Join(uploads, "target-dir", content.MetaDirName, content.StaticCssName), ".target{}")
-	makeTestPNG(t, filepath.Join(uploads, "target-dir", content.MetaDirName, "cover.png"), 20, 20)
+	writeTestFile(t, filepath.Join(uploads, "target-dir", domain.MetaDirName, domain.StaticMdName), "# Target\n")
+	writeTestFile(t, filepath.Join(uploads, "target-dir", domain.MetaDirName, domain.StaticCssName), ".target{}")
+	makeTestPNG(t, filepath.Join(uploads, "target-dir", domain.MetaDirName, "cover.png"), 20, 20)
 	if err := os.Symlink("target.txt", filepath.Join(uploads, "alias.txt")); err != nil {
 		t.Fatalf("symlink alias.txt: %v", err)
 	}

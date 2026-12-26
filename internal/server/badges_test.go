@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 func TestFileTypeBadgesHTTP(t *testing.T) {
@@ -16,7 +16,7 @@ func TestFileTypeBadgesHTTP(t *testing.T) {
 	writeTestFile(t, filepath.Join(uploads, "note.md"), "# Note")
 	writeTestFile(t, filepath.Join(uploads, "style.css"), "body{}")
 	writeTestFile(t, filepath.Join(uploads, "app.js"), "console.log(1)")
-	writeTestFile(t, filepath.Join(uploads, "folder", content.MetaDirName, content.StaticMdName), "# Folder")
+	writeTestFile(t, filepath.Join(uploads, "folder", domain.MetaDirName, domain.StaticMdName), "# Folder")
 	makeTestPNG(t, filepath.Join(uploads, "photo.png"), 20, 20)
 
 	rec := httptest.NewRecorder()

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/text"
 )
 
 const sitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
@@ -113,7 +115,7 @@ func (s *Server) addSitemapURL(base, relPath string, info os.FileInfo, urls *[]s
 	}
 	loc := base + "/"
 	if relPath != "" {
-		loc = base + "/" + content.TransliteratePathSegments(relPath)
+		loc = base + "/" + text.TransliteratePathSegments(relPath)
 	}
 	item := sitemapURL{Loc: loc}
 	if info != nil {
@@ -130,7 +132,7 @@ func (s *Server) walkSitemapDir(base, root, dirFull, relPath string, urls *[]sit
 		if strings.HasPrefix(name, ".") {
 			continue
 		}
-		if relPath == "" && content.IsConfigFile(name) {
+		if relPath == "" && domain.IsConfigFile(name) {
 			continue
 		}
 		childRel := name

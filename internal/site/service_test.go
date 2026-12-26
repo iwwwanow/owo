@@ -4,21 +4,21 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 type fakeReader struct {
-	resources  map[string]content.Resource
-	children   map[string][]content.Resource
+	resources  map[string]domain.Resource
+	children   map[string][]domain.Resource
 	files      map[string][]byte
 	readErrors map[string]error
 }
 
-func (f *fakeReader) Resource(path string) content.Resource {
+func (f *fakeReader) Resource(path string) domain.Resource {
 	return f.resources[path]
 }
 
-func (f *fakeReader) Children(resource content.Resource) []content.Resource {
+func (f *fakeReader) Children(resource domain.Resource) []domain.Resource {
 	return f.children[resource.Path]
 }
 
@@ -35,13 +35,13 @@ func (f *fakeReader) ReadFile(path string) ([]byte, error) {
 
 func TestResourcePageBuildsProps(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
+		resources: map[string]domain.Resource{
 			"docs": {
 				Name: "docs",
 				Path: "docs",
-				Kind: content.KindDir,
-				Meta: content.Meta{Title: "Page title", Description: "Page desc"},
-				Static: content.Static{
+				Kind: domain.KindDir,
+				Meta: domain.Meta{Title: "Page title", Description: "Page desc"},
+				Static: domain.Static{
 					HtmlPath:  "docs/.meta/index.html",
 					CssPath:   "css/стиль.css",
 					JsPath:    "js/скрипт.js",
@@ -53,45 +53,45 @@ func TestResourcePageBuildsProps(t *testing.T) {
 		files: map[string][]byte{
 			"docs/.meta/index.md": []byte("# Markdown"),
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"docs": {
-				{Name: ".hidden", Path: "docs/.hidden", Kind: content.KindText},
+				{Name: ".hidden", Path: "docs/.hidden", Kind: domain.KindText},
 				{
 					Name:   "_Мой раздел",
 					Path:   "docs/_Мой раздел",
-					Kind:   content.KindDir,
-					Static: content.Static{CoverPath: "docs/_Мой раздел/cover.mp4"},
+					Kind:   domain.KindDir,
+					Static: domain.Static{CoverPath: "docs/_Мой раздел/cover.mp4"},
 				},
 				{
 					Name:   "a.link",
 					Path:   "docs/a.link",
-					Kind:   content.KindOther,
-					Static: content.Static{CoverPath: "docs/a.link/cover.webm"},
-					Meta:   content.Meta{Description: "link desc"},
+					Kind:   domain.KindOther,
+					Static: domain.Static{CoverPath: "docs/a.link/cover.webm"},
+					Meta:   domain.Meta{Description: "link desc"},
 				},
-				{Name: "note.txt", Path: "docs/note.txt", Kind: content.KindText},
-				{Name: "_note.txt", Path: "docs/_note.txt", Kind: content.KindText},
+				{Name: "note.txt", Path: "docs/note.txt", Kind: domain.KindText},
+				{Name: "_note.txt", Path: "docs/_note.txt", Kind: domain.KindText},
 			},
 			"docs/_Мой раздел": {
-				{Name: ".hidden.txt", Path: "docs/_Мой раздел/.hidden.txt", Kind: content.KindText},
+				{Name: ".hidden.txt", Path: "docs/_Мой раздел/.hidden.txt", Kind: domain.KindText},
 				{
 					Name:   "g.link",
 					Path:   "docs/_Мой раздел/g.link",
-					Kind:   content.KindOther,
-					Meta:   content.Meta{Description: "grandchild link"},
-					Static: content.Static{CoverPath: "docs/_Мой раздел/g.link/cover.webm"},
+					Kind:   domain.KindOther,
+					Meta:   domain.Meta{Description: "grandchild link"},
+					Static: domain.Static{CoverPath: "docs/_Мой раздел/g.link/cover.webm"},
 				},
 				{
 					Name:   "movie.mov",
 					Path:   "docs/_Мой раздел/movie.mov",
-					Kind:   content.KindVideo,
-					Static: content.Static{CoverPath: "docs/_Мой раздел/movie.mov"},
+					Kind:   domain.KindVideo,
+					Static: domain.Static{CoverPath: "docs/_Мой раздел/movie.mov"},
 				},
 				{
 					Name:   "sub",
 					Path:   "docs/_Мой раздел/sub",
-					Kind:   content.KindDir,
-					Static: content.Static{CoverPath: "docs/_Мой раздел/sub"},
+					Kind:   domain.KindDir,
+					Static: domain.Static{CoverPath: "docs/_Мой раздел/sub"},
 				},
 			},
 		},
@@ -170,33 +170,33 @@ func TestResourcePageBuildsProps(t *testing.T) {
 func TestResourcePageHeaderFooterExtensions(t *testing.T) {
 	newReader := func() *fakeReader {
 		return &fakeReader{
-			resources: map[string]content.Resource{
+			resources: map[string]domain.Resource{
 				"docs": {
 					Name: "docs",
 					Path: "docs",
-					Kind: content.KindDir,
-					Static: content.Static{
-						Header: content.Extension{
+					Kind: domain.KindDir,
+					Static: domain.Static{
+						Header: domain.Extension{
 							MdPath:   "docs/.meta/header.md",
 							HtmlPath: "docs/.meta/header.html",
 						},
-						Footer: content.Extension{
+						Footer: domain.Extension{
 							MdPath:   "docs/.meta/footer.md",
 							HtmlPath: "docs/.meta/footer.html",
 						},
 					},
 				},
-				"bare": {Name: "bare", Path: "bare", Kind: content.KindDir},
+				"bare": {Name: "bare", Path: "bare", Kind: domain.KindDir},
 				"broken": {
 					Name: "broken",
 					Path: "broken",
-					Kind: content.KindDir,
-					Static: content.Static{
-						Header: content.Extension{
+					Kind: domain.KindDir,
+					Static: domain.Static{
+						Header: domain.Extension{
 							MdPath:   "broken/header.md",
 							HtmlPath: "broken/header.html",
 						},
-						Footer: content.Extension{
+						Footer: domain.Extension{
 							MdPath:   "broken/footer.md",
 							HtmlPath: "broken/footer.html",
 						},
@@ -272,18 +272,18 @@ func TestResourcePageHeaderFooterExtensions(t *testing.T) {
 
 func TestResourcePageRootUnderscoreMovesResourcesToHidden(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
+		resources: map[string]domain.Resource{
 			"root": {
 				Name: "_root",
 				Path: "root",
-				Kind: content.KindDir,
+				Kind: domain.KindDir,
 			},
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"root": {
-				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
-				{Name: "note.txt", Path: "root/note.txt", Kind: content.KindText},
-				{Name: "other.txt", Path: "root/other.txt", Kind: content.KindText},
+				{Name: ".hidden", Path: "root/.hidden", Kind: domain.KindText},
+				{Name: "note.txt", Path: "root/note.txt", Kind: domain.KindText},
+				{Name: "other.txt", Path: "root/other.txt", Kind: domain.KindText},
 			},
 		},
 	}
@@ -304,12 +304,12 @@ func TestResourcePageRootUnderscoreMovesResourcesToHidden(t *testing.T) {
 
 func TestResourcePageMarkdownReadError(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
+		resources: map[string]domain.Resource{
 			"docs": {
 				Name:   "docs",
 				Path:   "docs",
-				Kind:   content.KindDir,
-				Static: content.Static{MdPath: "missing.md"},
+				Kind:   domain.KindDir,
+				Static: domain.Static{MdPath: "missing.md"},
 			},
 		},
 		readErrors: map[string]error{"missing.md": errors.New("read failed")},
@@ -325,15 +325,15 @@ func TestResourcePageMarkdownReadError(t *testing.T) {
 }
 
 func TestResourcePageContentPaths(t *testing.T) {
-	for _, kind := range []content.Kind{content.KindImage, content.KindVideo} {
+	for _, kind := range []domain.Kind{domain.KindImage, domain.KindVideo} {
 		t.Run(string(kind), func(t *testing.T) {
 			reader := &fakeReader{
-				resources: map[string]content.Resource{
+				resources: map[string]domain.Resource{
 					"dir": {
 						Name:   "файл.png",
 						Path:   "dir/файл.png",
 						Kind:   kind,
-						Static: content.Static{Content: "raw"},
+						Static: domain.Static{Content: "raw"},
 					},
 				},
 			}
@@ -357,27 +357,27 @@ func TestResourcePageContentPaths(t *testing.T) {
 
 func TestResourcePageHiddenItemsConfig(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
-			"root":        {Name: "root", Path: "root", Kind: content.KindDir},
-			"hidden-page": {Name: "_hidden", Path: "hidden-page", Kind: content.KindDir},
+		resources: map[string]domain.Resource{
+			"root":        {Name: "root", Path: "root", Kind: domain.KindDir},
+			"hidden-page": {Name: "_hidden", Path: "hidden-page", Kind: domain.KindDir},
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"root": {
-				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
-				{Name: "note.txt", Path: "root/note.txt", Kind: content.KindText},
+				{Name: ".hidden", Path: "root/.hidden", Kind: domain.KindText},
+				{Name: "note.txt", Path: "root/note.txt", Kind: domain.KindText},
 				{
 					Name: "_section",
 					Path: "root/_section",
-					Kind: content.KindDir,
+					Kind: domain.KindDir,
 				},
 			},
 			"root/_section": {
-				{Name: ".grandchild", Path: "root/_section/.grandchild", Kind: content.KindText},
-				{Name: "visible.txt", Path: "root/_section/visible.txt", Kind: content.KindText},
+				{Name: ".grandchild", Path: "root/_section/.grandchild", Kind: domain.KindText},
+				{Name: "visible.txt", Path: "root/_section/visible.txt", Kind: domain.KindText},
 			},
 			"hidden-page": {
-				{Name: ".dot.txt", Path: "hidden-page/.dot.txt", Kind: content.KindText},
-				{Name: "child.txt", Path: "hidden-page/child.txt", Kind: content.KindText},
+				{Name: ".dot.txt", Path: "hidden-page/.dot.txt", Kind: domain.KindText},
+				{Name: "child.txt", Path: "hidden-page/child.txt", Kind: domain.KindText},
 			},
 		},
 	}
@@ -414,24 +414,24 @@ func TestResourcePageHiddenItemsConfig(t *testing.T) {
 
 func TestResourcePageNamingMarkersAndOrdering(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
-			"root": {Name: "root", Path: "root", Kind: content.KindDir},
+		resources: map[string]domain.Resource{
+			"root": {Name: "root", Path: "root", Kind: domain.KindDir},
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"root": {
-				{Name: "!featured", Path: "root/!featured", Kind: content.KindDir},
-				{Name: "!link.link", Path: "root/!link.link", Kind: content.KindOther},
-				{Name: "!top.txt", Path: "root/!top.txt", Kind: content.KindText},
-				{Name: "!.dotname", Path: "root/!.dotname", Kind: content.KindText},
-				{Name: "!folder", Path: "root/!folder", Kind: content.KindDir},
-				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: content.KindText},
-				{Name: "#link.link", Path: "root/#link.link", Kind: content.KindOther},
-				{Name: "#old", Path: "root/#old", Kind: content.KindDir},
-				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
-				{Name: "a-folder", Path: "root/a-folder", Kind: content.KindDir},
-				{Name: "z-folder", Path: "root/z-folder", Kind: content.KindDir},
-				{Name: "alpha.txt", Path: "root/alpha.txt", Kind: content.KindText},
-				{Name: "zeta.txt", Path: "root/zeta.txt", Kind: content.KindText},
+				{Name: "!featured", Path: "root/!featured", Kind: domain.KindDir},
+				{Name: "!link.link", Path: "root/!link.link", Kind: domain.KindOther},
+				{Name: "!top.txt", Path: "root/!top.txt", Kind: domain.KindText},
+				{Name: "!.dotname", Path: "root/!.dotname", Kind: domain.KindText},
+				{Name: "!folder", Path: "root/!folder", Kind: domain.KindDir},
+				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: domain.KindText},
+				{Name: "#link.link", Path: "root/#link.link", Kind: domain.KindOther},
+				{Name: "#old", Path: "root/#old", Kind: domain.KindDir},
+				{Name: ".hidden", Path: "root/.hidden", Kind: domain.KindText},
+				{Name: "a-folder", Path: "root/a-folder", Kind: domain.KindDir},
+				{Name: "z-folder", Path: "root/z-folder", Kind: domain.KindDir},
+				{Name: "alpha.txt", Path: "root/alpha.txt", Kind: domain.KindText},
+				{Name: "zeta.txt", Path: "root/zeta.txt", Kind: domain.KindText},
 			},
 		},
 	}
@@ -495,23 +495,23 @@ func TestResourcePageNamingMarkersAndOrdering(t *testing.T) {
 
 func TestResourcePageDividerOnlyBetweenDirsAndFiles(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
-			"files": {Name: "files", Path: "files", Kind: content.KindDir},
-			"dirs":  {Name: "dirs", Path: "dirs", Kind: content.KindDir},
-			"mixed": {Name: "mixed", Path: "mixed", Kind: content.KindDir},
+		resources: map[string]domain.Resource{
+			"files": {Name: "files", Path: "files", Kind: domain.KindDir},
+			"dirs":  {Name: "dirs", Path: "dirs", Kind: domain.KindDir},
+			"mixed": {Name: "mixed", Path: "mixed", Kind: domain.KindDir},
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"files": {
-				{Name: "b.txt", Path: "files/b.txt", Kind: content.KindText},
-				{Name: "a.txt", Path: "files/a.txt", Kind: content.KindText},
+				{Name: "b.txt", Path: "files/b.txt", Kind: domain.KindText},
+				{Name: "a.txt", Path: "files/a.txt", Kind: domain.KindText},
 			},
 			"dirs": {
-				{Name: "b", Path: "dirs/b", Kind: content.KindDir},
-				{Name: "a", Path: "dirs/a", Kind: content.KindDir},
+				{Name: "b", Path: "dirs/b", Kind: domain.KindDir},
+				{Name: "a", Path: "dirs/a", Kind: domain.KindDir},
 			},
 			"mixed": {
-				{Name: "dir", Path: "mixed/dir", Kind: content.KindDir},
-				{Name: "file.txt", Path: "mixed/file.txt", Kind: content.KindText},
+				{Name: "dir", Path: "mixed/dir", Kind: domain.KindDir},
+				{Name: "file.txt", Path: "mixed/file.txt", Kind: domain.KindText},
 			},
 		},
 	}
@@ -534,21 +534,21 @@ func TestResourcePageDividerOnlyBetweenDirsAndFiles(t *testing.T) {
 
 func TestResourcePageSectionMarkersAndSeparation(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
-			"root": {Name: "root", Path: "root", Kind: content.KindDir},
+		resources: map[string]domain.Resource{
+			"root": {Name: "root", Path: "root", Kind: domain.KindDir},
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"root": {
-				{Name: "_!x", Path: "root/_!x", Kind: content.KindDir},
-				{Name: "_plain", Path: "root/_plain", Kind: content.KindDir},
-				{Name: "plain.txt", Path: "root/plain.txt", Kind: content.KindText},
+				{Name: "_!x", Path: "root/_!x", Kind: domain.KindDir},
+				{Name: "_plain", Path: "root/_plain", Kind: domain.KindDir},
+				{Name: "plain.txt", Path: "root/plain.txt", Kind: domain.KindText},
 			},
 			"root/_!x": {
-				{Name: ".skip.txt", Path: "root/_!x/.skip.txt", Kind: content.KindText},
-				{Name: "!boost.txt", Path: "root/_!x/!boost.txt", Kind: content.KindText},
-				{Name: "#demote.txt", Path: "root/_!x/#demote.txt", Kind: content.KindText},
-				{Name: "sub", Path: "root/_!x/sub", Kind: content.KindDir},
-				{Name: "note.txt", Path: "root/_!x/note.txt", Kind: content.KindText},
+				{Name: ".skip.txt", Path: "root/_!x/.skip.txt", Kind: domain.KindText},
+				{Name: "!boost.txt", Path: "root/_!x/!boost.txt", Kind: domain.KindText},
+				{Name: "#demote.txt", Path: "root/_!x/#demote.txt", Kind: domain.KindText},
+				{Name: "sub", Path: "root/_!x/sub", Kind: domain.KindDir},
+				{Name: "note.txt", Path: "root/_!x/note.txt", Kind: domain.KindText},
 			},
 			"root/_plain": {},
 		},
@@ -588,15 +588,15 @@ func TestResourcePageSectionMarkersAndSeparation(t *testing.T) {
 
 func TestResourcePageUnderscoreMovesDemotedAndResetsExpanded(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
-			"root": {Name: "_root", Path: "root", Kind: content.KindDir},
+		resources: map[string]domain.Resource{
+			"root": {Name: "_root", Path: "root", Kind: domain.KindDir},
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"root": {
-				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
-				{Name: "!top.txt", Path: "root/!top.txt", Kind: content.KindText},
-				{Name: "note.txt", Path: "root/note.txt", Kind: content.KindText},
-				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: content.KindText},
+				{Name: ".hidden", Path: "root/.hidden", Kind: domain.KindText},
+				{Name: "!top.txt", Path: "root/!top.txt", Kind: domain.KindText},
+				{Name: "note.txt", Path: "root/note.txt", Kind: domain.KindText},
+				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: domain.KindText},
 			},
 		},
 	}
@@ -626,15 +626,15 @@ func TestResourcePageUnderscoreMovesDemotedAndResetsExpanded(t *testing.T) {
 
 func TestResourcePageMarkersWithHideItems(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
-			"root": {Name: "root", Path: "root", Kind: content.KindDir},
+		resources: map[string]domain.Resource{
+			"root": {Name: "root", Path: "root", Kind: domain.KindDir},
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"root": {
-				{Name: ".hidden", Path: "root/.hidden", Kind: content.KindText},
-				{Name: "!top.txt", Path: "root/!top.txt", Kind: content.KindText},
-				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: content.KindText},
-				{Name: "plain.txt", Path: "root/plain.txt", Kind: content.KindText},
+				{Name: ".hidden", Path: "root/.hidden", Kind: domain.KindText},
+				{Name: "!top.txt", Path: "root/!top.txt", Kind: domain.KindText},
+				{Name: "#bottom.txt", Path: "root/#bottom.txt", Kind: domain.KindText},
+				{Name: "plain.txt", Path: "root/plain.txt", Kind: domain.KindText},
 			},
 		},
 	}
@@ -665,18 +665,18 @@ func TestResourcePageMarkersWithHideItems(t *testing.T) {
 
 func TestResourcePageTextContent(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
+		resources: map[string]domain.Resource{
 			"plain": {
 				Name:   "plain.txt",
 				Path:   "plain.txt",
-				Kind:   content.KindText,
-				Static: content.Static{Content: "plain content"},
+				Kind:   domain.KindText,
+				Static: domain.Static{Content: "plain content"},
 			},
 		},
 	}
 
 	props := NewService(reader).ResourcePage("plain", "host", Config{})
-	if props.Resource.Type != string(content.KindText) {
+	if props.Resource.Type != string(domain.KindText) {
 		t.Errorf("Resource.Type = %q", props.Resource.Type)
 	}
 	if props.Resource.Content != "plain content" {
@@ -689,28 +689,28 @@ func TestResourcePageTextContent(t *testing.T) {
 
 func TestResourcePageBadges(t *testing.T) {
 	reader := &fakeReader{
-		resources: map[string]content.Resource{
-			"root": {Name: "root", Path: "root", Kind: content.KindDir},
+		resources: map[string]domain.Resource{
+			"root": {Name: "root", Path: "root", Kind: domain.KindDir},
 		},
-		children: map[string][]content.Resource{
+		children: map[string][]domain.Resource{
 			"root": {
-				{Name: "note.md", Path: "root/note.md", Kind: content.KindText},
-				{Name: "style.css", Path: "root/style.css", Kind: content.KindText},
-				{Name: "app.js", Path: "root/app.js", Kind: content.KindText},
-				{Name: "plain.txt", Path: "root/plain.txt", Kind: content.KindText},
-				{Name: "data.json", Path: "root/data.json", Kind: content.KindText},
-				{Name: "page.html", Path: "root/page.html", Kind: content.KindText},
-				{Name: "index.custom", Path: "root/index.custom", Kind: content.KindOther},
-				{Name: "README", Path: "root/README", Kind: content.KindText},
-				{Name: ".hidden.md", Path: "root/.hidden.md", Kind: content.KindText},
-				{Name: "#old.css", Path: "root/#old.css", Kind: content.KindText},
-				{Name: "!top.js", Path: "root/!top.js", Kind: content.KindText},
-				{Name: "dir", Path: "root/dir", Kind: content.KindDir},
-				{Name: "photo.png", Path: "root/photo.png", Kind: content.KindImage},
-				{Name: "clip.mp4", Path: "root/clip.mp4", Kind: content.KindVideo},
-				{Name: "link.link", Path: "root/link.link", Kind: content.KindOther},
-				{Name: "alias", Path: "root/alias", Kind: content.KindText, TargetName: "target.md"},
-				{Name: "blob.bin", Path: "root/blob.bin", Kind: content.KindOther},
+				{Name: "note.md", Path: "root/note.md", Kind: domain.KindText},
+				{Name: "style.css", Path: "root/style.css", Kind: domain.KindText},
+				{Name: "app.js", Path: "root/app.js", Kind: domain.KindText},
+				{Name: "plain.txt", Path: "root/plain.txt", Kind: domain.KindText},
+				{Name: "data.json", Path: "root/data.json", Kind: domain.KindText},
+				{Name: "page.html", Path: "root/page.html", Kind: domain.KindText},
+				{Name: "index.custom", Path: "root/index.custom", Kind: domain.KindOther},
+				{Name: "README", Path: "root/README", Kind: domain.KindText},
+				{Name: ".hidden.md", Path: "root/.hidden.md", Kind: domain.KindText},
+				{Name: "#old.css", Path: "root/#old.css", Kind: domain.KindText},
+				{Name: "!top.js", Path: "root/!top.js", Kind: domain.KindText},
+				{Name: "dir", Path: "root/dir", Kind: domain.KindDir},
+				{Name: "photo.png", Path: "root/photo.png", Kind: domain.KindImage},
+				{Name: "clip.mp4", Path: "root/clip.mp4", Kind: domain.KindVideo},
+				{Name: "link.link", Path: "root/link.link", Kind: domain.KindOther},
+				{Name: "alias", Path: "root/alias", Kind: domain.KindText, TargetName: "target.md"},
+				{Name: "blob.bin", Path: "root/blob.bin", Kind: domain.KindOther},
 			},
 		},
 	}

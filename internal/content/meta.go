@@ -5,24 +5,26 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 const (
-	MetaDirName      = ".meta"
-	PreviewMaxLength = 50
+	MetaDirName      = domain.MetaDirName
+	PreviewMaxLength = domain.PreviewMaxLength
 )
 
 const (
-	StaticHtmlName  = "index.html"
-	StaticMdName    = "index.md"
-	StaticCssName   = "index.css"
-	StaticJsName    = "index.js"
-	StaticCoverName = "cover"
+	StaticHtmlName  = domain.StaticHtmlName
+	StaticMdName    = domain.StaticMdName
+	StaticCssName   = domain.StaticCssName
+	StaticJsName    = domain.StaticJsName
+	StaticCoverName = domain.StaticCoverName
 
-	StaticHeaderMdName   = "header.md"
-	StaticHeaderHtmlName = "header.html"
-	StaticFooterMdName   = "footer.md"
-	StaticFooterHtmlName = "footer.html"
+	StaticHeaderMdName   = domain.StaticHeaderMdName
+	StaticHeaderHtmlName = domain.StaticHeaderHtmlName
+	StaticFooterMdName   = domain.StaticFooterMdName
+	StaticFooterHtmlName = domain.StaticFooterHtmlName
 )
 
 func applyStatic(resource *Resource) {

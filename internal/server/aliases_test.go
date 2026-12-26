@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/content"
+	"github.com/iwwwanow/owo/internal/domain"
 )
 
 func symlinkTest(t *testing.T, target, link string) {
@@ -199,7 +199,7 @@ func TestSymlinkAliasMarkersAndHideItems(t *testing.T) {
 		t.Errorf("alias section child = %+v", sectionItem)
 	}
 
-	writeTestFile(t, filepath.Join(uploads, content.ConfigFileJSON), `{"hide-items": true}`)
+	writeTestFile(t, filepath.Join(uploads, domain.ConfigFileJSON), `{"hide-items": true}`)
 	_, hiddenPage := getAPIPage(t, handler, "/?api")
 	if len(hiddenPage.HiddenResources) != 0 {
 		t.Errorf("hidden resources with hide-items true = %#v", hiddenPage.HiddenResources)
@@ -286,7 +286,7 @@ func TestLinkExtensionIsOrdinaryFile(t *testing.T) {
 	handler := s.Handler()
 
 	writeTestFile(t, filepath.Join(uploads, "old.link"), "https://example.com/old")
-	writeTestFile(t, filepath.Join(uploads, "olddir", content.MetaDirName, "index.link"), "target.txt")
+	writeTestFile(t, filepath.Join(uploads, "olddir", domain.MetaDirName, "index.link"), "target.txt")
 	writeTestFile(t, filepath.Join(uploads, "olddir", "note.txt"), "note")
 
 	rec := httptest.NewRecorder()
