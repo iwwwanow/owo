@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package owo.v1;
+
+option go_package = "github.com/iwwwanow/owo/internal/contracts;contracts";
+
+import "google/protobuf/timestamp.proto";
+import "owo/v1/types.proto";
+
+// Core is the platform engine and state owner:
+// instance uploads, resize cache, backup stream, sitemap entries and page data.
+service Core {
+  rpc GetPageData(GetPageDataRequest) returns (GetPageDataResponse);
+  rpc OpenUpload(OpenUploadRequest) returns (stream OpenUploadResponse);
+  rpc Backup(BackupRequest) returns (stream BackupResponse);
+  rpc ClearCache(ClearCacheRequest) returns (ClearCacheResponse);
+  rpc ListSitemapEntries(ListSitemapEntriesRequest) returns (ListSitemapEntriesResponse);
+}
+
+message GetPageDataRequest {
+  // Request path relative to the uploads root before transliteration
+  // resolution. Empty means the uploads root.
+  string path = 1;
+  string host = 2;
+}
+
+message GetPageDataResponse {
+  PageData page = 1;
+}
+
+message OpenUploadRequest {
+  // Request path relative to the uploads root before transliteration
+  // resolution.
+  string path = 1;
+  // Byte offset in the served content.
+  uint64 offset = 2;
+  // Number of bytes to stream; 0 streams to the end.
+  uint64 length = 3;
+  // resize selects the image resize branch (including its content-type
+  // rules); on resize failure core falls back to the original file.
+  bool resize = 4;
+  int32 width = 5;
+  int32 height = 6;
+}
+
+// UploadMetadata is the first message of an OpenUpload stream.
+message UploadMetadata {
+  // Total size of the served content after resize and before range selection.
+  uint64 size = 1;
+  google.protobuf.Timestamp mod_time = 2;
+  string content_type = 3;
+  string filename = 4;
+  bool resized = 5;
+}
+
+// OpenUploadResponse streams metadata first, then chunks of requested bytes.
+message OpenUploadResponse {
+  oneof kind {
+    UploadMetadata metadata = 1;
+    bytes data = 2;
+  }
+}
+
+message BackupRequest {}
+
+// BackupMetadata is the first message of a Backup stream.
+message BackupMetadata {
+  string filename = 1;
+}
+
+// BackupResponse streams archive metadata first, then zip archive bytes.
+message BackupResponse {
+  oneof kind {
+    BackupMetadata metadata = 1;
+    bytes data = 2;
+  }
+}
+
+message ClearCacheRequest {}
+
+message ClearCacheResponse {}
+
+message ListSitemapEntriesRequest {}
+
+message ListSitemapEntriesResponse {
+  repeated SitemapEntry entries = 1;
+}

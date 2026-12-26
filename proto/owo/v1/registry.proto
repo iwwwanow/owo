@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package owo.v1;
+
+option go_package = "github.com/iwwwanow/owo/internal/contracts;contracts";
+
+import "google/protobuf/duration.proto";
+
+// ServiceRegistry registers services, keeps their feature catalogs and leases,
+// and computes runtime feature availability.
+service ServiceRegistry {
+  rpc RegisterService(RegisterServiceRequest) returns (RegisterServiceResponse);
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+  rpc Unregister(UnregisterRequest) returns (UnregisterResponse);
+  rpc ListFeatures(ListFeaturesRequest) returns (ListFeaturesResponse);
+}
+
+// FeatureRequirement references a required feature and its expected contract
+// version.
+message FeatureRequirement {
+  string id = 1;
+  uint32 contract_version = 2;
+}
+
+// Feature is a feature declaration published by a service.
+message Feature {
+  string id = 1;
+  uint32 contract_version = 2;
+  repeated FeatureRequirement requires = 3;
+  // enabled is the service's local configuration flag; core still validates
+  // dependencies and the instance lease before the feature becomes active.
+  bool enabled = 4;
+}
+
+enum FeatureState {
+  FEATURE_STATE_UNSPECIFIED = 0;
+  FEATURE_STATE_ACTIVE = 1;
+  FEATURE_STATE_INACTIVE = 2;
+}
+
+// FeatureStatus is the core-computed runtime state of a feature.
+message FeatureStatus {
+  string id = 1;
+  uint32 contract_version = 2;
+  repeated FeatureRequirement requires = 3;
+  bool enabled = 4;
+  FeatureState state = 5;
+  string reason = 6;
+  string service = 7;
+}
+
+message RegisterServiceRequest {
+  string service = 1;
+  string instance_id = 2;
+  repeated Feature features = 3;
+}
+
+message RegisterServiceResponse {
+  google.protobuf.Duration lease_ttl = 1;
+  repeated FeatureStatus features = 2;
+}
+
+message HeartbeatRequest {
+  string service = 1;
+  string instance_id = 2;
+}
+
+message HeartbeatResponse {
+  google.protobuf.Duration lease_ttl = 1;
+}
+
+message UnregisterRequest {
+  string service = 1;
+  string instance_id = 2;
+}
+
+message UnregisterResponse {}
+
+message ListFeaturesRequest {}
+
+message ListFeaturesResponse {
+  repeated FeatureStatus features = 1;
+}

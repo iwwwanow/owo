@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package owo.v1;
+
+option go_package = "github.com/iwwwanow/owo/internal/contracts;contracts";
+
+// FeatureUnavailable is attached as a gRPC status detail to FailedPrecondition
+// when a feature is inactive.
+message FeatureUnavailable {
+  string feature_id = 1;
+  string reason = 2;
+}
+
+// BackupLimitExceeded is attached as a gRPC status detail to OutOfRange when a
+// backup exceeds configured limits (gateway maps it to HTTP 413).
+message BackupLimitExceeded {
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    REASON_MAX_BYTES = 1;
+    REASON_MAX_FILES = 2;
+  }
+  Reason reason = 1;
+  string message = 2;
+}
+
+// BackupInProgress is attached as a gRPC status detail to AlreadyExists when a
+// backup is already running (gateway maps it to HTTP 429).
+message BackupInProgress {
+  string message = 1;
+}

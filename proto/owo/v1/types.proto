@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package owo.v1;
+
+option go_package = "github.com/iwwwanow/owo/internal/contracts;contracts";
+
+import "google/protobuf/timestamp.proto";
+
+// LoadedExtension holds loaded markdown and HTML extension content.
+message LoadedExtension {
+  bytes markdown = 1;
+  string html = 2;
+}
+
+// Header is the page header extension input.
+message Header {
+  string title = 1;
+  LoadedExtension extension = 2;
+}
+
+// Page is the main page content model.
+message Page {
+  string title = 1;
+  string description = 2;
+  string html = 3;
+  string css = 4;
+  string js = 5;
+  string cover = 6;
+}
+
+// PageConfig carries uploads root page configuration without the base URL.
+message PageConfig {
+  bool hide_items = 1;
+  bool header_extend_content = 2;
+  bool footer_extend_content = 3;
+}
+
+// PageResource describes the rendered resource itself.
+message PageResource {
+  string type = 1;
+  string content_path = 2;
+  string content = 3;
+  bytes markdown = 4;
+}
+
+// ChildResource is an item in a page resource list or section.
+message ChildResource {
+  string id = 1;
+  string path = 2;
+  string title = 3;
+  string description = 4;
+  string cover = 5;
+  bool cover_is_video = 6;
+  bool is_dir = 7;
+  string badge = 8;
+  bool expanded = 9;
+  bool divider_before = 10;
+}
+
+// Section groups child resources under an underscore-prefixed directory.
+message Section {
+  string label = 1;
+  string slug = 2;
+  repeated ChildResource resources = 3;
+  repeated ChildResource demoted = 4;
+}
+
+// PageData is the renderer input: page content and presentation input without
+// SEO data, which the renderer builds from host and base URL.
+message PageData {
+  Header header = 1;
+  Page page = 2;
+  PageConfig config = 3;
+  LoadedExtension footer = 4;
+  PageResource resource = 5;
+  repeated ChildResource resources = 6;
+  repeated ChildResource demoted_resources = 7;
+  repeated ChildResource hidden_resources = 8;
+  repeated Section sections = 9;
+}
+
+// SitemapEntry is one visible uploads path returned by core for rendering.
+message SitemapEntry {
+  // Relative path under uploads; empty for the root entry.
+  string path = 1;
+  google.protobuf.Timestamp last_mod = 2;
+}
