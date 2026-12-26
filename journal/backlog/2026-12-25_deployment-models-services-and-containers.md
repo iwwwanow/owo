@@ -36,4 +36,4 @@ topics: [deployment, containers, docker, podman, supervisor, owo-domain, service
    └─ ...
 ```
 
-Связано: `journal/backlog/2026-12-25_worker-service-boundaries.md`, `journal/backlog/2026-12-25_service-logs-single-container.md`, `journal/backlog/2026-12-25_service-bundle-compose-image.md`, `docs/architecture/services.md`.
+Связано: `journal/backlog/2026-12-25_worker-service-boundaries.md`, `journal/backlog/2026-12-25_service-logs-single-container.md`, `journal/backlog/2026-12-25_service-bundle-compose-image.md`, `journal/backlog/2026-12-26_platform-k3s-control-plane.md`, `docs/architecture/services.md`.

@@ -15,4 +15,4 @@ topics: [owo-domain, platform, instances, architecture, quotas]
 - Управление субдоменами пока непонятно; если можно управлять суб-субдоменами, это тоже нужно добавить — открытый вопрос.
 - Открыто: owo.domain отдельным репозиторием/сервисом или частью owo; домены/TLS, провижининг, квоты, авторизация, бэкапы, мониторинг, миграция.
 - Раскладка инстанса: пользовательские/доменные группы `<instance>.<group>` (например `iwwwanow.uploads`, `iwwwanow.data`) отделены от `owo.<group>`; целевая раскладка — `docs/architecture/extensions.md#instance-layout`, миграция текущей `./owo/{...}` не реализована.
-- Cross-ref: `journal/backlog/2026-12-25_worker-service-boundaries.md`, `journal/backlog/2026-12-24_extension-security-and-limits.md`.
+- Cross-ref: `journal/backlog/2026-12-25_worker-service-boundaries.md`, `journal/backlog/2026-12-24_extension-security-and-limits.md`, `journal/backlog/2026-12-26_platform-k3s-control-plane.md`.
