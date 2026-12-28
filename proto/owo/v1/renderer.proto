@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package owo.v1;
+
+option go_package = "github.com/iwwwanow/owo/internal/contracts;contracts";
+
+import "owo/v1/types.proto";
+
+// Renderer presents HTML, error pages, sitemap XML and robots text. It holds
+// no durable state and receives all content from core in requests.
+service Renderer {
+  rpc RenderResourcePage(RenderResourcePageRequest) returns (RenderHTMLResponse);
+  rpc RenderErrorPage(RenderErrorPageRequest) returns (RenderHTMLResponse);
+  rpc RenderSitemap(RenderSitemapRequest) returns (RenderTextResponse);
+  rpc RenderRobots(RenderRobotsRequest) returns (RenderTextResponse);
+}
+
+message RenderResourcePageRequest {
+  PageData page = 1;
+  string host = 2;
+  string base_url = 3;
+}
+
+message RenderErrorPageRequest {
+  int32 status_code = 1;
+  string status_text = 2;
+  string message = 3;
+  string path = 4;
+  string host = 5;
+  string base_url = 6;
+}
+
+message RenderSitemapRequest {
+  repeated SitemapEntry entries = 1;
+  string base_url = 2;
+}
+
+message RenderRobotsRequest {
+  string base_url = 1;
+}
+
+message RenderHTMLResponse {
+  string html = 1;
+}
+
+message RenderTextResponse {
+  string body = 1;
+}

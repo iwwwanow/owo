@@ -1,206 +1,38 @@
 package site
 
 import (
-	"path/filepath"
-	"strings"
-
-	"github.com/iwwwanow/owo/internal/content"
+	coresite "github.com/iwwwanow/owo/internal/core/site"
 	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/text"
+	"github.com/iwwwanow/owo/internal/renderer"
 )
 
-// Reader is the content port used by the site service. It is declared here,
-// where it is consumed, and implemented by content.Store.
-type Reader interface {
-	Resource(path string) domain.Resource
-	Children(resource domain.Resource) []domain.Resource
-	ReadFile(path string) ([]byte, error)
-}
-
-var _ Reader = (*content.Store)(nil)
+// Reader is the content port used by the site service.
+type Reader = coresite.Reader
 
 type Service struct {
-	reader Reader
+	inner *coresite.Service
 }
 
 func NewService(reader Reader) *Service {
-	return &Service{reader: reader}
+	return &Service{inner: coresite.NewService(reader)}
 }
 
 func (s *Service) ResourcePage(resourcePath, hostName string, config Config) PageData {
-	resource := s.reader.Resource(resourcePath)
-	children := s.reader.Children(resource)
-
-	props := PageData{Config: config}
-	props.Header.Title = hostName
-	s.mapData(&props, resource, children)
-	props.SEO = s.buildSEO(resource, hostName, config)
-	return props
-}
-
-func (s *Service) mapData(props *PageData, resource domain.Resource, children []domain.Resource) {
-	props.Page.Title = resource.Meta.Title
-	props.Page.Description = resource.Meta.Description
-	props.Page.Html = resource.Static.HtmlPath
-	props.Page.Css = text.TransliteratePathSegments(resource.Static.CssPath)
-	props.Page.Js = text.TransliteratePathSegments(resource.Static.JsPath)
-	props.Page.Cover = text.TransliteratePathSegments(resource.Static.CoverPath)
-
-	if props.Config.HeaderExtendContent {
-		props.Header.Extension = s.readExtension(resource.Static.Header)
+	page := s.inner.ResourcePage(resourcePath, hostName, domain.PageConfig{
+		HideItems:           config.HideItems,
+		HeaderExtendContent: config.HeaderExtendContent,
+		FooterExtendContent: config.FooterExtendContent,
+	})
+	return PageData{
+		Header:           page.Header,
+		Page:             page.Page,
+		SEO:              renderer.BuildSEO(page, hostName, config.BaseURL),
+		Config:           config,
+		Footer:           page.Footer,
+		Resource:         page.Resource,
+		Resources:        page.Resources,
+		DemotedResources: page.DemotedResources,
+		HiddenResources:  page.HiddenResources,
+		Sections:         page.Sections,
 	}
-	if props.Config.FooterExtendContent {
-		props.Footer = s.readExtension(resource.Static.Footer)
-	}
-
-	props.Resource.Type = string(resource.Kind)
-	props.Resource.Content = resource.Static.Content
-	if resource.Kind == domain.KindImage || resource.Kind == domain.KindVideo {
-		props.Resource.ContentPath = text.TransliteratePathSegments(resource.Path)
-	}
-	if resource.Static.MdPath != "" {
-		props.Resource.Type = "html"
-		if markdown, err := s.reader.ReadFile(resource.Static.MdPath); err == nil {
-			props.Resource.Markdown = markdown
-		}
-	}
-
-	props.Resources = []ChildResource{}
-	props.DemotedResources = []ChildResource{}
-	props.HiddenResources = []ChildResource{}
-	props.Sections = []Section{}
-
-	groups := newResourceGroups()
-	for _, child := range children {
-		switch {
-		case strings.HasPrefix(child.Name, "."):
-			if !props.Config.HideItems {
-				props.HiddenResources = append(props.HiddenResources, toChildResource(child))
-			}
-
-		case strings.HasPrefix(child.Name, "_") && child.Kind == domain.KindDir:
-			subgroups := newResourceGroups()
-			for _, gc := range s.reader.Children(child) {
-				if strings.HasPrefix(gc.Name, ".") {
-					continue
-				}
-				subgroups.add(gc)
-			}
-			label := strings.TrimPrefix(child.Name, "_")
-			props.Sections = append(props.Sections, Section{
-				Label:     label,
-				Slug:      sectionSlug(label),
-				Resources: subgroups.visible(),
-				Demoted:   subgroups.demoted,
-			})
-
-		default:
-			groups.add(child)
-		}
-	}
-	props.Resources = groups.visible()
-	props.DemotedResources = groups.demoted
-
-	if strings.HasPrefix(resource.Name, "_") {
-		for _, item := range props.Resources {
-			item.Expanded = false
-			props.HiddenResources = append(props.HiddenResources, item)
-		}
-		props.HiddenResources = append(props.HiddenResources, props.DemotedResources...)
-		props.Resources = []ChildResource{}
-		props.DemotedResources = []ChildResource{}
-	}
-}
-
-func (s *Service) readExtension(ext domain.Extension) Extension {
-	result := Extension{}
-	if ext.MdPath != "" {
-		if markdown, err := s.reader.ReadFile(ext.MdPath); err == nil {
-			result.Markdown = markdown
-		}
-	}
-	if ext.HtmlPath != "" {
-		if htmlContent, err := s.reader.ReadFile(ext.HtmlPath); err == nil {
-			result.HTML = string(htmlContent)
-		}
-	}
-	return result
-}
-
-type resourceGroups struct {
-	boosted []ChildResource
-	dirs    []ChildResource
-	files   []ChildResource
-	demoted []ChildResource
-}
-
-func newResourceGroups() *resourceGroups {
-	return &resourceGroups{
-		boosted: []ChildResource{},
-		dirs:    []ChildResource{},
-		files:   []ChildResource{},
-		demoted: []ChildResource{},
-	}
-}
-
-func (g *resourceGroups) add(resource domain.Resource) {
-	switch {
-	case strings.HasPrefix(resource.Name, "!"):
-		child := toChildResource(resource)
-		child.Title = strings.TrimPrefix(child.Title, "!")
-		child.Expanded = true
-		g.boosted = append(g.boosted, child)
-	case strings.HasPrefix(resource.Name, "#"):
-		child := toChildResource(resource)
-		child.Title = strings.TrimPrefix(child.Title, "#")
-		g.demoted = append(g.demoted, child)
-	default:
-		child := toChildResource(resource)
-		if child.IsDir {
-			g.dirs = append(g.dirs, child)
-		} else {
-			g.files = append(g.files, child)
-		}
-	}
-}
-
-func (g *resourceGroups) visible() []ChildResource {
-	resources := make([]ChildResource, 0, len(g.boosted)+len(g.dirs)+len(g.files))
-	resources = append(resources, g.boosted...)
-	resources = append(resources, g.dirs...)
-	if len(g.files) == 0 {
-		return resources
-	}
-
-	files := append([]ChildResource(nil), g.files...)
-	if len(g.dirs) > 0 {
-		files[0].DividerBefore = true
-	}
-	resources = append(resources, files...)
-	return resources
-}
-
-func toChildResource(resource domain.Resource) ChildResource {
-	path := text.TransliteratePathSegments(resource.Path)
-	child := ChildResource{
-		ID:           "card-" + strings.NewReplacer("/", "-", " ", "-").Replace(path),
-		Path:         path,
-		Description:  resource.Meta.Description,
-		Cover:        text.TransliteratePathSegments(resource.Static.CoverPath),
-		CoverIsVideo: domain.IsVideoExt(resource.Static.CoverPath),
-		IsDir:        resource.Kind == domain.KindDir,
-		Title:        resource.Name,
-	}
-	if resource.Kind == domain.KindText {
-		name := resource.TargetName
-		if name == "" {
-			name = resource.Name
-		}
-		child.Badge = strings.ToLower(strings.TrimPrefix(filepath.Ext(name), "."))
-	}
-	return child
-}
-
-func sectionSlug(label string) string {
-	return strings.ToLower(strings.NewReplacer(" ", "-").Replace(text.TransliterateToLatin(label)))
 }

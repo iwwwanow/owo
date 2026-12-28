@@ -276,13 +276,22 @@ func (x *PageConfig) GetFooterExtendContent() bool {
 
 // PageResource describes the rendered resource itself.
 type PageResource struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
-	ContentPath   string                 `protobuf:"bytes,2,opt,name=content_path,json=contentPath,proto3" json:"content_path,omitempty"`
-	Content       string                 `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
-	Markdown      []byte                 `protobuf:"bytes,4,opt,name=markdown,proto3" json:"markdown,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// type is the rendered resource type ("html" when markdown is loaded).
+	Type        string `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	ContentPath string `protobuf:"bytes,2,opt,name=content_path,json=contentPath,proto3" json:"content_path,omitempty"`
+	Content     string `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	// markdown is the raw .meta/index.md content when markdown_loaded is true.
+	Markdown []byte `protobuf:"bytes,4,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	// path, name, kind and cover_path are the resource metadata needed by the
+	// renderer to build SEO/head without filesystem access.
+	Path           string `protobuf:"bytes,5,opt,name=path,proto3" json:"path,omitempty"`
+	Name           string `protobuf:"bytes,6,opt,name=name,proto3" json:"name,omitempty"`
+	Kind           string `protobuf:"bytes,7,opt,name=kind,proto3" json:"kind,omitempty"`
+	CoverPath      string `protobuf:"bytes,8,opt,name=cover_path,json=coverPath,proto3" json:"cover_path,omitempty"`
+	MarkdownLoaded bool   `protobuf:"varint,9,opt,name=markdown_loaded,json=markdownLoaded,proto3" json:"markdown_loaded,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *PageResource) Reset() {
@@ -341,6 +350,41 @@ func (x *PageResource) GetMarkdown() []byte {
 		return x.Markdown
 	}
 	return nil
+}
+
+func (x *PageResource) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *PageResource) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PageResource) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *PageResource) GetCoverPath() string {
+	if x != nil {
+		return x.CoverPath
+	}
+	return ""
+}
+
+func (x *PageResource) GetMarkdownLoaded() bool {
+	if x != nil {
+		return x.MarkdownLoaded
+	}
+	return false
 }
 
 // ChildResource is an item in a page resource list or section.
@@ -716,12 +760,18 @@ const file_owo_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"hide_items\x18\x01 \x01(\bR\thideItems\x122\n" +
 	"\x15header_extend_content\x18\x02 \x01(\bR\x13headerExtendContent\x122\n" +
-	"\x15footer_extend_content\x18\x03 \x01(\bR\x13footerExtendContent\"{\n" +
+	"\x15footer_extend_content\x18\x03 \x01(\bR\x13footerExtendContent\"\xff\x01\n" +
 	"\fPageResource\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12!\n" +
 	"\fcontent_path\x18\x02 \x01(\tR\vcontentPath\x12\x18\n" +
 	"\acontent\x18\x03 \x01(\tR\acontent\x12\x1a\n" +
-	"\bmarkdown\x18\x04 \x01(\fR\bmarkdown\"\x97\x02\n" +
+	"\bmarkdown\x18\x04 \x01(\fR\bmarkdown\x12\x12\n" +
+	"\x04path\x18\x05 \x01(\tR\x04path\x12\x12\n" +
+	"\x04name\x18\x06 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\a \x01(\tR\x04kind\x12\x1d\n" +
+	"\n" +
+	"cover_path\x18\b \x01(\tR\tcoverPath\x12'\n" +
+	"\x0fmarkdown_loaded\x18\t \x01(\bR\x0emarkdownLoaded\"\x97\x02\n" +
 	"\rChildResource\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +

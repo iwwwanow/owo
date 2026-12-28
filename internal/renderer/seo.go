@@ -1,4 +1,4 @@
-package site
+package renderer
 
 import (
 	"encoding/json"
@@ -24,8 +24,34 @@ var (
 	markdownInline  = regexp.MustCompile("[*_`~]+")
 )
 
-func (s *Service) buildSEO(resource domain.Resource, hostName string, config Config) SEO {
-	base := strings.TrimRight(config.BaseURL, "/")
+// SEO is the computed head metadata for a page.
+type SEO struct {
+	Title        string
+	Description  string
+	CanonicalURL string
+	SiteName     string
+	Locale       string
+	ImageURL     string
+	ImageAlt     string
+	VideoURL     string
+	VideoType    string
+	Noindex      bool
+	JSONLD       string
+}
+
+// BuildSEO builds head metadata from page data without filesystem access.
+func BuildSEO(page domain.PageData, hostName, baseURL string) SEO {
+	resource := domain.Resource{
+		Path: page.Resource.Path,
+		Name: page.Resource.Name,
+		Kind: domain.Kind(page.Resource.Kind),
+		Meta: domain.Meta{
+			Title:       page.Page.Title,
+			Description: page.Page.Description,
+		},
+		Static: domain.Static{CoverPath: page.Resource.CoverPath},
+	}
+	base := strings.TrimRight(baseURL, "/")
 	if base == "" {
 		base = "http://" + hostName
 	}
@@ -37,7 +63,7 @@ func (s *Service) buildSEO(resource domain.Resource, hostName string, config Con
 	title := seoTitle(resource, hostName)
 	seo := SEO{
 		Title:        title,
-		Description:  s.seoDescription(resource),
+		Description:  seoDescription(resource, page.Resource),
 		CanonicalURL: base + canonicalPath,
 		SiteName:     hostName,
 		Locale:       defaultLocale,
@@ -70,16 +96,12 @@ func seoTitle(resource domain.Resource, hostName string) string {
 	return title
 }
 
-func (s *Service) seoDescription(resource domain.Resource) string {
+func seoDescription(resource domain.Resource, pageResource domain.PageResource) string {
 	if resource.Kind == domain.KindDir {
-		if resource.Static.MdPath == "" {
+		if !pageResource.MarkdownLoaded {
 			return normalizeDescription(resource.Meta.Description)
 		}
-		data, err := s.reader.ReadFile(resource.Static.MdPath)
-		if err != nil {
-			return normalizeDescription(resource.Meta.Description)
-		}
-		return normalizeDescription(markdownPlainText(data))
+		return normalizeDescription(markdownPlainText(pageResource.Markdown))
 	}
 	return normalizeDescription(resource.Meta.Description)
 }

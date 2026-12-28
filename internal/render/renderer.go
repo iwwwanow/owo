@@ -1,192 +1,46 @@
+// Package render is a compatibility wrapper over internal/renderer kept until
+// old internal/server is removed.
 package render
 
 import (
-	"bytes"
 	"html/template"
-	"path/filepath"
-	"strings"
 
 	"github.com/iwwwanow/owo/internal/domain"
+	oldrenderer "github.com/iwwwanow/owo/internal/renderer"
 	"github.com/iwwwanow/owo/internal/site"
 )
 
-var templateFiles = []string{
-	"index.html.tmpl",
-	"pages/resource.page.html.tmpl",
-	"pages/error.page.html.tmpl",
-
-	"fragments/head.fragment.html.tmpl",
-	"fragments/header.fragment.html.tmpl",
-	"fragments/content.fragment.html.tmpl",
-	"fragments/footer.fragment.html.tmpl",
-
-	"components/card.component.html.tmpl",
-	"components/iframe.component.html.tmpl",
-	"components/html.component.html.tmpl",
-	"components/image.component.html.tmpl",
-	"components/code.component.html.tmpl",
-	"components/hr.component.html.tmpl",
-	"components/video.component.html.tmpl",
-}
-
 type Renderer struct {
-	tmpl *template.Template
-}
-
-type resourceProps struct {
-	Type        string
-	ContentPath string
-	HtmlContent template.HTML
-	Content     string
-}
-
-type extensionProps struct {
-	Markdown template.HTML
-	HTML     template.HTML
-}
-
-type headerProps struct {
-	Title     string
-	Extension extensionProps
-}
-
-type headProps struct {
-	Title          string
-	Description    string
-	Css            string
-	CanonicalURL   string
-	SiteName       string
-	Locale         string
-	ImageURL       string
-	ImageAlt       string
-	VideoURL       string
-	VideoSecureURL string
-	VideoType      string
-	Noindex        bool
-	JSONLD         template.JS
-}
-
-type pageProps struct {
-	Header           headerProps
-	Head             headProps
-	Page             site.Page
-	Config           site.Config
-	Footer           extensionProps
-	Resource         resourceProps
-	Resources        []site.ChildResource
-	DemotedResources []site.ChildResource
-	HiddenResources  []site.ChildResource
-	Sections         []site.Section
-}
-
-type errorPageProps struct {
-	Header     headerProps
-	Head       headProps
-	Page       site.Page
-	Footer     extensionProps
-	StatusCode int
-	StatusText string
-	Message    string
-	Path       string
-}
-
-func newHeadProps(seo site.SEO, page site.Page) headProps {
-	title := seo.Title
-	if title == "" {
-		title = page.Title
-	}
-	description := seo.Description
-	if description == "" {
-		description = page.Description
-	}
-	return headProps{
-		Title:          title,
-		Description:    description,
-		Css:            page.Css,
-		CanonicalURL:   seo.CanonicalURL,
-		SiteName:       seo.SiteName,
-		Locale:         seo.Locale,
-		ImageURL:       seo.ImageURL,
-		ImageAlt:       seo.ImageAlt,
-		VideoURL:       seo.VideoURL,
-		VideoSecureURL: videoSecureURL(seo.VideoURL),
-		VideoType:      seo.VideoType,
-		Noindex:        seo.Noindex,
-		JSONLD:         template.JS(seo.JSONLD),
-	}
+	inner *oldrenderer.Renderer
 }
 
 func New(templatesDir string) (*Renderer, error) {
-	files := make([]string, 0, len(templateFiles))
-	for _, name := range templateFiles {
-		files = append(files, filepath.Join(templatesDir, name))
-	}
-
-	tmpl, err := template.ParseFiles(files...)
+	inner, err := oldrenderer.New(templatesDir)
 	if err != nil {
 		return nil, err
 	}
-
-	return &Renderer{tmpl: tmpl}, nil
+	return &Renderer{inner: inner}, nil
 }
 
 func (r *Renderer) RenderResourcePage(page site.PageData) (template.HTML, error) {
-	props := pageProps{
-		Header: headerProps{
-			Title:     page.Header.Title,
-			Extension: extensionToProps(page.Header.Extension),
-		},
-		Head:   newHeadProps(page.SEO, page.Page),
+	domainPage := domain.PageData{
+		Header: page.Header,
 		Page:   page.Page,
-		Config: page.Config,
-		Footer: extensionToProps(page.Footer),
-		Resource: resourceProps{
-			Type:        page.Resource.Type,
-			ContentPath: page.Resource.ContentPath,
-			HtmlContent: MarkdownToHTML(page.Resource.Markdown),
-			Content:     page.Resource.Content,
+		Config: domain.PageConfig{
+			HideItems:           page.Config.HideItems,
+			HeaderExtendContent: page.Config.HeaderExtendContent,
+			FooterExtendContent: page.Config.FooterExtendContent,
 		},
+		Footer:           page.Footer,
+		Resource:         page.Resource,
 		Resources:        page.Resources,
 		DemotedResources: page.DemotedResources,
 		HiddenResources:  page.HiddenResources,
 		Sections:         page.Sections,
 	}
-
-	var buf bytes.Buffer
-	if err := r.tmpl.Execute(&buf, props); err != nil {
-		return "", err
-	}
-	return template.HTML(buf.String()), nil
-}
-
-func videoSecureURL(videoURL string) string {
-	if strings.HasPrefix(videoURL, "https://") {
-		return videoURL
-	}
-	return ""
-}
-
-func extensionToProps(ext domain.PageExtension) extensionProps {
-	return extensionProps{
-		Markdown: MarkdownToHTML(ext.Markdown),
-		HTML:     template.HTML(ext.HTML),
-	}
+	return r.inner.RenderResourcePageWithSEO(domainPage, page.SEO)
 }
 
 func (r *Renderer) RenderErrorPage(page site.ErrorPageData) (template.HTML, error) {
-	props := errorPageProps{
-		Header:     headerProps{Title: page.Header.Title},
-		Head:       newHeadProps(page.SEO, page.Page),
-		Page:       page.Page,
-		StatusCode: page.StatusCode,
-		StatusText: page.StatusText,
-		Message:    page.Message,
-		Path:       page.Path,
-	}
-
-	var buf bytes.Buffer
-	if err := r.tmpl.ExecuteTemplate(&buf, "error_page", props); err != nil {
-		return "", err
-	}
-	return template.HTML(buf.String()), nil
+	return r.inner.RenderErrorPage(page)
 }

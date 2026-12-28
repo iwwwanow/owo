@@ -1,14 +1,18 @@
-package render
+package renderer
 
 import (
+	"html/template"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/site"
 )
+
+func renderPage(r *Renderer, page domain.PageData) (template.HTML, error) {
+	return r.RenderResourcePageWithSEO(page, SEO{})
+}
 
 func writeTestFile(t *testing.T, path, content string) {
 	t.Helper()
@@ -77,31 +81,31 @@ func TestRenderResourcePage(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	props := site.PageData{
-		Header: site.Header{Title: "example.test"},
-		Page: site.Page{
+	props := domain.PageData{
+		Header: domain.Header{Title: "example.test"},
+		Page: domain.Page{
 			Title:       "Page title",
 			Description: "Page description",
 			Html:        "embed.html",
 			Css:         "style.css",
 			Js:          "app.js",
 		},
-		Resource: site.Resource{
+		Resource: domain.PageResource{
 			Type:     "html",
 			Markdown: []byte("# hello\n"),
 		},
-		Resources: []site.ChildResource{
+		Resources: []domain.ChildResource{
 			{ID: "card-a", Path: "a", Title: "A", Cover: "a.png", IsDir: true},
 		},
-		HiddenResources: []site.ChildResource{
+		HiddenResources: []domain.ChildResource{
 			{ID: "card-hidden", Path: ".hidden", Title: ".hidden"},
 		},
-		Sections: []site.Section{
-			{Label: "Section", Slug: "section", Resources: []site.ChildResource{{ID: "card-b", Path: "b", Title: "B"}}},
+		Sections: []domain.Section{
+			{Label: "Section", Slug: "section", Resources: []domain.ChildResource{{ID: "card-b", Path: "b", Title: "B"}}},
 		},
 	}
 
-	out, err := renderer.RenderResourcePage(props)
+	out, err := renderPage(renderer, props)
 	if err != nil {
 		t.Fatalf("RenderResourcePage error: %v", err)
 	}
@@ -136,8 +140,8 @@ func TestRenderResourcePageHeaderFooterExtensions(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	props := site.PageData{
-		Header: site.Header{
+	props := domain.PageData{
+		Header: domain.Header{
 			Title: "example.test",
 			Extension: domain.PageExtension{
 				Markdown: []byte("Header **md** & co\n"),
@@ -150,7 +154,7 @@ func TestRenderResourcePageHeaderFooterExtensions(t *testing.T) {
 		},
 	}
 
-	out, err := renderer.RenderResourcePage(props)
+	out, err := renderPage(renderer, props)
 	if err != nil {
 		t.Fatalf("RenderResourcePage error: %v", err)
 	}
@@ -195,7 +199,7 @@ func TestRenderResourcePageDefaultHeaderFooterUnchanged(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	out, err := renderer.RenderResourcePage(site.PageData{})
+	out, err := renderPage(renderer, domain.PageData{})
 	if err != nil {
 		t.Fatalf("RenderResourcePage error: %v", err)
 	}
@@ -221,34 +225,34 @@ func TestRenderResourcePageNamingMarkers(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	props := site.PageData{
-		Resources: []site.ChildResource{
+	props := domain.PageData{
+		Resources: []domain.ChildResource{
 			{ID: "card-boost", Path: "%21boost.txt", Title: "boost.txt", Expanded: true},
 			{ID: "card-dir", Path: "dir", Title: "dir", IsDir: true},
 			{ID: "card-file", Path: "file.txt", Title: "file.txt", DividerBefore: true},
 		},
-		DemotedResources: []site.ChildResource{
+		DemotedResources: []domain.ChildResource{
 			{ID: "card-demoted", Path: "%23old.txt", Title: "old.txt"},
 		},
-		HiddenResources: []site.ChildResource{
+		HiddenResources: []domain.ChildResource{
 			{ID: "card-hidden", Path: ".hidden", Title: ".hidden"},
 		},
-		Sections: []site.Section{
+		Sections: []domain.Section{
 			{
 				Label: "Section",
 				Slug:  "section",
-				Resources: []site.ChildResource{
+				Resources: []domain.ChildResource{
 					{ID: "card-sdir", Path: "sdir", Title: "sdir", IsDir: true},
 					{ID: "card-sfile", Path: "sfile.txt", Title: "sfile.txt", DividerBefore: true},
 				},
-				Demoted: []site.ChildResource{
+				Demoted: []domain.ChildResource{
 					{ID: "card-sdemoted", Path: "%23sold.txt", Title: "sold.txt"},
 				},
 			},
 		},
 	}
 
-	out, err := renderer.RenderResourcePage(props)
+	out, err := renderPage(renderer, props)
 	if err != nil {
 		t.Fatalf("RenderResourcePage error: %v", err)
 	}
@@ -288,8 +292,8 @@ func TestRenderResourcePageOnlyDemoted(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	out, err := renderer.RenderResourcePage(site.PageData{
-		DemotedResources: []site.ChildResource{{ID: "card-demoted", Path: "%23old.txt", Title: "old.txt"}},
+	out, err := renderPage(renderer, domain.PageData{
+		DemotedResources: []domain.ChildResource{{ID: "card-demoted", Path: "%23old.txt", Title: "old.txt"}},
 	})
 	if err != nil {
 		t.Fatalf("RenderResourcePage error: %v", err)
@@ -314,7 +318,7 @@ func TestRenderResourcePageConfigTemplate(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	out, err := renderer.RenderResourcePage(site.PageData{Config: site.Config{HideItems: true}})
+	out, err := renderPage(renderer, domain.PageData{Config: domain.PageConfig{HideItems: true}})
 	if err != nil {
 		t.Fatalf("RenderResourcePage error: %v", err)
 	}
@@ -329,9 +333,9 @@ func TestRenderErrorPage(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	out, err := renderer.RenderErrorPage(site.ErrorPageData{
-		Header:     site.Header{Title: "example.test"},
-		Page:       site.Page{Title: "404 Not Found"},
+	out, err := renderer.RenderErrorPage(ErrorPageData{
+		Header:     domain.Header{Title: "example.test"},
+		Page:       domain.Page{Title: "404 Not Found"},
 		StatusCode: 404,
 		StatusText: "404 Not Found",
 		Message:    "Page not found.",
@@ -370,7 +374,7 @@ func TestRenderErrorPageExecuteError(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	out, err := renderer.RenderErrorPage(site.ErrorPageData{})
+	out, err := renderer.RenderErrorPage(ErrorPageData{})
 	if err == nil {
 		t.Fatalf("expected execute error, got output %q", out)
 	}
@@ -389,7 +393,7 @@ func TestRenderResourcePageExecuteError(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	out, err := renderer.RenderResourcePage(site.PageData{})
+	out, err := renderPage(renderer, domain.PageData{})
 	if err == nil {
 		t.Fatalf("expected execute error, got output %q", out)
 	}
@@ -404,8 +408,8 @@ func TestRenderResourcePageBadges(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	out, err := renderer.RenderResourcePage(site.PageData{
-		Resources: []site.ChildResource{
+	out, err := renderPage(renderer, domain.PageData{
+		Resources: []domain.ChildResource{
 			{ID: "card-note", Path: "note.md", Title: "note.md", Badge: "md"},
 			{ID: "card-style", Path: "style.css", Title: "style.css", Badge: "css", Expanded: true},
 			{ID: "card-app", Path: "app.js", Title: "app.js", Badge: "js", Cover: "cover.png"},
@@ -448,9 +452,9 @@ func TestRenderResourcePageVideo(t *testing.T) {
 		t.Fatalf("New error: %v", err)
 	}
 
-	out, err := renderer.RenderResourcePage(site.PageData{
-		Resource: site.Resource{Type: "video", ContentPath: "clip.mp4"},
-		Resources: []site.ChildResource{
+	out, err := renderPage(renderer, domain.PageData{
+		Resource: domain.PageResource{Type: "video", ContentPath: "clip.mp4"},
+		Resources: []domain.ChildResource{
 			{ID: "card-video", Path: "clip.mp4", Title: "clip.mp4", Cover: "clip.mp4", CoverIsVideo: true},
 			{ID: "card-dir", Path: "dir", Title: "dir", IsDir: true, Cover: "dir/.meta/cover.webm", CoverIsVideo: true},
 		},

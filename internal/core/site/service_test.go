@@ -98,7 +98,7 @@ func TestResourcePageBuildsProps(t *testing.T) {
 	}
 
 	service := NewService(reader)
-	props := service.ResourcePage("docs", "example.com:8080", Config{})
+	props := service.ResourcePage("docs", "example.com:8080", domain.PageConfig{})
 
 	if props.Header.Title != "example.com:8080" {
 		t.Errorf("Header.Title = %q", props.Header.Title)
@@ -124,7 +124,7 @@ func TestResourcePageBuildsProps(t *testing.T) {
 	if len(props.Resources) != 3 {
 		t.Fatalf("Resources = %+v", props.Resources)
 	}
-	byPath := make(map[string]ChildResource, len(props.Resources))
+	byPath := make(map[string]domain.ChildResource, len(props.Resources))
 	for _, resource := range props.Resources {
 		byPath[resource.Path] = resource
 	}
@@ -151,7 +151,7 @@ func TestResourcePageBuildsProps(t *testing.T) {
 	if len(section.Resources) != 3 {
 		t.Fatalf("section resources = %+v", section.Resources)
 	}
-	sectionByPath := make(map[string]ChildResource, len(section.Resources))
+	sectionByPath := make(map[string]domain.ChildResource, len(section.Resources))
 	for _, resource := range section.Resources {
 		sectionByPath[resource.Path] = resource
 	}
@@ -219,7 +219,7 @@ func TestResourcePageHeaderFooterExtensions(t *testing.T) {
 	}
 
 	t.Run("flags enabled load markdown and html", func(t *testing.T) {
-		props := NewService(newReader()).ResourcePage("docs", "host", Config{
+		props := NewService(newReader()).ResourcePage("docs", "host", domain.PageConfig{
 			HeaderExtendContent: true,
 			FooterExtendContent: true,
 		})
@@ -238,7 +238,7 @@ func TestResourcePageHeaderFooterExtensions(t *testing.T) {
 	})
 
 	t.Run("flags disabled leave extensions empty", func(t *testing.T) {
-		props := NewService(newReader()).ResourcePage("docs", "host", Config{})
+		props := NewService(newReader()).ResourcePage("docs", "host", domain.PageConfig{})
 		if props.Header.Extension.Markdown != nil || props.Header.Extension.HTML != "" {
 			t.Errorf("header extension = %+v, want empty", props.Header.Extension)
 		}
@@ -248,7 +248,7 @@ func TestResourcePageHeaderFooterExtensions(t *testing.T) {
 	})
 
 	t.Run("flags enabled without files", func(t *testing.T) {
-		props := NewService(newReader()).ResourcePage("bare", "host", Config{
+		props := NewService(newReader()).ResourcePage("bare", "host", domain.PageConfig{
 			HeaderExtendContent: true,
 			FooterExtendContent: true,
 		})
@@ -259,7 +259,7 @@ func TestResourcePageHeaderFooterExtensions(t *testing.T) {
 	})
 
 	t.Run("read errors leave extensions empty", func(t *testing.T) {
-		props := NewService(newReader()).ResourcePage("broken", "host", Config{
+		props := NewService(newReader()).ResourcePage("broken", "host", domain.PageConfig{
 			HeaderExtendContent: true,
 			FooterExtendContent: true,
 		})
@@ -288,7 +288,7 @@ func TestResourcePageRootUnderscoreMovesResourcesToHidden(t *testing.T) {
 		},
 	}
 
-	props := NewService(reader).ResourcePage("root", "host", Config{})
+	props := NewService(reader).ResourcePage("root", "host", domain.PageConfig{})
 	if len(props.Resources) != 0 {
 		t.Errorf("Resources = %+v, want empty", props.Resources)
 	}
@@ -315,7 +315,7 @@ func TestResourcePageMarkdownReadError(t *testing.T) {
 		readErrors: map[string]error{"missing.md": errors.New("read failed")},
 	}
 
-	props := NewService(reader).ResourcePage("docs", "host", Config{})
+	props := NewService(reader).ResourcePage("docs", "host", domain.PageConfig{})
 	if props.Resource.Type != "html" {
 		t.Errorf("Resource.Type = %q, want html", props.Resource.Type)
 	}
@@ -338,7 +338,7 @@ func TestResourcePageContentPaths(t *testing.T) {
 				},
 			}
 
-			props := NewService(reader).ResourcePage("dir", "host", Config{})
+			props := NewService(reader).ResourcePage("dir", "host", domain.PageConfig{})
 			if props.Resource.Type != string(kind) {
 				t.Errorf("Resource.Type = %q, want %q", props.Resource.Type, kind)
 			}
@@ -384,7 +384,7 @@ func TestResourcePageHiddenItemsConfig(t *testing.T) {
 
 	service := NewService(reader)
 
-	props := service.ResourcePage("root", "host", Config{HideItems: true})
+	props := service.ResourcePage("root", "host", domain.PageConfig{HideItems: true})
 	if !props.Config.HideItems {
 		t.Fatalf("PageData.Config = %+v, want HideItems true", props.Config)
 	}
@@ -403,7 +403,7 @@ func TestResourcePageHiddenItemsConfig(t *testing.T) {
 		t.Fatalf("section resources = %+v", props.Sections[0].Resources)
 	}
 
-	hiddenPage := service.ResourcePage("hidden-page", "host", Config{HideItems: true})
+	hiddenPage := service.ResourcePage("hidden-page", "host", domain.PageConfig{HideItems: true})
 	if len(hiddenPage.Resources) != 0 {
 		t.Fatalf("hidden page Resources = %+v, want empty", hiddenPage.Resources)
 	}
@@ -436,7 +436,7 @@ func TestResourcePageNamingMarkersAndOrdering(t *testing.T) {
 		},
 	}
 
-	props := NewService(reader).ResourcePage("root", "host", Config{})
+	props := NewService(reader).ResourcePage("root", "host", domain.PageConfig{})
 
 	if len(props.Resources) != 9 {
 		t.Fatalf("Resources = %+v, want 9", props.Resources)
@@ -517,15 +517,15 @@ func TestResourcePageDividerOnlyBetweenDirsAndFiles(t *testing.T) {
 	}
 	service := NewService(reader)
 
-	files := service.ResourcePage("files", "host", Config{})
+	files := service.ResourcePage("files", "host", domain.PageConfig{})
 	if len(files.Resources) != 2 || files.Resources[0].DividerBefore || files.Resources[1].DividerBefore {
 		t.Errorf("files-only dividers = %+v, want none", files.Resources)
 	}
-	dirs := service.ResourcePage("dirs", "host", Config{})
+	dirs := service.ResourcePage("dirs", "host", domain.PageConfig{})
 	if len(dirs.Resources) != 2 || dirs.Resources[0].DividerBefore || dirs.Resources[1].DividerBefore {
 		t.Errorf("dirs-only dividers = %+v, want none", dirs.Resources)
 	}
-	mixed := service.ResourcePage("mixed", "host", Config{})
+	mixed := service.ResourcePage("mixed", "host", domain.PageConfig{})
 	if len(mixed.Resources) != 2 || mixed.Resources[0].Title != "dir" || mixed.Resources[0].DividerBefore ||
 		mixed.Resources[1].Title != "file.txt" || !mixed.Resources[1].DividerBefore {
 		t.Errorf("mixed resources = %+v, want dir then file with divider", mixed.Resources)
@@ -554,7 +554,7 @@ func TestResourcePageSectionMarkersAndSeparation(t *testing.T) {
 		},
 	}
 
-	props := NewService(reader).ResourcePage("root", "host", Config{})
+	props := NewService(reader).ResourcePage("root", "host", domain.PageConfig{})
 	if len(props.Sections) != 2 {
 		t.Fatalf("Sections = %+v, want 2", props.Sections)
 	}
@@ -601,7 +601,7 @@ func TestResourcePageUnderscoreMovesDemotedAndResetsExpanded(t *testing.T) {
 		},
 	}
 
-	props := NewService(reader).ResourcePage("root", "host", Config{})
+	props := NewService(reader).ResourcePage("root", "host", domain.PageConfig{})
 	if len(props.Resources) != 0 || len(props.DemotedResources) != 0 {
 		t.Fatalf("visible lists = %+v / %+v, want empty", props.Resources, props.DemotedResources)
 	}
@@ -640,7 +640,7 @@ func TestResourcePageMarkersWithHideItems(t *testing.T) {
 	}
 	service := NewService(reader)
 
-	shown := service.ResourcePage("root", "host", Config{HideItems: false})
+	shown := service.ResourcePage("root", "host", domain.PageConfig{HideItems: false})
 	if len(shown.HiddenResources) != 1 || shown.HiddenResources[0].Title != ".hidden" {
 		t.Fatalf("HideItems false HiddenResources = %+v", shown.HiddenResources)
 	}
@@ -651,7 +651,7 @@ func TestResourcePageMarkersWithHideItems(t *testing.T) {
 		t.Fatalf("HideItems false DemotedResources = %+v", shown.DemotedResources)
 	}
 
-	hidden := service.ResourcePage("root", "host", Config{HideItems: true})
+	hidden := service.ResourcePage("root", "host", domain.PageConfig{HideItems: true})
 	if len(hidden.HiddenResources) != 0 {
 		t.Fatalf("HideItems true HiddenResources = %+v, want empty", hidden.HiddenResources)
 	}
@@ -675,7 +675,7 @@ func TestResourcePageTextContent(t *testing.T) {
 		},
 	}
 
-	props := NewService(reader).ResourcePage("plain", "host", Config{})
+	props := NewService(reader).ResourcePage("plain", "host", domain.PageConfig{})
 	if props.Resource.Type != string(domain.KindText) {
 		t.Errorf("Resource.Type = %q", props.Resource.Type)
 	}
@@ -715,9 +715,9 @@ func TestResourcePageBadges(t *testing.T) {
 		},
 	}
 
-	props := NewService(reader).ResourcePage("root", "host", Config{})
+	props := NewService(reader).ResourcePage("root", "host", domain.PageConfig{})
 
-	byTitle := make(map[string]ChildResource)
+	byTitle := make(map[string]domain.ChildResource)
 	for _, resource := range props.Resources {
 		byTitle[resource.Title] = resource
 	}

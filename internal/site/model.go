@@ -1,49 +1,23 @@
+// Package site is a compatibility wrapper over internal/core/site and
+// internal/renderer kept until old internal/server is removed.
 package site
 
-import "github.com/iwwwanow/owo/internal/domain"
+import (
+	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/renderer"
+)
 
 type Extension = domain.PageExtension
 
-type Header struct {
-	Title     string
-	Extension Extension
-}
+type Header = domain.Header
 
-type Page struct {
-	Title       string
-	Description string
-	Html        string
-	Css         string
-	Js          string
-	Cover       string
-}
+type Page = domain.Page
 
-type Resource struct {
-	Type        string
-	ContentPath string
-	Content     string
-	Markdown    []byte
-}
+type Resource = domain.PageResource
 
-type ChildResource struct {
-	ID            string
-	Path          string
-	Title         string
-	Description   string
-	Cover         string
-	CoverIsVideo  bool
-	IsDir         bool
-	Badge         string
-	Expanded      bool
-	DividerBefore bool
-}
+type ChildResource = domain.ChildResource
 
-type Section struct {
-	Label     string
-	Slug      string
-	Resources []ChildResource
-	Demoted   []ChildResource
-}
+type Section = domain.Section
 
 type Config struct {
 	HideItems           bool
@@ -52,19 +26,9 @@ type Config struct {
 	BaseURL             string
 }
 
-type SEO struct {
-	Title        string
-	Description  string
-	CanonicalURL string
-	SiteName     string
-	Locale       string
-	ImageURL     string
-	ImageAlt     string
-	VideoURL     string
-	VideoType    string
-	Noindex      bool
-	JSONLD       string
-}
+type SEO = renderer.SEO
+
+type ErrorPageData = renderer.ErrorPageData
 
 type PageData struct {
 	Header           Header
@@ -77,14 +41,4 @@ type PageData struct {
 	DemotedResources []ChildResource
 	HiddenResources  []ChildResource
 	Sections         []Section
-}
-
-type ErrorPageData struct {
-	Header     Header
-	Page       Page
-	SEO        SEO
-	StatusCode int
-	StatusText string
-	Message    string
-	Path       string
 }

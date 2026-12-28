@@ -37,10 +37,19 @@ message PageConfig {
 
 // PageResource describes the rendered resource itself.
 message PageResource {
+  // type is the rendered resource type ("html" when markdown is loaded).
   string type = 1;
   string content_path = 2;
   string content = 3;
+  // markdown is the raw .meta/index.md content when markdown_loaded is true.
   bytes markdown = 4;
+  // path, name, kind and cover_path are the resource metadata needed by the
+  // renderer to build SEO/head without filesystem access.
+  string path = 5;
+  string name = 6;
+  string kind = 7;
+  string cover_path = 8;
+  bool markdown_loaded = 9;
 }
 
 // ChildResource is an item in a page resource list or section.
