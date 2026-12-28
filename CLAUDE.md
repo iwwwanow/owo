@@ -45,7 +45,7 @@ Creates `./owo/{uploads,cache,authorized_keys,ssh_keys}` and a managed `./docker
 
 ## Documentation
 
-User documentation lives in `docs/` (VitePress, English) and is published at https://iwwwanow.github.io/owo/. Build with `pnpm docs:build`, preview with `pnpm docs:preview`. The HTTP API is described by swag annotations in Go; `./scripts/generate-openapi.sh` regenerates `docs/public/openapi.json`, and `internal/gateway/openapi_contract_test.go` enforces the contract.
+User documentation lives in `docs/` (VitePress, English) and is published at https://iwwwanow.github.io/owo/. Build with `pnpm docs:build`, preview with `pnpm docs:preview`. The HTTP API is described by swag annotations in Go; `./scripts/generate-openapi.sh` regenerates `docs/public/openapi.json`, and `internal/apps/gateway/openapi_contract_test.go` enforces the contract.
 
 ## Architecture
 
@@ -55,13 +55,13 @@ User documentation lives in `docs/` (VitePress, English) and is published at htt
 
 The system runs as four services plus a shared client package:
 
-- **core** (`cmd/core`, `internal/core`) — platform engine and state owner: file `Store` (`internal/core/content`), page model (`internal/core/site`), image cache (`internal/core/imagecache`), in-memory feature registry and lease/TTL (`internal/core/registry`), gRPC `Core` and `ServiceRegistry`; owns `PUBLIC_DIR`, `CACHE_DIR`, backup limits, `FEATURE_LEASE_TTL` and core features
-- **renderer** (`cmd/renderer`, `internal/renderer`) — parses templates once from `TEMPLATES_DIR`, renders HTML/error/sitemap/robots, builds SEO (`title/description`, canonical, OG/Twitter, JSON-LD, `noindex` on errors); gRPC `Renderer`, no durable state, no filesystem reads
-- **gateway** (`cmd/gateway`, `internal/gateway`) — thin HTTP facade: routing, handlers, Bearer admin auth, recovery, feature gate via core `ListFeatures` (fail-closed 404), HTTP contract and swag/OpenAPI annotations; maps gRPC/stream errors; serves `/assets` from `STATIC_DIR`; uploads via `http.ServeContent` adapter; `?static` wins over `?api`, resize symlinks rejected outside uploads; backup skips invalid/external symlinks and directory symlinks; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore`, 404 JSON); `robots.txt`/`sitemap.xml` routes; base URL from `PUBLIC_URL`/`SITE_URL` or request `Host` + `X-Forwarded-Proto`/TLS
-- **worker** (`cmd/worker`, `internal/worker`) — background tasks; currently periodic cache cleanup every `CACHE_CLEANUP_INTERVAL` through core `ClearCache`, skipped with a log when `worker.cache-cleanup`/`core.cache` is inactive
-- **domain** (`internal/domain`) — pure models and rules without I/O; **text** (`internal/text`) — transliteration; **contracts** (`internal/contracts`) — generated protobuf/gRPC from `proto/owo/v1`
-- **serviceclient** (`internal/serviceclient`) — shared gRPC clients/converters and `Registrar` registration/heartbeat/re-registration with lease TTL from core
-- **config** (`internal/config`) — per-service loaders `LoadCore`/`LoadGateway`/`LoadRenderer`/`LoadWorker`; each service reads only its variables and validates `OWO_DISABLED_FEATURES` for its own feature ids
+- **core** (`cmd/core`, `internal/apps/core`) — platform engine and state owner: file `Store` (`internal/apps/core/content`), page model (`internal/apps/core/site`), image cache (`internal/apps/core/imagecache`), in-memory feature registry and lease/TTL (`internal/apps/core/registry`), gRPC `Core` and `ServiceRegistry`; owns `PUBLIC_DIR`, `CACHE_DIR`, backup limits, `FEATURE_LEASE_TTL` and core features
+- **renderer** (`cmd/renderer`, `internal/apps/renderer`) — parses templates once from `TEMPLATES_DIR`, renders HTML/error/sitemap/robots, builds SEO (`title/description`, canonical, OG/Twitter, JSON-LD, `noindex` on errors); gRPC `Renderer`, no durable state, no filesystem reads
+- **gateway** (`cmd/gateway`, `internal/apps/gateway`) — thin HTTP facade: routing, handlers, Bearer admin auth, recovery, feature gate via core `ListFeatures` (fail-closed 404), HTTP contract and swag/OpenAPI annotations; maps gRPC/stream errors; serves `/assets` from `STATIC_DIR`; uploads via `http.ServeContent` adapter; `?static` wins over `?api`, resize symlinks rejected outside uploads; backup skips invalid/external symlinks and directory symlinks; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore`, 404 JSON); `robots.txt`/`sitemap.xml` routes; base URL from `PUBLIC_URL`/`SITE_URL` or request `Host` + `X-Forwarded-Proto`/TLS
+- **worker** (`cmd/worker`, `internal/apps/worker`) — background tasks; currently periodic cache cleanup every `CACHE_CLEANUP_INTERVAL` through core `ClearCache`, skipped with a log when `worker.cache-cleanup`/`core.cache` is inactive
+- **domain** (`internal/packages/domain`) — pure models and rules without I/O; **text** (`internal/packages/text`) — transliteration; **contracts** (`internal/packages/contracts`) — generated protobuf/gRPC from `proto/owo/v1`
+- **serviceclient** (`internal/packages/serviceclient`) — shared gRPC clients/converters and `Registrar` registration/heartbeat/re-registration with lease TTL from core
+- **config** (`internal/packages/config`, per-service `cmd/<service>/config.go`) — shared parsing helpers and feature flag primitives; per-service loaders `LoadCore`/`LoadGateway`/`LoadRenderer`/`LoadWorker` in `cmd/<service>`; each service reads only its variables and validates `OWO_DISABLED_FEATURES` for its own feature ids
 - **cmd/cli** — minimal `owo` CLI (`help`/`version`)
 
 ### Data flow
