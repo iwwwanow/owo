@@ -94,7 +94,7 @@ var contractRoutes = []contractRoute{
 func loadContractSpec(t *testing.T) (*loads.Document, *loads.Document) {
 	t.Helper()
 
-	specPath := filepath.Join("..", "..", "docs", "public", "openapi.json")
+	specPath := filepath.Join("..", "..", "..", "docs", "public", "openapi.json")
 	doc, err := loads.Spec(specPath)
 	if err != nil {
 		t.Fatalf("load OpenAPI spec %s: %v", specPath, err)

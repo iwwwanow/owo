@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/iwwwanow/owo/internal/contracts"
-	"github.com/iwwwanow/owo/internal/core/content"
+	"github.com/iwwwanow/owo/internal/apps/core/content"
 	"github.com/iwwwanow/owo/internal/domain"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"

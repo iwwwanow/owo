@@ -14,12 +14,12 @@ import (
 
 	"github.com/disintegration/imaging"
 	"github.com/iwwwanow/owo/internal/contracts"
-	core "github.com/iwwwanow/owo/internal/core"
-	"github.com/iwwwanow/owo/internal/core/content"
-	"github.com/iwwwanow/owo/internal/core/imagecache"
-	"github.com/iwwwanow/owo/internal/core/registry"
+	core "github.com/iwwwanow/owo/internal/apps/core"
+	"github.com/iwwwanow/owo/internal/apps/core/content"
+	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
+	"github.com/iwwwanow/owo/internal/apps/core/registry"
 	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/renderer"
+	"github.com/iwwwanow/owo/internal/apps/renderer"
 	"github.com/iwwwanow/owo/internal/serviceclient"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -53,7 +53,7 @@ func makeTestPNG(t *testing.T, path string, width, height int) {
 
 func repoTemplatesDir(t *testing.T) string {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "web", "templates"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "..", "web", "templates"))
 	if err != nil {
 		t.Fatalf("abs templates path: %v", err)
 	}

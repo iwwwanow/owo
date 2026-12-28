@@ -10,7 +10,7 @@ import (
 	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/domain"
 	"github.com/iwwwanow/owo/internal/serviceclient"
-	"github.com/iwwwanow/owo/internal/worker"
+	"github.com/iwwwanow/owo/internal/apps/worker"
 )
 
 var (

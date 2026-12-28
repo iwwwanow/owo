@@ -14,12 +14,12 @@ import (
 	"time"
 
 	"github.com/iwwwanow/owo/internal/contracts"
-	core "github.com/iwwwanow/owo/internal/core"
-	"github.com/iwwwanow/owo/internal/core/content"
-	"github.com/iwwwanow/owo/internal/core/imagecache"
-	"github.com/iwwwanow/owo/internal/core/registry"
+	core "github.com/iwwwanow/owo/internal/apps/core"
+	"github.com/iwwwanow/owo/internal/apps/core/content"
+	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
+	"github.com/iwwwanow/owo/internal/apps/core/registry"
 	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/renderer"
+	"github.com/iwwwanow/owo/internal/apps/renderer"
 	"github.com/iwwwanow/owo/internal/serviceclient"
 	"google.golang.org/grpc"
 )

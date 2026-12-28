@@ -13,7 +13,7 @@ import (
 
 	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/gateway"
+	"github.com/iwwwanow/owo/internal/apps/gateway"
 	"github.com/iwwwanow/owo/internal/serviceclient"
 )
 

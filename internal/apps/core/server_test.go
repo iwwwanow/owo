@@ -12,9 +12,9 @@ import (
 
 	"github.com/disintegration/imaging"
 	"github.com/iwwwanow/owo/internal/contracts"
-	"github.com/iwwwanow/owo/internal/core/content"
-	"github.com/iwwwanow/owo/internal/core/imagecache"
-	"github.com/iwwwanow/owo/internal/core/registry"
+	"github.com/iwwwanow/owo/internal/apps/core/content"
+	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
+	"github.com/iwwwanow/owo/internal/apps/core/registry"
 	"github.com/iwwwanow/owo/internal/domain"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

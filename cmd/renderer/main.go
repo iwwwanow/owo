@@ -13,7 +13,7 @@ import (
 	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/contracts"
 	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/renderer"
+	"github.com/iwwwanow/owo/internal/apps/renderer"
 	"github.com/iwwwanow/owo/internal/serviceclient"
 	"google.golang.org/grpc"
 )

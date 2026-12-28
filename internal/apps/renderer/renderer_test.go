@@ -28,7 +28,7 @@ func writeTestFile(t *testing.T, path, content string) {
 func repoTemplatesDir(t *testing.T) string {
 	t.Helper()
 
-	dir, err := filepath.Abs(filepath.Join("..", "..", "web", "templates"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "..", "web", "templates"))
 	if err != nil {
 		t.Fatalf("abs templates path: %v", err)
 	}

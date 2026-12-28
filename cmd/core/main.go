@@ -12,10 +12,10 @@ import (
 
 	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/contracts"
-	core "github.com/iwwwanow/owo/internal/core"
-	"github.com/iwwwanow/owo/internal/core/content"
-	"github.com/iwwwanow/owo/internal/core/imagecache"
-	"github.com/iwwwanow/owo/internal/core/registry"
+	core "github.com/iwwwanow/owo/internal/apps/core"
+	"github.com/iwwwanow/owo/internal/apps/core/content"
+	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
+	"github.com/iwwwanow/owo/internal/apps/core/registry"
 	"google.golang.org/grpc"
 )
 
