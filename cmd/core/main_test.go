@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/iwwwanow/owo/internal/config"
 	"google.golang.org/grpc"
 )
 
@@ -65,8 +66,8 @@ func TestMainWiring(t *testing.T) {
 		if exitCode != -1 {
 			t.Fatalf("exit code = %d, want no exit", exitCode)
 		}
-		if gotAddr != defaultCoreListen {
-			t.Errorf("listen addr = %q, want %q", gotAddr, defaultCoreListen)
+		if gotAddr != config.DefaultCoreAddr {
+			t.Errorf("listen addr = %q, want %q", gotAddr, config.DefaultCoreAddr)
 		}
 	})
 
@@ -97,7 +98,7 @@ func TestMainWiring(t *testing.T) {
 	})
 
 	t.Run("config error", func(t *testing.T) {
-		getenv = mapGetenv(map[string]string{"PORT": "bad"})
+		getenv = mapGetenv(map[string]string{"BACKUP_MAX_BYTES": "bad"})
 		exitCode := 0
 		exitFunc = func(code int) { exitCode = code }
 		main()

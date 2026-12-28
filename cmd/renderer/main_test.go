@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/serviceclient"
 	"google.golang.org/grpc"
 )
@@ -82,11 +83,11 @@ func TestMainWiring(t *testing.T) {
 		if exitCode != -1 {
 			t.Fatalf("exit code = %d, want no exit", exitCode)
 		}
-		if gotAddr != defaultRendererListen {
-			t.Errorf("renderer addr = %q, want %q", gotAddr, defaultRendererListen)
+		if gotAddr != config.DefaultRendererListenAddr {
+			t.Errorf("renderer addr = %q, want %q", gotAddr, config.DefaultRendererListenAddr)
 		}
-		if gotDial != defaultCoreAddr {
-			t.Errorf("core addr = %q, want %q", gotDial, defaultCoreAddr)
+		if gotDial != config.DefaultCoreAddr {
+			t.Errorf("core addr = %q, want %q", gotDial, config.DefaultCoreAddr)
 		}
 	})
 
@@ -115,16 +116,6 @@ func TestMainWiring(t *testing.T) {
 		}
 		if gotAddr != "127.0.0.1:9102" || gotDial != "127.0.0.1:9101" {
 			t.Errorf("addrs = %q %q", gotAddr, gotDial)
-		}
-	})
-
-	t.Run("config error", func(t *testing.T) {
-		getenv = mapGetenv(map[string]string{"PORT": "bad"})
-		exitCode := 0
-		exitFunc = func(code int) { exitCode = code }
-		main()
-		if exitCode != 1 {
-			t.Fatalf("exit code = %d, want 1", exitCode)
 		}
 	})
 

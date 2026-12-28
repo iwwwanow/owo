@@ -13,8 +13,6 @@ import (
 	"github.com/iwwwanow/owo/internal/worker"
 )
 
-const defaultCoreAddr = "127.0.0.1:9001"
-
 var (
 	getenv        = os.Getenv
 	logger        = slog.Default()
@@ -31,19 +29,11 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.Load(getenv)
+	cfg, err := config.LoadWorker(getenv)
 	if err != nil {
 		return err
 	}
-	disabled, err := config.ParseDisabledFeatures(domain.ServiceWorker, getenv(config.EnvDisabledFeatures))
-	if err != nil {
-		return err
-	}
-	coreAddr := getenv("CORE_ADDR")
-	if coreAddr == "" {
-		coreAddr = defaultCoreAddr
-	}
-	coreConn, err := dial(coreAddr)
+	coreConn, err := dial(cfg.CoreAddr)
 	if err != nil {
 		return err
 	}
@@ -52,7 +42,7 @@ func run() error {
 
 	features := domain.Catalog(domain.ServiceWorker)
 	for i := range features {
-		if disabled[features[i].ID] {
+		if cfg.DisabledFeatures[features[i].ID] {
 			features[i].Enabled = false
 		}
 	}
@@ -82,7 +72,7 @@ func run() error {
 		cleanup.Run(ctx)
 	}()
 
-	logger.Info("worker starting", "core_addr", coreAddr)
+	logger.Info("worker starting", "core_addr", cfg.CoreAddr)
 	<-ctx.Done()
 	<-workerDone
 	<-registrarDone

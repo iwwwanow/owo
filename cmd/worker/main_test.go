@@ -8,6 +8,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/serviceclient"
 	"google.golang.org/grpc"
 )
@@ -58,8 +59,8 @@ func TestMainWiring(t *testing.T) {
 		if exitCode != -1 {
 			t.Fatalf("exit code = %d, want no exit", exitCode)
 		}
-		if gotAddr != defaultCoreAddr {
-			t.Errorf("core addr = %q, want %q", gotAddr, defaultCoreAddr)
+		if gotAddr != config.DefaultCoreAddr {
+			t.Errorf("core addr = %q, want %q", gotAddr, config.DefaultCoreAddr)
 		}
 	})
 
@@ -87,7 +88,7 @@ func TestMainWiring(t *testing.T) {
 	})
 
 	t.Run("config error", func(t *testing.T) {
-		getenv = mapGetenv(map[string]string{"PORT": "bad"})
+		getenv = mapGetenv(map[string]string{"CACHE_CLEANUP_INTERVAL": "bad"})
 		exitCode := 0
 		exitFunc = func(code int) { exitCode = code }
 		main()

@@ -18,11 +18,6 @@ import (
 	"google.golang.org/grpc"
 )
 
-const (
-	defaultRendererListen = "127.0.0.1:9002"
-	defaultCoreAddr       = "127.0.0.1:9001"
-)
-
 var (
 	getenv          = os.Getenv
 	logger          = slog.Default()
@@ -43,24 +38,12 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.Load(getenv)
+	cfg, err := config.LoadRenderer(getenv)
 	if err != nil {
 		return err
-	}
-	disabled, err := config.ParseDisabledFeatures(domain.ServiceRenderer, getenv(config.EnvDisabledFeatures))
-	if err != nil {
-		return err
-	}
-	coreAddr := getenv("CORE_ADDR")
-	if coreAddr == "" {
-		coreAddr = defaultCoreAddr
-	}
-	rendererAddr := getenv("RENDERER_LISTEN_ADDR")
-	if rendererAddr == "" {
-		rendererAddr = defaultRendererListen
 	}
 
-	coreConn, err := dial(coreAddr)
+	coreConn, err := dial(cfg.CoreAddr)
 	if err != nil {
 		return err
 	}
@@ -71,14 +54,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	listener, err := listen("tcp", rendererAddr)
+	listener, err := listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return err
 	}
 
 	features := domain.Catalog(domain.ServiceRenderer)
 	for i := range features {
-		if disabled[features[i].ID] {
+		if cfg.DisabledFeatures[features[i].ID] {
 			features[i].Enabled = false
 		}
 	}
@@ -101,7 +84,7 @@ func run() error {
 
 	grpcServer := newGRPCServer()
 	contracts.RegisterRendererServer(grpcServer, renderer.NewGRPCServer(htmlRenderer, client))
-	logger.Info("renderer starting", "addr", rendererAddr)
+	logger.Info("renderer starting", "addr", cfg.ListenAddr)
 	return serve(grpcServer, listener)
 }
 

@@ -23,9 +23,6 @@ const (
 	writeTimeout      = 30 * time.Second
 	idleTimeout       = 60 * time.Second
 	shutdownTimeout   = 10 * time.Second
-
-	defaultCoreAddr     = "127.0.0.1:9001"
-	defaultRendererAddr = "127.0.0.1:9002"
 )
 
 func defaultListenAndServe(srv *http.Server) error {
@@ -64,30 +61,17 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.Load(getenv)
-	if err != nil {
-		return err
-	}
-	disabled, err := config.ParseDisabledFeatures(domain.ServiceGateway, getenv(config.EnvDisabledFeatures))
+	cfg, err := config.LoadGateway(getenv)
 	if err != nil {
 		return err
 	}
 
-	coreAddr := getenv("CORE_ADDR")
-	if coreAddr == "" {
-		coreAddr = defaultCoreAddr
-	}
-	rendererAddr := getenv("RENDERER_ADDR")
-	if rendererAddr == "" {
-		rendererAddr = defaultRendererAddr
-	}
-
-	coreConn, err := dial(coreAddr)
+	coreConn, err := dial(cfg.CoreAddr)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = coreConn.Close() }()
-	rendererConn, err := dial(rendererAddr)
+	rendererConn, err := dial(cfg.RendererAddr)
 	if err != nil {
 		return err
 	}
@@ -98,7 +82,7 @@ func run() error {
 
 	features := domain.Catalog(domain.ServiceGateway)
 	for i := range features {
-		if disabled[features[i].ID] {
+		if cfg.DisabledFeatures[features[i].ID] {
 			features[i].Enabled = false
 		}
 	}

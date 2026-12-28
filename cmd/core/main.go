@@ -19,8 +19,6 @@ import (
 	"google.golang.org/grpc"
 )
 
-const defaultCoreListen = "127.0.0.1:9001"
-
 var (
 	getenv          = os.Getenv
 	logger          = slog.Default()
@@ -40,18 +38,15 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.Load(getenv)
+	cfg, err := config.LoadCore(getenv)
 	if err != nil {
 		return err
 	}
-	reg, err := registry.NewFromEnv(getenv, nil)
-	if err != nil {
-		return err
-	}
-	addr := getenv("CORE_LISTEN_ADDR")
-	if addr == "" {
-		addr = defaultCoreListen
-	}
+	reg := registry.New(registry.Options{
+		LeaseTTL:         cfg.FeatureLeaseTTL,
+		DisabledFeatures: cfg.DisabledFeatures,
+	})
+	addr := cfg.ListenAddr
 	listener, err := listen("tcp", addr)
 	if err != nil {
 		return err
