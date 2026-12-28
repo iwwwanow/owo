@@ -21,6 +21,7 @@ SUFFIX="$$-$RANDOM"
 C_A="owo-smoke-a-$SUFFIX"
 C_B="owo-smoke-b-$SUFFIX"
 C_C="owo-smoke-c-$SUFFIX"
+C_FAIL="owo-smoke-fail-$SUFFIX"
 COMPOSE_PROJECT="owo-smoke-$SUFFIX"
 COMPOSE_DIR="$WORK/compose"
 COMPOSE_FILE="$COMPOSE_DIR/compose.yml"
@@ -34,6 +35,7 @@ cleanup() {
     docker rm -f "$C_A" >/dev/null 2>&1
     docker rm -f "$C_B" >/dev/null 2>&1
     docker rm -f "$C_C" >/dev/null 2>&1
+    docker rm -f "$C_FAIL" >/dev/null 2>&1
     if [ -d "$WORK" ]; then
         docker run --rm --entrypoint sh -v "$WORK:/work" "$IMAGE" -c 'rm -rf /work/*' >/dev/null 2>&1
         rm -rf "$WORK"
@@ -77,6 +79,23 @@ wait_ssh() {
         sleep 0.5
     done
     return 1
+}
+
+wait_http_code() {
+    local port="$1" path="$2" want="$3" i code
+    for i in {1..60}; do
+        code="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path" 2>/dev/null || true)"
+        if [ "$code" = "$want" ]; then
+            return 0
+        fi
+        sleep 0.5
+    done
+    return 1
+}
+
+process_pid() {
+    local container="$1" comm="$2"
+    docker exec "$container" sh -c 'ps -o pid,comm' | awk -v c="$comm" '$2 == c {print $1; exit}'
 }
 
 wait_pid_change() {
@@ -154,7 +173,11 @@ wait_ssh "$SSH_A" || fail "SSH did not start in container A"
 
 PID1="$(docker exec "$C_A" sh -c 'cat /proc/1/comm')"
 [ "$PID1" = "tini" ] || fail "PID 1 is $PID1, expected tini"
-ok "container A ready (http=$HTTP_A ssh=$SSH_A), PID 1 is tini"
+for proc in sshd core renderer gateway worker; do
+    pid="$(process_pid "$C_A" "$proc")"
+    [ -n "$pid" ] || fail "process $proc is not running in container A"
+done
+ok "container A ready (http=$HTTP_A ssh=$SSH_A), PID 1 is tini, all services running"
 
 docker exec "$C_A" test -s /etc/ssh/ssh_host_rsa_key || fail "RSA host key was not generated"
 docker exec "$C_A" test -s /etc/ssh/ssh_host_rsa_key.pub || fail "RSA host key public part was not generated"
@@ -259,20 +282,22 @@ sleep 1.5
 check_no_zombies "$C_A" || fail "zombie processes found in container A"
 ok "no zombies after repeated sftp sessions and an orphan process"
 
-SSHD_OLD="$(docker exec "$C_A" sh -c 'ps -o pid,comm' | awk '$2 == "sshd" {print $1; exit}')"
-SERVER_OLD="$(docker exec "$C_A" sh -c 'ps -o pid,comm' | awk '$2 == "server" {print $1; exit}')"
+SSHD_OLD="$(process_pid "$C_A" sshd)"
 [ -n "$SSHD_OLD" ] || fail "could not find sshd process"
-[ -n "$SERVER_OLD" ] || fail "could not find server process"
 
 docker exec "$C_A" sh -c "kill -TERM $SSHD_OLD"
 wait_ssh "$SSH_A" || fail "sshd did not restart"
 SSHD_NEW="$(wait_pid_change "$C_A" sshd "$SSHD_OLD")" || fail "sshd PID did not change after restart"
 ok "sshd restarted ($SSHD_OLD -> $SSHD_NEW)"
 
-docker exec "$C_A" sh -c "kill -TERM $SERVER_OLD"
-SERVER_NEW="$(wait_pid_change "$C_A" server "$SERVER_OLD")" || fail "server PID did not change after restart"
-wait_http "$HTTP_A" || fail "HTTP did not recover after server restart"
-ok "server restarted ($SERVER_OLD -> $SERVER_NEW)"
+for proc in gateway renderer core worker; do
+    old_pid="$(process_pid "$C_A" "$proc")"
+    [ -n "$old_pid" ] || fail "could not find $proc process"
+    docker exec "$C_A" sh -c "kill -TERM $old_pid"
+    new_pid="$(wait_pid_change "$C_A" "$proc" "$old_pid")" || fail "$proc PID did not change after restart"
+    wait_http "$HTTP_A" || fail "HTTP did not recover after $proc restart"
+    ok "$proc restarted ($old_pid -> $new_pid)"
+done
 
 run_sftp "$SSH_A" "$KNOWN_A" "$WORK/sftp_ls_batch" >/dev/null 2>&1 || fail "sftp failed after restarts"
 check_no_zombies "$C_A" || fail "zombie processes found after restarts"
@@ -282,6 +307,23 @@ EXIT_A="$(docker inspect -f '{{.State.ExitCode}}' "$C_A")"
 [ "$EXIT_A" = "0" ] || fail "container A exited with code $EXIT_A (not a graceful stop)"
 docker rm "$C_A" >/dev/null
 ok "container A stopped gracefully"
+
+# Fail-closed gateway: unreachable core/renderer must answer 404 everywhere.
+docker run -d --name "$C_FAIL" \
+    --entrypoint /app/gateway \
+    -e PORT=8080 \
+    -e CORE_ADDR=127.0.0.1:1 \
+    -e RENDERER_ADDR=127.0.0.1:2 \
+    -e STATIC_DIR=/var/www/owo/static \
+    -p 127.0.0.1::8080 \
+    "$IMAGE" >/dev/null
+FAIL_HTTP="$(host_port "$C_FAIL" 8080/tcp)"
+wait_http_code "$FAIL_HTTP" "/" 404 || fail "gateway without core/renderer did not return 404 on /"
+wait_http_code "$FAIL_HTTP" "/assets/css/index.css" 404 || fail "gateway without core/renderer did not return 404 on /assets"
+wait_http_code "$FAIL_HTTP" "/backup" 404 || fail "gateway without core/renderer did not return 404 on /backup"
+ok "gateway fail-closed with unreachable core/renderer returns 404"
+docker stop -t 10 "$C_FAIL" >/dev/null || fail "docker stop failed for fail container"
+docker rm "$C_FAIL" >/dev/null
 
 # Container B: host keys mounted like in docker-compose.image.yml, SSH_PORT override.
 docker run -d --name "$C_B" \

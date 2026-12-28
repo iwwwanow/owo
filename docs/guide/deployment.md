@@ -2,7 +2,7 @@
 
 ## Docker image
 
-The repository builds a single Alpine-based image that contains the Go server, templates, static assets and an OpenSSH server for SFTP uploads. `tini` is PID 1 and `scripts/docker-entrypoint.sh` starts and supervises both `sshd` and the owo server, restarting either process if it exits.
+The repository builds a single Alpine-based image that contains the `core`, `gateway`, `renderer` and `worker` services, the `owo` CLI, templates, static assets and an OpenSSH server for SFTP uploads. `tini` is PID 1 and `scripts/docker-entrypoint.sh` starts and supervises `sshd` and all four services, restarting any process that exits. The gateway listens on `PORT` (8080 in the image); internal gRPC services listen on loopback (`CORE_LISTEN_ADDR`/`RENDERER_LISTEN_ADDR`, defaults `127.0.0.1:9001/9002`).
 
 Build locally:
 
@@ -19,7 +19,13 @@ The image sets default environment values:
 | `STATIC_DIR` | `/var/www/owo/static` |
 | `CACHE_DIR` | `/var/www/owo/cache` |
 | `TEMPLATES_DIR` | `/var/www/owo/templates` |
+| `CORE_LISTEN_ADDR` | `127.0.0.1:9001` |
+| `RENDERER_LISTEN_ADDR` | `127.0.0.1:9002` |
+| `CORE_ADDR` | `127.0.0.1:9001` |
+| `RENDERER_ADDR` | `127.0.0.1:9002` |
 | `TZ` | `Europe/Moscow` |
+
+`OWO_DISABLED_FEATURES` disables comma-separated feature ids for one service; when a route's feature is inactive or a dependency service is unavailable, the gateway fails closed with `404`. `FEATURE_LEASE_TTL` is read only by core; clients use the TTL returned on registration.
 
 The container entrypoint also reads:
 
@@ -94,7 +100,7 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/cache
 
 ## Image cache
 
-Resized images are stored at `CACHE_DIR/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP. Resizing is limited to three concurrent operations; GIF files are served as-is. The cache is fully cleared in the background every `CACHE_CLEANUP_INTERVAL` (default `120h`); cleanup errors are logged and the periodic loop continues. Manual `POST /cache/clear` remains available.
+Resized images are stored at `CACHE_DIR/{W}x{H}/{path}`. Supported formats: JPEG, PNG, GIF, BMP, WebP. Resizing is limited to three concurrent operations; GIF files are served as-is. The `worker` service clears the cache every `CACHE_CLEANUP_INTERVAL` (default `120h`) through core `ClearCache`; cleanup is skipped with a log when `worker.cache-cleanup` or `core.cache` is inactive, and cleanup errors are logged while the periodic loop continues. Manual `POST /cache/clear` remains available.
 
 ## Reverse proxy
 
@@ -104,7 +110,7 @@ When owo runs behind a reverse proxy, set `PUBLIC_URL` (or `SITE_URL`) to the pu
 
 The repository uses GitHub Actions in `.github/workflows/release.yml`. On push to `master`, the `Test` job runs `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...` and enforces `total: (statements) 100.0%`. Semantic Release publishes a GitHub release; when a release is created, a Docker job builds multi-platform images and pushes `ghcr.io/iwwwanow/owo:<version>` and `:latest`.
 
-`scripts/smoke-container.sh [image]` exercises a built image end to end (HTTP routes, `?api`, resize, admin endpoints, SEO tags, SFTP uploads, symlink aliases, graceful stop and host key persistence).
+`scripts/smoke-container.sh [image]` exercises a built image end to end (HTTP routes, `?api`, resize, admin endpoints, SEO tags, SFTP uploads, symlink aliases, service restarts, fail-closed gateway without core/renderer, graceful stop and host key persistence).
 
 ## Development
 
@@ -112,11 +118,11 @@ The repository uses GitHub Actions in `.github/workflows/release.yml`. On push t
 # Run with hot reload (docker-compose.yml, Air)
 docker-compose up air
 
-# Run locally without the container
-TEMPLATES_DIR=web/templates PUBLIC_DIR=./test/uploads STATIC_DIR=./web/static CACHE_DIR=./tmp/cache go run ./cmd/owo
+# Run all services locally without the container
+./scripts/dev.sh
 
-# Build the server
-go build -o ./tmp/main ./cmd/owo
+# Build all service binaries
+go build -o ./tmp/bin/ ./cmd/core ./cmd/gateway ./cmd/renderer ./cmd/worker ./cmd/cli
 ```
 
 To edit `uiu` styles against owo without touching the submodule, create a gitignored `docker-compose.override.yml`:

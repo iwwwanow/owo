@@ -26,7 +26,7 @@ Full documentation: **https://iwwwanow.github.io/owo/**
 - **Markdown and media** — `.md` files are rendered as HTML; images and videos render inline
 - **Per-directory metadata** — `.meta/` holds page text, CSS, JS, header/footer content and covers
 - **Resource aliases** — symlinks in `PUBLIC_DIR` expose files or directories under another name
-- **Docker-native** — single container with the HTTP server and SSH/SFTP uploads
+- **Docker-native** — single container with the HTTP gateway, core, renderer, worker and SSH/SFTP uploads
 - **HTTP API and docs** — `?api`, raw files, resizing and an OpenAPI reference
 
 ## Development
@@ -46,13 +46,13 @@ docker-compose up air
 Run locally without the container:
 
 ```sh
-TEMPLATES_DIR=web/templates PUBLIC_DIR=./test/uploads STATIC_DIR=./web/static CACHE_DIR=./tmp/cache go run ./cmd/owo
+./scripts/dev.sh
 ```
 
 Build and test:
 
 ```sh
-go build -o ./tmp/main ./cmd/owo
+go build ./...
 go test -race ./...
 ```
 

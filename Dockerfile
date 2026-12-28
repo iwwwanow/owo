@@ -3,7 +3,11 @@ WORKDIR /app
 COPY . .
 RUN test -s /app/web/static/uiu/owo.css
 RUN go mod download
-RUN CGO_ENABLED=0 go build -o /server ./cmd/owo
+RUN CGO_ENABLED=0 go build -o /app/bin/core ./cmd/core \
+	&& CGO_ENABLED=0 go build -o /app/bin/gateway ./cmd/gateway \
+	&& CGO_ENABLED=0 go build -o /app/bin/renderer ./cmd/renderer \
+	&& CGO_ENABLED=0 go build -o /app/bin/worker ./cmd/worker \
+	&& CGO_ENABLED=0 go build -o /app/bin/owo ./cmd/cli
 
 FROM alpine:3.22.1
 WORKDIR /app
@@ -16,7 +20,11 @@ RUN apk add --no-cache \
 	&& mkdir -p /root/.ssh \
 	&& chmod 700 /root/.ssh
 
-COPY --from=builder /server /app/server
+COPY --from=builder /app/bin/core /app/core
+COPY --from=builder /app/bin/gateway /app/gateway
+COPY --from=builder /app/bin/renderer /app/renderer
+COPY --from=builder /app/bin/worker /app/worker
+COPY --from=builder /app/bin/owo /app/owo
 COPY --from=builder /app/web/static /var/www/owo/static
 COPY --from=builder /app/web/templates /var/www/owo/templates
 
@@ -41,10 +49,14 @@ ENV PORT=8080 \
 	STATIC_DIR=/var/www/owo/static \
 	CACHE_DIR=/var/www/owo/cache \
 	TEMPLATES_DIR=/var/www/owo/templates \
+	CORE_LISTEN_ADDR=127.0.0.1:9001 \
+	RENDERER_LISTEN_ADDR=127.0.0.1:9002 \
+	CORE_ADDR=127.0.0.1:9001 \
+	RENDERER_ADDR=127.0.0.1:9002 \
 	LANG=C.UTF-8
 
 # TODO: for what?
 # VOLUME ["/var/www/owo/shared"]
 
-# CMD ["sh", "-c", "/usr/sbin/sshd -D & /app/server"]
+# CMD ["sh", "-c", "/usr/sbin/sshd -D & /app/gateway"]
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]

@@ -16,6 +16,10 @@ services:
       - STATIC_DIR=/var/www/owo/static
       - CACHE_DIR=/var/www/owo/cache
       - TEMPLATES_DIR=/var/www/owo/templates
+      - CORE_LISTEN_ADDR=127.0.0.1:9001
+      - RENDERER_LISTEN_ADDR=127.0.0.1:9002
+      - CORE_ADDR=127.0.0.1:9001
+      - RENDERER_ADDR=127.0.0.1:9002
     command: air -c .air.toml
 
   # owo:

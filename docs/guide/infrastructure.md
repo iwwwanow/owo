@@ -54,9 +54,9 @@ Graphical SFTP clients often cannot create symlinks; use the SFTP CLI `symlink t
 - ensures `/root/.ssh` permissions and `600` on `authorized_keys` if present;
 - renders `/tmp/owo_sshd_config` from `/etc/ssh/sshd_config` with `ForceCommand internal-sftp -d "$PUBLIC_DIR"` and runtime `SSH_PORT`;
 - generates missing SSH host keys and fixes their permissions;
-- starts `/usr/sbin/sshd -D -f /tmp/owo_sshd_config` and `/app/server`;
-- restarts either process if it exits;
-- forwards `TERM`/`INT` to both processes with a graceful shutdown window.
+- starts `/usr/sbin/sshd -D -f /tmp/owo_sshd_config` and `/app/core`, `/app/renderer`, `/app/gateway`, `/app/worker`;
+- restarts any of those processes if it exits;
+- forwards `TERM`/`INT` to all processes with a graceful shutdown window.
 
 ## Releases and image registry
 
@@ -73,6 +73,8 @@ The `release.yml` workflow runs on every push to `master`:
 - HTTP pages, static assets, SEO tags, image resize, `?api`, 404 layout and `robots.txt`/`sitemap.xml`;
 - Bearer protection and behavior of `/backup` and `/cache/clear`;
 - SFTP upload/download, symlink aliases, `.link` files, host key persistence, `SSH_PORT` override, read-only `sshd_config` on `Port 2222` with a custom `PUBLIC_DIR`, and an existing `./owo` host key layout;
+- presence and restart of `sshd`, `core`, `renderer`, `gateway` and `worker`, with HTTP recovery after each restart;
+- fail-closed gateway with unreachable core/renderer (`404` on `/`, `/assets` and `/backup`);
 - compose bind-mount persistence across `docker compose down`/`up`;
 - absence of zombie processes after repeated SFTP sessions and process restarts;
 - graceful container stop.

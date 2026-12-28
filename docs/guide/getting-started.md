@@ -4,7 +4,7 @@ owo is a self-hosted file-based portfolio web server. It turns a directory of fi
 
 ## Quick start
 
-owo runs as a single Docker container with the HTTP server and an SSH/SFTP server for uploads.
+owo runs as a single Docker container with the HTTP gateway, core, renderer and worker services, plus an SSH/SFTP server for uploads.
 
 1. Install and start owo with the installer. Pass the SSH public key that will be allowed to upload:
 

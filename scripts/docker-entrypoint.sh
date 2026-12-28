@@ -56,7 +56,10 @@ render_sshd_config() {
 }
 
 sshd_pid=
-server_pid=
+core_pid=
+renderer_pid=
+gateway_pid=
+worker_pid=
 
 start_sshd() {
     render_sshd_config
@@ -65,44 +68,58 @@ start_sshd() {
     sshd_pid=$!
 }
 
-start_server() {
-    echo "Starting application..." >&2
-    /app/server &
-    server_pid=$!
+start_core() {
+    echo "Starting core..." >&2
+    /app/core &
+    core_pid=$!
+}
+
+start_renderer() {
+    echo "Starting renderer..." >&2
+    /app/renderer &
+    renderer_pid=$!
+}
+
+start_gateway() {
+    echo "Starting gateway..." >&2
+    /app/gateway &
+    gateway_pid=$!
+}
+
+start_worker() {
+    echo "Starting worker..." >&2
+    /app/worker &
+    worker_pid=$!
 }
 
 stop() {
     echo "Stopping processes..." >&2
-    if [ -n "$sshd_pid" ]; then
-        kill -TERM "$sshd_pid" 2>/dev/null || true
-    fi
-    if [ -n "$server_pid" ]; then
-        kill -TERM "$server_pid" 2>/dev/null || true
-    fi
+    for pid in "$sshd_pid" "$core_pid" "$renderer_pid" "$gateway_pid" "$worker_pid"; do
+        if [ -n "$pid" ]; then
+            kill -TERM "$pid" 2>/dev/null || true
+        fi
+    done
 
     waited=0
     while [ "$waited" -lt 9 ]; do
-        sshd_alive=0
-        server_alive=0
-        if [ -n "$sshd_pid" ] && kill -0 "$sshd_pid" 2>/dev/null; then
-            sshd_alive=1
-        fi
-        if [ -n "$server_pid" ] && kill -0 "$server_pid" 2>/dev/null; then
-            server_alive=1
-        fi
-        if [ "$sshd_alive" -eq 0 ] && [ "$server_alive" -eq 0 ]; then
+        any_alive=0
+        for pid in "$sshd_pid" "$core_pid" "$renderer_pid" "$gateway_pid" "$worker_pid"; do
+            if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+                any_alive=1
+            fi
+        done
+        if [ "$any_alive" -eq 0 ]; then
             break
         fi
         sleep 1
         waited=$((waited + 1))
     done
 
-    if [ -n "$sshd_pid" ]; then
-        kill -KILL "$sshd_pid" 2>/dev/null || true
-    fi
-    if [ -n "$server_pid" ]; then
-        kill -KILL "$server_pid" 2>/dev/null || true
-    fi
+    for pid in "$sshd_pid" "$core_pid" "$renderer_pid" "$gateway_pid" "$worker_pid"; do
+        if [ -n "$pid" ]; then
+            kill -KILL "$pid" 2>/dev/null || true
+        fi
+    done
     wait 2>/dev/null || true
     exit 0
 }
@@ -110,7 +127,10 @@ stop() {
 trap stop TERM INT
 
 start_sshd
-start_server
+start_core
+start_renderer
+start_gateway
+start_worker
 
 while :; do
     if wait -n; then
@@ -126,10 +146,31 @@ while :; do
         start_sshd
     fi
 
-    if [ -n "$server_pid" ] && ! kill -0 "$server_pid" 2>/dev/null; then
-        echo "application exited (status $status), restarting in 1s..." >&2
-        wait "$server_pid" 2>/dev/null || true
+    if [ -n "$core_pid" ] && ! kill -0 "$core_pid" 2>/dev/null; then
+        echo "core exited (status $status), restarting in 1s..." >&2
+        wait "$core_pid" 2>/dev/null || true
         sleep 1
-        start_server
+        start_core
+    fi
+
+    if [ -n "$renderer_pid" ] && ! kill -0 "$renderer_pid" 2>/dev/null; then
+        echo "renderer exited (status $status), restarting in 1s..." >&2
+        wait "$renderer_pid" 2>/dev/null || true
+        sleep 1
+        start_renderer
+    fi
+
+    if [ -n "$gateway_pid" ] && ! kill -0 "$gateway_pid" 2>/dev/null; then
+        echo "gateway exited (status $status), restarting in 1s..." >&2
+        wait "$gateway_pid" 2>/dev/null || true
+        sleep 1
+        start_gateway
+    fi
+
+    if [ -n "$worker_pid" ] && ! kill -0 "$worker_pid" 2>/dev/null; then
+        echo "worker exited (status $status), restarting in 1s..." >&2
+        wait "$worker_pid" 2>/dev/null || true
+        sleep 1
+        start_worker
     fi
 done
