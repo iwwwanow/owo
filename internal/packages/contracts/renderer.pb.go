@@ -380,7 +380,7 @@ const file_owo_v1_renderer_proto_rawDesc = "" +
 	"\x12RenderResourcePage\x12!.owo.v1.RenderResourcePageRequest\x1a\x1a.owo.v1.RenderHTMLResponse\x12M\n" +
 	"\x0fRenderErrorPage\x12\x1e.owo.v1.RenderErrorPageRequest\x1a\x1a.owo.v1.RenderHTMLResponse\x12I\n" +
 	"\rRenderSitemap\x12\x1c.owo.v1.RenderSitemapRequest\x1a\x1a.owo.v1.RenderTextResponse\x12G\n" +
-	"\fRenderRobots\x12\x1b.owo.v1.RenderRobotsRequest\x1a\x1a.owo.v1.RenderTextResponseB6Z4github.com/iwwwanow/owo/internal/contracts;contractsb\x06proto3"
+	"\fRenderRobots\x12\x1b.owo.v1.RenderRobotsRequest\x1a\x1a.owo.v1.RenderTextResponseB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
 
 var (
 	file_owo_v1_renderer_proto_rawDescOnce sync.Once

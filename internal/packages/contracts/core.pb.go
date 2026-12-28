@@ -733,7 +733,7 @@ const file_owo_v1_core_proto_rawDesc = "" +
 	"\x06Backup\x12\x15.owo.v1.BackupRequest\x1a\x16.owo.v1.BackupResponse0\x01\x12C\n" +
 	"\n" +
 	"ClearCache\x12\x19.owo.v1.ClearCacheRequest\x1a\x1a.owo.v1.ClearCacheResponse\x12[\n" +
-	"\x12ListSitemapEntries\x12!.owo.v1.ListSitemapEntriesRequest\x1a\".owo.v1.ListSitemapEntriesResponseB6Z4github.com/iwwwanow/owo/internal/contracts;contractsb\x06proto3"
+	"\x12ListSitemapEntries\x12!.owo.v1.ListSitemapEntriesRequest\x1a\".owo.v1.ListSitemapEntriesResponseB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
 
 var (
 	file_owo_v1_core_proto_rawDescOnce sync.Once

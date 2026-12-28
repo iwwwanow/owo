@@ -801,7 +801,7 @@ const file_owo_v1_types_proto_rawDesc = "" +
 	"\bsections\x18\t \x03(\v2\x0f.owo.v1.SectionR\bsections\"Y\n" +
 	"\fSitemapEntry\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x125\n" +
-	"\blast_mod\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\alastModB6Z4github.com/iwwwanow/owo/internal/contracts;contractsb\x06proto3"
+	"\blast_mod\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\alastModB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
 
 var (
 	file_owo_v1_types_proto_rawDescOnce sync.Once

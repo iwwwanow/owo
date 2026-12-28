@@ -717,7 +717,7 @@ const file_owo_v1_registry_proto_rawDesc = "" +
 	"\tHeartbeat\x12\x18.owo.v1.HeartbeatRequest\x1a\x19.owo.v1.HeartbeatResponse\x12C\n" +
 	"\n" +
 	"Unregister\x12\x19.owo.v1.UnregisterRequest\x1a\x1a.owo.v1.UnregisterResponse\x12I\n" +
-	"\fListFeatures\x12\x1b.owo.v1.ListFeaturesRequest\x1a\x1c.owo.v1.ListFeaturesResponseB6Z4github.com/iwwwanow/owo/internal/contracts;contractsb\x06proto3"
+	"\fListFeatures\x12\x1b.owo.v1.ListFeaturesRequest\x1a\x1c.owo.v1.ListFeaturesResponseB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
 
 var (
 	file_owo_v1_registry_proto_rawDescOnce sync.Once

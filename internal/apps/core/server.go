@@ -13,7 +13,7 @@ import (
 	"github.com/iwwwanow/owo/internal/apps/core/content"
 	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
 	"github.com/iwwwanow/owo/internal/apps/core/site"
-	"github.com/iwwwanow/owo/internal/contracts"
+	"github.com/iwwwanow/owo/internal/packages/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

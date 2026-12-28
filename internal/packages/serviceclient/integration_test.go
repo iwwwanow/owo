@@ -18,7 +18,7 @@ import (
 	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
 	"github.com/iwwwanow/owo/internal/apps/core/registry"
 	"github.com/iwwwanow/owo/internal/apps/renderer"
-	"github.com/iwwwanow/owo/internal/contracts"
+	"github.com/iwwwanow/owo/internal/packages/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"google.golang.org/grpc"

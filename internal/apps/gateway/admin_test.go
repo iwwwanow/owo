@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/contracts"
+	"github.com/iwwwanow/owo/internal/packages/contracts"
 	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"

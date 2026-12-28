@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/iwwwanow/owo/internal/contracts"
+	"github.com/iwwwanow/owo/internal/packages/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

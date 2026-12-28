@@ -241,7 +241,7 @@ const file_owo_v1_errors_proto_rawDesc = "" +
 	"\x10REASON_MAX_BYTES\x10\x01\x12\x14\n" +
 	"\x10REASON_MAX_FILES\x10\x02\",\n" +
 	"\x10BackupInProgress\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessageB6Z4github.com/iwwwanow/owo/internal/contracts;contractsb\x06proto3"
+	"\amessage\x18\x01 \x01(\tR\amessageB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
 
 var (
 	file_owo_v1_errors_proto_rawDescOnce sync.Once
