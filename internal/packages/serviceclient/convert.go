@@ -36,6 +36,8 @@ func PageDataToProto(page domain.PageData) *contracts.PageData {
 			Kind:           page.Resource.Kind,
 			CoverPath:      page.Resource.CoverPath,
 			MarkdownLoaded: page.Resource.MarkdownLoaded,
+			IsGit:          page.Resource.IsGit,
+			GitFailed:      page.Resource.GitFailed,
 		},
 		Resources:        childResourcesToProto(page.Resources),
 		DemotedResources: childResourcesToProto(page.DemotedResources),
@@ -78,6 +80,8 @@ func PageDataFromProto(page *contracts.PageData) domain.PageData {
 			Kind:           page.GetResource().GetKind(),
 			CoverPath:      page.GetResource().GetCoverPath(),
 			MarkdownLoaded: page.GetResource().GetMarkdownLoaded(),
+			IsGit:          page.GetResource().GetIsGit(),
+			GitFailed:      page.GetResource().GetGitFailed(),
 		},
 		Resources:        childResourcesFromProto(page.GetResources()),
 		DemotedResources: childResourcesFromProto(page.GetDemotedResources()),
@@ -117,6 +121,8 @@ func childResourcesToProto(items []domain.ChildResource) []*contracts.ChildResou
 			Badge:         item.Badge,
 			Expanded:      item.Expanded,
 			DividerBefore: item.DividerBefore,
+			IsGit:         item.IsGit,
+			GitFailed:     item.GitFailed,
 		}
 	}
 	return out
@@ -136,6 +142,8 @@ func childResourcesFromProto(items []*contracts.ChildResource) []domain.ChildRes
 			Badge:         item.GetBadge(),
 			Expanded:      item.GetExpanded(),
 			DividerBefore: item.GetDividerBefore(),
+			IsGit:         item.GetIsGit(),
+			GitFailed:     item.GetGitFailed(),
 		}
 	}
 	return out

@@ -761,3 +761,75 @@ func TestResourcePageBadges(t *testing.T) {
 		t.Errorf("note.md path/id changed: %+v", got)
 	}
 }
+
+func TestResourcePageGitLookupAndDotGit(t *testing.T) {
+	reader := &fakeReader{
+		resources: map[string]domain.Resource{
+			"my repo": {Name: "my repo", Path: "my repo", Kind: domain.KindDir},
+		},
+		children: map[string][]domain.Resource{
+			"my repo": {
+				{Name: ".git", Path: "my repo/.git", Kind: domain.KindDir},
+				{Name: "sub repo", Path: "my repo/sub repo", Kind: domain.KindDir},
+				{Name: "!top", Path: "my repo/!top", Kind: domain.KindDir},
+				{Name: "#low", Path: "my repo/#low", Kind: domain.KindDir},
+				{Name: "_section", Path: "my repo/_section", Kind: domain.KindDir},
+			},
+			"my repo/_section": {
+				{Name: ".git", Path: "my repo/_section/.git", Kind: domain.KindDir},
+				{Name: "inside", Path: "my repo/_section/inside", Kind: domain.KindDir},
+			},
+		},
+	}
+	lookup := func(path string) (bool, bool) {
+		switch path {
+		case "my repo":
+			return true, false
+		case "my repo/sub repo":
+			return true, true
+		case "my repo/#low":
+			return true, true
+		default:
+			return false, false
+		}
+	}
+	props := NewService(reader).ResourcePageWithGit("my repo", "host", domain.PageConfig{}, lookup)
+	if !props.Resource.IsGit || props.Resource.GitFailed {
+		t.Fatalf("resource git = %+v", props.Resource)
+	}
+	if len(props.Resources) != 2 {
+		t.Fatalf("Resources = %+v", props.Resources)
+	}
+	for _, item := range props.Resources {
+		switch item.Title {
+		case "sub repo":
+			if !item.IsGit || !item.GitFailed || item.Path != "my%20repo/sub%20repo" {
+				t.Errorf("sub repo card = %+v", item)
+			}
+		case "top":
+			if item.IsGit || item.GitFailed {
+				t.Errorf("top card = %+v", item)
+			}
+		}
+	}
+	if len(props.DemotedResources) != 1 || !props.DemotedResources[0].IsGit || !props.DemotedResources[0].GitFailed {
+		t.Fatalf("demoted = %+v", props.DemotedResources)
+	}
+	if len(props.Sections) != 1 {
+		t.Fatalf("Sections = %+v", props.Sections)
+	}
+	section := props.Sections[0]
+	if len(section.Resources) != 1 || section.Resources[0].Title != "inside" {
+		t.Fatalf("section resources = %+v", section.Resources)
+	}
+	if section.Resources[0].IsGit {
+		t.Errorf("section child unexpectedly git: %+v", section.Resources[0])
+	}
+	// Hidden .git is skipped even without hide-items.
+	props = NewService(reader).ResourcePageWithGit("my repo", "host", domain.PageConfig{HideItems: false}, nil)
+	for _, item := range props.HiddenResources {
+		if item.Title == ".git" {
+			t.Fatalf("hidden .git leaked: %+v", props.HiddenResources)
+		}
+	}
+}

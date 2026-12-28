@@ -31,6 +31,8 @@ type PageResource struct {
 	// MarkdownLoaded reports whether .meta/index.md existed and was read
 	// successfully, even when its content is empty.
 	MarkdownLoaded bool
+	IsGit          bool
+	GitFailed      bool
 }
 
 // ChildResource is an item in a page resource list or section.
@@ -45,6 +47,8 @@ type ChildResource struct {
 	Badge         string
 	Expanded      bool
 	DividerBefore bool
+	IsGit         bool
+	GitFailed     bool
 }
 
 // Section groups child resources under an underscore-prefixed directory.

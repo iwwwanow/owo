@@ -19,11 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Core_GetPageData_FullMethodName        = "/owo.v1.Core/GetPageData"
-	Core_OpenUpload_FullMethodName         = "/owo.v1.Core/OpenUpload"
-	Core_Backup_FullMethodName             = "/owo.v1.Core/Backup"
-	Core_ClearCache_FullMethodName         = "/owo.v1.Core/ClearCache"
-	Core_ListSitemapEntries_FullMethodName = "/owo.v1.Core/ListSitemapEntries"
+	Core_GetPageData_FullMethodName           = "/owo.v1.Core/GetPageData"
+	Core_OpenUpload_FullMethodName            = "/owo.v1.Core/OpenUpload"
+	Core_Backup_FullMethodName                = "/owo.v1.Core/Backup"
+	Core_ClearCache_FullMethodName            = "/owo.v1.Core/ClearCache"
+	Core_ListSitemapEntries_FullMethodName    = "/owo.v1.Core/ListSitemapEntries"
+	Core_ListGitRepositories_FullMethodName   = "/owo.v1.Core/ListGitRepositories"
+	Core_SyncGitRepositories_FullMethodName   = "/owo.v1.Core/SyncGitRepositories"
+	Core_ClaimGitPulls_FullMethodName         = "/owo.v1.Core/ClaimGitPulls"
+	Core_CompleteGitPull_FullMethodName       = "/owo.v1.Core/CompleteGitPull"
+	Core_ReportResourceChanges_FullMethodName = "/owo.v1.Core/ReportResourceChanges"
 )
 
 // CoreClient is the client API for Core service.
@@ -38,6 +43,11 @@ type CoreClient interface {
 	Backup(ctx context.Context, in *BackupRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BackupResponse], error)
 	ClearCache(ctx context.Context, in *ClearCacheRequest, opts ...grpc.CallOption) (*ClearCacheResponse, error)
 	ListSitemapEntries(ctx context.Context, in *ListSitemapEntriesRequest, opts ...grpc.CallOption) (*ListSitemapEntriesResponse, error)
+	ListGitRepositories(ctx context.Context, in *ListGitRepositoriesRequest, opts ...grpc.CallOption) (*ListGitRepositoriesResponse, error)
+	SyncGitRepositories(ctx context.Context, in *SyncGitRepositoriesRequest, opts ...grpc.CallOption) (*SyncGitRepositoriesResponse, error)
+	ClaimGitPulls(ctx context.Context, in *ClaimGitPullsRequest, opts ...grpc.CallOption) (*ClaimGitPullsResponse, error)
+	CompleteGitPull(ctx context.Context, in *CompleteGitPullRequest, opts ...grpc.CallOption) (*CompleteGitPullResponse, error)
+	ReportResourceChanges(ctx context.Context, in *ReportResourceChangesRequest, opts ...grpc.CallOption) (*ReportResourceChangesResponse, error)
 }
 
 type coreClient struct {
@@ -116,6 +126,56 @@ func (c *coreClient) ListSitemapEntries(ctx context.Context, in *ListSitemapEntr
 	return out, nil
 }
 
+func (c *coreClient) ListGitRepositories(ctx context.Context, in *ListGitRepositoriesRequest, opts ...grpc.CallOption) (*ListGitRepositoriesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListGitRepositoriesResponse)
+	err := c.cc.Invoke(ctx, Core_ListGitRepositories_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreClient) SyncGitRepositories(ctx context.Context, in *SyncGitRepositoriesRequest, opts ...grpc.CallOption) (*SyncGitRepositoriesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncGitRepositoriesResponse)
+	err := c.cc.Invoke(ctx, Core_SyncGitRepositories_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreClient) ClaimGitPulls(ctx context.Context, in *ClaimGitPullsRequest, opts ...grpc.CallOption) (*ClaimGitPullsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ClaimGitPullsResponse)
+	err := c.cc.Invoke(ctx, Core_ClaimGitPulls_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreClient) CompleteGitPull(ctx context.Context, in *CompleteGitPullRequest, opts ...grpc.CallOption) (*CompleteGitPullResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompleteGitPullResponse)
+	err := c.cc.Invoke(ctx, Core_CompleteGitPull_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *coreClient) ReportResourceChanges(ctx context.Context, in *ReportResourceChangesRequest, opts ...grpc.CallOption) (*ReportResourceChangesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportResourceChangesResponse)
+	err := c.cc.Invoke(ctx, Core_ReportResourceChanges_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CoreServer is the server API for Core service.
 // All implementations must embed UnimplementedCoreServer
 // for forward compatibility.
@@ -128,6 +188,11 @@ type CoreServer interface {
 	Backup(*BackupRequest, grpc.ServerStreamingServer[BackupResponse]) error
 	ClearCache(context.Context, *ClearCacheRequest) (*ClearCacheResponse, error)
 	ListSitemapEntries(context.Context, *ListSitemapEntriesRequest) (*ListSitemapEntriesResponse, error)
+	ListGitRepositories(context.Context, *ListGitRepositoriesRequest) (*ListGitRepositoriesResponse, error)
+	SyncGitRepositories(context.Context, *SyncGitRepositoriesRequest) (*SyncGitRepositoriesResponse, error)
+	ClaimGitPulls(context.Context, *ClaimGitPullsRequest) (*ClaimGitPullsResponse, error)
+	CompleteGitPull(context.Context, *CompleteGitPullRequest) (*CompleteGitPullResponse, error)
+	ReportResourceChanges(context.Context, *ReportResourceChangesRequest) (*ReportResourceChangesResponse, error)
 	mustEmbedUnimplementedCoreServer()
 }
 
@@ -152,6 +217,21 @@ func (UnimplementedCoreServer) ClearCache(context.Context, *ClearCacheRequest) (
 }
 func (UnimplementedCoreServer) ListSitemapEntries(context.Context, *ListSitemapEntriesRequest) (*ListSitemapEntriesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListSitemapEntries not implemented")
+}
+func (UnimplementedCoreServer) ListGitRepositories(context.Context, *ListGitRepositoriesRequest) (*ListGitRepositoriesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListGitRepositories not implemented")
+}
+func (UnimplementedCoreServer) SyncGitRepositories(context.Context, *SyncGitRepositoriesRequest) (*SyncGitRepositoriesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncGitRepositories not implemented")
+}
+func (UnimplementedCoreServer) ClaimGitPulls(context.Context, *ClaimGitPullsRequest) (*ClaimGitPullsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClaimGitPulls not implemented")
+}
+func (UnimplementedCoreServer) CompleteGitPull(context.Context, *CompleteGitPullRequest) (*CompleteGitPullResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompleteGitPull not implemented")
+}
+func (UnimplementedCoreServer) ReportResourceChanges(context.Context, *ReportResourceChangesRequest) (*ReportResourceChangesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportResourceChanges not implemented")
 }
 func (UnimplementedCoreServer) mustEmbedUnimplementedCoreServer() {}
 func (UnimplementedCoreServer) testEmbeddedByValue()              {}
@@ -250,6 +330,96 @@ func _Core_ListSitemapEntries_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Core_ListGitRepositories_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListGitRepositoriesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServer).ListGitRepositories(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Core_ListGitRepositories_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServer).ListGitRepositories(ctx, req.(*ListGitRepositoriesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Core_SyncGitRepositories_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncGitRepositoriesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServer).SyncGitRepositories(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Core_SyncGitRepositories_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServer).SyncGitRepositories(ctx, req.(*SyncGitRepositoriesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Core_ClaimGitPulls_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ClaimGitPullsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServer).ClaimGitPulls(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Core_ClaimGitPulls_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServer).ClaimGitPulls(ctx, req.(*ClaimGitPullsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Core_CompleteGitPull_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompleteGitPullRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServer).CompleteGitPull(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Core_CompleteGitPull_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServer).CompleteGitPull(ctx, req.(*CompleteGitPullRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Core_ReportResourceChanges_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportResourceChangesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServer).ReportResourceChanges(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Core_ReportResourceChanges_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServer).ReportResourceChanges(ctx, req.(*ReportResourceChangesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Core_ServiceDesc is the grpc.ServiceDesc for Core service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -268,6 +438,26 @@ var Core_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListSitemapEntries",
 			Handler:    _Core_ListSitemapEntries_Handler,
+		},
+		{
+			MethodName: "ListGitRepositories",
+			Handler:    _Core_ListGitRepositories_Handler,
+		},
+		{
+			MethodName: "SyncGitRepositories",
+			Handler:    _Core_SyncGitRepositories_Handler,
+		},
+		{
+			MethodName: "ClaimGitPulls",
+			Handler:    _Core_ClaimGitPulls_Handler,
+		},
+		{
+			MethodName: "CompleteGitPull",
+			Handler:    _Core_CompleteGitPull_Handler,
+		},
+		{
+			MethodName: "ReportResourceChanges",
+			Handler:    _Core_ReportResourceChanges_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

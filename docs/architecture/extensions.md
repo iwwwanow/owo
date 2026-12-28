@@ -111,10 +111,14 @@ restore remain open
   subscriptions.
 - Event payload formats, delivery guarantees, retries, idempotency and external
   webhooks are open (`journal/backlog/2026-12-24_events-webhooks-lifecycle.md`).
-- The scanner initially emits `resource.changed` with the payload field
-  `source: "git"` (agreed 2026-12-25; replaces the working name
-  `git_resource_changed`). Events, catalog and outbox belong to core, not to the
-  api service (`journal/backlog/2026-12-24_events-webhooks-lifecycle.md`).
+- The scanner initially emits `resource.changed` per uploads-relative path with
+  payload fields `source: "git"` and `path` (source name agreed 2026-12-25,
+  replaces the working name `git_resource_changed`; the path field is the
+  current implementation). Core currently records these events in memory; a
+  durable outbox, delivery guarantees, retries and idempotency remain open
+  (`journal/backlog/2026-12-24_events-webhooks-lifecycle.md`,
+  `journal/backlog/2026-12-28_core-events-outbox-open-question.md`). Events,
+  catalog and outbox belong to core, not to the api service.
 - Implementation sequence: use cases first, then module code, then the owo
   implementation. Use cases include a graffiti wall and the publication
   "meeting with goddess of flowers 2" for all network users
@@ -175,8 +179,10 @@ restore remain open
   open (`journal/backlog/2026-12-24_extension-security-and-limits.md`). The
   `.env.encrypted` idea for module/webhook secrets is open
   (`journal/backlog/2026-12-25_secrets-env-encrypted.md`). Worker operational
-  data lives in `owo.data/worker.db`; other DB names and tables remain open
-  (see [Services and boundaries](./services.md) for service ownership).
+  data lives in `owo.data/worker.db`: the current SQLite schema stores git
+  repository stat snapshots (path signature, derived parent `max_mtime_ns`,
+  changed-file `sha256`) and baseline markers; other DB names and tables remain
+  open (see [Services and boundaries](./services.md) for service ownership).
   (`journal/backlog/2026-12-25_worker-service-boundaries.md`).
 
 ## HTTP access

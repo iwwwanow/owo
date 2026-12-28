@@ -3,7 +3,7 @@
     {{ template "head_fragment" .Head }}
   </head>
 
-  <body>
+  <body{{ if .Resource.IsGit }} class="git-repository"{{ end }}>
     <div class="wrapper">
       {{ template "header_fragment" .Header }}
       <main style="display: contents">

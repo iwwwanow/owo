@@ -446,6 +446,135 @@ func TestRenderResourcePageBadges(t *testing.T) {
 	}
 }
 
+func TestRenderResourcePageGitCards(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderPage(renderer, domain.PageData{
+		Resources: []domain.ChildResource{
+			{ID: "card-git-ok", Path: "repo", Title: "repo", IsDir: true, IsGit: true},
+			{ID: "card-git-fail", Path: "broken", Title: "broken", IsDir: true, IsGit: true, GitFailed: true},
+			{ID: "card-dir", Path: "dir", Title: "dir", IsDir: true},
+		},
+	})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	for _, want := range []string{
+		`<a id="card-git-ok" class="card__wrapper border_light card--git" href="/repo">`,
+		`<a id="card-git-fail" class="card__wrapper border_light card--git" href="/broken">`,
+		`<a id="card-dir" class="card__wrapper border_light" href="/dir">`,
+		`<h6 class="card__dir-badge card__git-badge">git</h6>`,
+		`<p class="card__git-error">git pull failed</p>`,
+		`<h6 class="card__dir-badge border_dashed">directory</h6>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered page missing %q\n%s", want, page)
+		}
+	}
+
+	cardSection := func(id string) string {
+		start := strings.Index(page, `id="`+id+`"`)
+		if start < 0 {
+			t.Fatalf("missing card %s\n%s", id, page)
+		}
+		end := strings.Index(page[start:], `</a>`)
+		if end < 0 {
+			t.Fatalf("missing closing tag for %s\n%s", id, page)
+		}
+		return page[start : start+end]
+	}
+
+	gitOK := cardSection("card-git-ok")
+	if !strings.Contains(gitOK, "card--git") || !strings.Contains(gitOK, "card__git-badge") ||
+		!strings.Contains(gitOK, ">git<") {
+		t.Errorf("git card missing git markers:\n%s", gitOK)
+	}
+	if strings.Contains(gitOK, "directory") || strings.Contains(gitOK, "card__git-error") {
+		t.Errorf("git ok card unexpectedly has directory/error marker:\n%s", gitOK)
+	}
+
+	gitFail := cardSection("card-git-fail")
+	if !strings.Contains(gitFail, "card__git-error") || !strings.Contains(gitFail, "git pull failed") {
+		t.Errorf("failed git card missing error:\n%s", gitFail)
+	}
+
+	plainDir := cardSection("card-dir")
+	if strings.Contains(plainDir, "card--git") || strings.Contains(plainDir, "card__git-badge") ||
+		strings.Contains(plainDir, "card__git-error") {
+		t.Errorf("plain directory card unexpectedly has git markers:\n%s", plainDir)
+	}
+	if !strings.Contains(plainDir, "directory") {
+		t.Errorf("plain directory card missing directory badge:\n%s", plainDir)
+	}
+}
+
+func TestRenderResourcePageGitMarker(t *testing.T) {
+	renderer, err := New(repoTemplatesDir(t))
+	if err != nil {
+		t.Fatalf("New error: %v", err)
+	}
+
+	out, err := renderPage(renderer, domain.PageData{
+		Resource: domain.PageResource{Type: "html", IsGit: true, GitFailed: true},
+	})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page := string(out)
+	for _, want := range []string{
+		`<body class="git-repository">`,
+		`<div class="git-banner">`,
+		`<h6 class="card__dir-badge card__git-badge">git</h6>`,
+		`<p class="card__git-error">git pull failed</p>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered page missing %q\n%s", want, page)
+		}
+	}
+
+	out, err = renderPage(renderer, domain.PageData{
+		Resource: domain.PageResource{Type: "html", IsGit: true},
+	})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page = string(out)
+	if !strings.Contains(page, `<body class="git-repository">`) ||
+		!strings.Contains(page, `<div class="git-banner">`) ||
+		!strings.Contains(page, `<h6 class="card__dir-badge card__git-badge">git</h6>`) {
+		t.Errorf("git page missing markers\n%s", page)
+	}
+	if strings.Contains(page, "card__git-error") {
+		t.Errorf("healthy git page unexpectedly has error\n%s", page)
+	}
+
+	out, err = renderPage(renderer, domain.PageData{
+		Resource: domain.PageResource{Type: "html"},
+	})
+	if err != nil {
+		t.Fatalf("RenderResourcePage error: %v", err)
+	}
+	page = string(out)
+	for _, unwanted := range []string{
+		`git-repository`,
+		`git-banner`,
+		`card__git-badge`,
+		`card__git-error`,
+		`card--git`,
+	} {
+		if strings.Contains(page, unwanted) {
+			t.Errorf("non-git page unexpectedly contains %q\n%s", unwanted, page)
+		}
+	}
+	if !strings.Contains(page, `<body>`) {
+		t.Errorf("non-git page missing plain body tag\n%s", page)
+	}
+}
+
 func TestRenderResourcePageVideo(t *testing.T) {
 	renderer, err := New(repoTemplatesDir(t))
 	if err != nil {

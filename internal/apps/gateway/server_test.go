@@ -235,10 +235,11 @@ func TestGatewayPageItemsJSON(t *testing.T) {
 func TestGatewayPageItemsRichConversion(t *testing.T) {
 	page := domain.PageData{
 		Page:     domain.Page{Title: "T", Description: "D", Cover: "C"},
-		Resource: domain.PageResource{Type: "html"},
+		Resource: domain.PageResource{Type: "html", IsGit: true, GitFailed: true},
 		Resources: []domain.ChildResource{{
 			ID: "id1", Path: "p1", Title: "T1", Description: "D1", Cover: "C1",
 			CoverIsVideo: true, IsDir: true, Badge: "B", Expanded: true, DividerBefore: true,
+			IsGit: true, GitFailed: true,
 		}},
 		DemotedResources: []domain.ChildResource{{ID: "d1"}},
 		HiddenResources:  []domain.ChildResource{{ID: "h1"}},
@@ -262,12 +263,13 @@ func TestGatewayPageItemsRichConversion(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if got.Page.Title != "T" || got.Page.Description != "D" || got.Page.Cover != "C" {
+	if got.Page.Title != "T" || got.Page.Description != "D" || got.Page.Cover != "C" ||
+		!got.Page.IsGit || !got.Page.GitFailed {
 		t.Errorf("page = %+v", got.Page)
 	}
 	if len(got.Resources) != 1 || got.Resources[0].ID != "id1" || !got.Resources[0].CoverIsVideo ||
 		!got.Resources[0].IsDir || got.Resources[0].Badge != "B" || !got.Resources[0].Expanded ||
-		!got.Resources[0].DividerBefore {
+		!got.Resources[0].DividerBefore || !got.Resources[0].IsGit || !got.Resources[0].GitFailed {
 		t.Errorf("resources = %+v", got.Resources)
 	}
 	if len(got.DemotedResources) != 1 || got.DemotedResources[0].ID != "d1" {
@@ -281,6 +283,103 @@ func TestGatewayPageItemsRichConversion(t *testing.T) {
 		len(got.Sections[0].Demoted) != 1 || got.Sections[0].Demoted[0].ID != "sd1" {
 		t.Errorf("sections = %+v", got.Sections)
 	}
+}
+
+func TestGatewayPageItemsGitJSON(t *testing.T) {
+	page := domain.PageData{
+		Page:     domain.Page{Title: "T"},
+		Resource: domain.PageResource{Type: "html", IsGit: true, GitFailed: true},
+		Resources: []domain.ChildResource{
+			{ID: "git-ok", Path: "git-ok", Title: "git-ok", IsDir: true, IsGit: true},
+			{ID: "git-fail", Path: "git-fail", Title: "git-fail", IsDir: true, IsGit: true, GitFailed: true},
+			{ID: "plain-dir", Path: "plain-dir", Title: "plain-dir", IsDir: true},
+		},
+		DemotedResources: []domain.ChildResource{{ID: "d1", IsGit: true, GitFailed: true}},
+		HiddenResources:  []domain.ChildResource{{ID: "h1", IsGit: true}},
+		Sections: []domain.Section{{
+			Label:     "Sec",
+			Slug:      "sec",
+			Resources: []domain.ChildResource{{ID: "s1", IsGit: true}},
+			Demoted:   []domain.ChildResource{{ID: "sd1", GitFailed: true}},
+		}},
+	}
+	coreClient := &fakeCore{getPageData: func(context.Context, string, string) (domain.PageData, error) {
+		return page, nil
+	}}
+	s := newFakeGateway(nil, coreClient, nil)
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/git?api", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	pageObj, ok := raw["page"].(map[string]any)
+	if !ok {
+		t.Fatalf("page = %#v", raw["page"])
+	}
+	if pageObj["isGit"] != true || pageObj["gitFailed"] != true {
+		t.Errorf("page git keys = %#v", pageObj)
+	}
+	resources, ok := raw["resources"].([]any)
+	if !ok || len(resources) != 3 {
+		t.Fatalf("resources = %#v", raw["resources"])
+	}
+	checkItemGit := func(label string, value any, wantGit, wantFailed bool) {
+		t.Helper()
+		item, ok := value.(map[string]any)
+		if !ok {
+			t.Fatalf("%s item = %#v", label, value)
+		}
+		gotGit, ok := item["isGit"]
+		if !ok {
+			t.Errorf("%s missing isGit key: %#v", label, item)
+		} else if gotGit != wantGit {
+			t.Errorf("%s isGit = %#v, want %v", label, gotGit, wantGit)
+		}
+		gotFailed, ok := item["gitFailed"]
+		if !ok {
+			t.Errorf("%s missing gitFailed key: %#v", label, item)
+		} else if gotFailed != wantFailed {
+			t.Errorf("%s gitFailed = %#v, want %v", label, gotFailed, wantFailed)
+		}
+	}
+	checkItemGit("git-ok", resources[0], true, false)
+	checkItemGit("git-fail", resources[1], true, true)
+	checkItemGit("plain-dir", resources[2], false, false)
+
+	demoted, ok := raw["demotedResources"].([]any)
+	if !ok || len(demoted) != 1 {
+		t.Fatalf("demotedResources = %#v", raw["demotedResources"])
+	}
+	checkItemGit("demoted", demoted[0], true, true)
+
+	hidden, ok := raw["hiddenResources"].([]any)
+	if !ok || len(hidden) != 1 {
+		t.Fatalf("hiddenResources = %#v", raw["hiddenResources"])
+	}
+	checkItemGit("hidden", hidden[0], true, false)
+
+	sections, ok := raw["sections"].([]any)
+	if !ok || len(sections) != 1 {
+		t.Fatalf("sections = %#v", raw["sections"])
+	}
+	section, ok := sections[0].(map[string]any)
+	if !ok {
+		t.Fatalf("section = %#v", sections[0])
+	}
+	sectionResources, ok := section["resources"].([]any)
+	if !ok || len(sectionResources) != 1 {
+		t.Fatalf("section resources = %#v", section["resources"])
+	}
+	checkItemGit("section resource", sectionResources[0], true, false)
+	sectionDemoted, ok := section["demoted"].([]any)
+	if !ok || len(sectionDemoted) != 1 {
+		t.Fatalf("section demoted = %#v", section["demoted"])
+	}
+	checkItemGit("section demoted", sectionDemoted[0], false, true)
 }
 
 func TestGatewayEmptyResourceType(t *testing.T) {

@@ -1,1 +1,27 @@
 @import url("/assets/uiu/owo.css");
+
+.card--git {
+  outline: 2px solid var(--BLACK);
+  outline-offset: -2px;
+}
+
+.card__git-badge {
+  background: var(--BLACK);
+  color: var(--WHITE);
+}
+
+.card__git-error {
+  color: var(--RED);
+  font-size: 0.75rem;
+}
+
+.git-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.git-repository .git-banner .card__git-badge {
+  letter-spacing: 0.05em;
+}

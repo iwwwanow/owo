@@ -687,6 +687,674 @@ func (x *ListSitemapEntriesResponse) GetEntries() []*SitemapEntry {
 	return nil
 }
 
+type GitRepositoryConfig struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	OriginUrl     string                 `protobuf:"bytes,2,opt,name=origin_url,json=originUrl,proto3" json:"origin_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GitRepositoryConfig) Reset() {
+	*x = GitRepositoryConfig{}
+	mi := &file_owo_v1_core_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GitRepositoryConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GitRepositoryConfig) ProtoMessage() {}
+
+func (x *GitRepositoryConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GitRepositoryConfig.ProtoReflect.Descriptor instead.
+func (*GitRepositoryConfig) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GitRepositoryConfig) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *GitRepositoryConfig) GetOriginUrl() string {
+	if x != nil {
+		return x.OriginUrl
+	}
+	return ""
+}
+
+type ListGitRepositoriesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGitRepositoriesRequest) Reset() {
+	*x = ListGitRepositoriesRequest{}
+	mi := &file_owo_v1_core_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGitRepositoriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGitRepositoriesRequest) ProtoMessage() {}
+
+func (x *ListGitRepositoriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGitRepositoriesRequest.ProtoReflect.Descriptor instead.
+func (*ListGitRepositoriesRequest) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{13}
+}
+
+type ListGitRepositoriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Repositories  []*GitRepositoryConfig `protobuf:"bytes,1,rep,name=repositories,proto3" json:"repositories,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGitRepositoriesResponse) Reset() {
+	*x = ListGitRepositoriesResponse{}
+	mi := &file_owo_v1_core_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGitRepositoriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGitRepositoriesResponse) ProtoMessage() {}
+
+func (x *ListGitRepositoriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGitRepositoriesResponse.ProtoReflect.Descriptor instead.
+func (*ListGitRepositoriesResponse) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListGitRepositoriesResponse) GetRepositories() []*GitRepositoryConfig {
+	if x != nil {
+		return x.Repositories
+	}
+	return nil
+}
+
+type GitRepositoryState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	OriginUrl     string                 `protobuf:"bytes,2,opt,name=origin_url,json=originUrl,proto3" json:"origin_url,omitempty"`
+	Head          string                 `protobuf:"bytes,3,opt,name=head,proto3" json:"head,omitempty"`
+	LastPullAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_pull_at,json=lastPullAt,proto3" json:"last_pull_at,omitempty"`
+	LastAttemptAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_attempt_at,json=lastAttemptAt,proto3" json:"last_attempt_at,omitempty"`
+	Error         string                 `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GitRepositoryState) Reset() {
+	*x = GitRepositoryState{}
+	mi := &file_owo_v1_core_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GitRepositoryState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GitRepositoryState) ProtoMessage() {}
+
+func (x *GitRepositoryState) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GitRepositoryState.ProtoReflect.Descriptor instead.
+func (*GitRepositoryState) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GitRepositoryState) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *GitRepositoryState) GetOriginUrl() string {
+	if x != nil {
+		return x.OriginUrl
+	}
+	return ""
+}
+
+func (x *GitRepositoryState) GetHead() string {
+	if x != nil {
+		return x.Head
+	}
+	return ""
+}
+
+func (x *GitRepositoryState) GetLastPullAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastPullAt
+	}
+	return nil
+}
+
+func (x *GitRepositoryState) GetLastAttemptAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastAttemptAt
+	}
+	return nil
+}
+
+func (x *GitRepositoryState) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type SyncGitRepositoriesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Repositories  []*GitRepositoryState  `protobuf:"bytes,1,rep,name=repositories,proto3" json:"repositories,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncGitRepositoriesRequest) Reset() {
+	*x = SyncGitRepositoriesRequest{}
+	mi := &file_owo_v1_core_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncGitRepositoriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncGitRepositoriesRequest) ProtoMessage() {}
+
+func (x *SyncGitRepositoriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncGitRepositoriesRequest.ProtoReflect.Descriptor instead.
+func (*SyncGitRepositoriesRequest) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SyncGitRepositoriesRequest) GetRepositories() []*GitRepositoryState {
+	if x != nil {
+		return x.Repositories
+	}
+	return nil
+}
+
+type SyncGitRepositoriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncGitRepositoriesResponse) Reset() {
+	*x = SyncGitRepositoriesResponse{}
+	mi := &file_owo_v1_core_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncGitRepositoriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncGitRepositoriesResponse) ProtoMessage() {}
+
+func (x *SyncGitRepositoriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncGitRepositoriesResponse.ProtoReflect.Descriptor instead.
+func (*SyncGitRepositoriesResponse) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{17}
+}
+
+type ClaimGitPullsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimGitPullsRequest) Reset() {
+	*x = ClaimGitPullsRequest{}
+	mi := &file_owo_v1_core_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimGitPullsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimGitPullsRequest) ProtoMessage() {}
+
+func (x *ClaimGitPullsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimGitPullsRequest.ProtoReflect.Descriptor instead.
+func (*ClaimGitPullsRequest) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ClaimGitPullsRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type GitPullCommand struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	OriginUrl     string                 `protobuf:"bytes,3,opt,name=origin_url,json=originUrl,proto3" json:"origin_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GitPullCommand) Reset() {
+	*x = GitPullCommand{}
+	mi := &file_owo_v1_core_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GitPullCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GitPullCommand) ProtoMessage() {}
+
+func (x *GitPullCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GitPullCommand.ProtoReflect.Descriptor instead.
+func (*GitPullCommand) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GitPullCommand) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GitPullCommand) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *GitPullCommand) GetOriginUrl() string {
+	if x != nil {
+		return x.OriginUrl
+	}
+	return ""
+}
+
+type ClaimGitPullsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Commands      []*GitPullCommand      `protobuf:"bytes,1,rep,name=commands,proto3" json:"commands,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimGitPullsResponse) Reset() {
+	*x = ClaimGitPullsResponse{}
+	mi := &file_owo_v1_core_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimGitPullsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimGitPullsResponse) ProtoMessage() {}
+
+func (x *ClaimGitPullsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimGitPullsResponse.ProtoReflect.Descriptor instead.
+func (*ClaimGitPullsResponse) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ClaimGitPullsResponse) GetCommands() []*GitPullCommand {
+	if x != nil {
+		return x.Commands
+	}
+	return nil
+}
+
+type CompleteGitPullRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Head          string                 `protobuf:"bytes,3,opt,name=head,proto3" json:"head,omitempty"`
+	Success       bool                   `protobuf:"varint,4,opt,name=success,proto3" json:"success,omitempty"`
+	Error         string                 `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	AttemptedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=attempted_at,json=attemptedAt,proto3" json:"attempted_at,omitempty"`
+	PulledAt      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=pulled_at,json=pulledAt,proto3" json:"pulled_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteGitPullRequest) Reset() {
+	*x = CompleteGitPullRequest{}
+	mi := &file_owo_v1_core_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteGitPullRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteGitPullRequest) ProtoMessage() {}
+
+func (x *CompleteGitPullRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteGitPullRequest.ProtoReflect.Descriptor instead.
+func (*CompleteGitPullRequest) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *CompleteGitPullRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CompleteGitPullRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *CompleteGitPullRequest) GetHead() string {
+	if x != nil {
+		return x.Head
+	}
+	return ""
+}
+
+func (x *CompleteGitPullRequest) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *CompleteGitPullRequest) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *CompleteGitPullRequest) GetAttemptedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AttemptedAt
+	}
+	return nil
+}
+
+func (x *CompleteGitPullRequest) GetPulledAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PulledAt
+	}
+	return nil
+}
+
+type CompleteGitPullResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteGitPullResponse) Reset() {
+	*x = CompleteGitPullResponse{}
+	mi := &file_owo_v1_core_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteGitPullResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteGitPullResponse) ProtoMessage() {}
+
+func (x *CompleteGitPullResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteGitPullResponse.ProtoReflect.Descriptor instead.
+func (*CompleteGitPullResponse) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{22}
+}
+
+type ReportResourceChangesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	Paths         []string               `protobuf:"bytes,2,rep,name=paths,proto3" json:"paths,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportResourceChangesRequest) Reset() {
+	*x = ReportResourceChangesRequest{}
+	mi := &file_owo_v1_core_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportResourceChangesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportResourceChangesRequest) ProtoMessage() {}
+
+func (x *ReportResourceChangesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportResourceChangesRequest.ProtoReflect.Descriptor instead.
+func (*ReportResourceChangesRequest) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ReportResourceChangesRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ReportResourceChangesRequest) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+type ReportResourceChangesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Recorded      uint32                 `protobuf:"varint,1,opt,name=recorded,proto3" json:"recorded,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportResourceChangesResponse) Reset() {
+	*x = ReportResourceChangesResponse{}
+	mi := &file_owo_v1_core_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportResourceChangesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportResourceChangesResponse) ProtoMessage() {}
+
+func (x *ReportResourceChangesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_core_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportResourceChangesResponse.ProtoReflect.Descriptor instead.
+func (*ReportResourceChangesResponse) Descriptor() ([]byte, []int) {
+	return file_owo_v1_core_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ReportResourceChangesResponse) GetRecorded() uint32 {
+	if x != nil {
+		return x.Recorded
+	}
+	return 0
+}
+
 var File_owo_v1_core_proto protoreflect.FileDescriptor
 
 const file_owo_v1_core_proto_rawDesc = "" +
@@ -725,7 +1393,49 @@ const file_owo_v1_core_proto_rawDesc = "" +
 	"\x12ClearCacheResponse\"\x1b\n" +
 	"\x19ListSitemapEntriesRequest\"L\n" +
 	"\x1aListSitemapEntriesResponse\x12.\n" +
-	"\aentries\x18\x01 \x03(\v2\x14.owo.v1.SitemapEntryR\aentries2\xf2\x02\n" +
+	"\aentries\x18\x01 \x03(\v2\x14.owo.v1.SitemapEntryR\aentries\"H\n" +
+	"\x13GitRepositoryConfig\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"origin_url\x18\x02 \x01(\tR\toriginUrl\"\x1c\n" +
+	"\x1aListGitRepositoriesRequest\"^\n" +
+	"\x1bListGitRepositoriesResponse\x12?\n" +
+	"\frepositories\x18\x01 \x03(\v2\x1b.owo.v1.GitRepositoryConfigR\frepositories\"\xf3\x01\n" +
+	"\x12GitRepositoryState\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"origin_url\x18\x02 \x01(\tR\toriginUrl\x12\x12\n" +
+	"\x04head\x18\x03 \x01(\tR\x04head\x12<\n" +
+	"\flast_pull_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastPullAt\x12B\n" +
+	"\x0flast_attempt_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\rlastAttemptAt\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\"\\\n" +
+	"\x1aSyncGitRepositoriesRequest\x12>\n" +
+	"\frepositories\x18\x01 \x03(\v2\x1a.owo.v1.GitRepositoryStateR\frepositories\"\x1d\n" +
+	"\x1bSyncGitRepositoriesResponse\",\n" +
+	"\x14ClaimGitPullsRequest\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\rR\x05limit\"S\n" +
+	"\x0eGitPullCommand\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"origin_url\x18\x03 \x01(\tR\toriginUrl\"K\n" +
+	"\x15ClaimGitPullsResponse\x122\n" +
+	"\bcommands\x18\x01 \x03(\v2\x16.owo.v1.GitPullCommandR\bcommands\"\xf8\x01\n" +
+	"\x16CompleteGitPullRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
+	"\x04head\x18\x03 \x01(\tR\x04head\x12\x18\n" +
+	"\asuccess\x18\x04 \x01(\bR\asuccess\x12\x14\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\x12=\n" +
+	"\fattempted_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vattemptedAt\x127\n" +
+	"\tpulled_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bpulledAt\"\x19\n" +
+	"\x17CompleteGitPullResponse\"L\n" +
+	"\x1cReportResourceChangesRequest\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x12\x14\n" +
+	"\x05paths\x18\x02 \x03(\tR\x05paths\";\n" +
+	"\x1dReportResourceChangesResponse\x12\x1a\n" +
+	"\brecorded\x18\x01 \x01(\rR\brecorded2\xba\x06\n" +
 	"\x04Core\x12F\n" +
 	"\vGetPageData\x12\x1a.owo.v1.GetPageDataRequest\x1a\x1b.owo.v1.GetPageDataResponse\x12E\n" +
 	"\n" +
@@ -733,7 +1443,12 @@ const file_owo_v1_core_proto_rawDesc = "" +
 	"\x06Backup\x12\x15.owo.v1.BackupRequest\x1a\x16.owo.v1.BackupResponse0\x01\x12C\n" +
 	"\n" +
 	"ClearCache\x12\x19.owo.v1.ClearCacheRequest\x1a\x1a.owo.v1.ClearCacheResponse\x12[\n" +
-	"\x12ListSitemapEntries\x12!.owo.v1.ListSitemapEntriesRequest\x1a\".owo.v1.ListSitemapEntriesResponseB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
+	"\x12ListSitemapEntries\x12!.owo.v1.ListSitemapEntriesRequest\x1a\".owo.v1.ListSitemapEntriesResponse\x12^\n" +
+	"\x13ListGitRepositories\x12\".owo.v1.ListGitRepositoriesRequest\x1a#.owo.v1.ListGitRepositoriesResponse\x12^\n" +
+	"\x13SyncGitRepositories\x12\".owo.v1.SyncGitRepositoriesRequest\x1a#.owo.v1.SyncGitRepositoriesResponse\x12L\n" +
+	"\rClaimGitPulls\x12\x1c.owo.v1.ClaimGitPullsRequest\x1a\x1d.owo.v1.ClaimGitPullsResponse\x12R\n" +
+	"\x0fCompleteGitPull\x12\x1e.owo.v1.CompleteGitPullRequest\x1a\x1f.owo.v1.CompleteGitPullResponse\x12d\n" +
+	"\x15ReportResourceChanges\x12$.owo.v1.ReportResourceChangesRequest\x1a%.owo.v1.ReportResourceChangesResponseB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
 
 var (
 	file_owo_v1_core_proto_rawDescOnce sync.Once
@@ -747,45 +1462,75 @@ func file_owo_v1_core_proto_rawDescGZIP() []byte {
 	return file_owo_v1_core_proto_rawDescData
 }
 
-var file_owo_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_owo_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_owo_v1_core_proto_goTypes = []any{
-	(*GetPageDataRequest)(nil),         // 0: owo.v1.GetPageDataRequest
-	(*GetPageDataResponse)(nil),        // 1: owo.v1.GetPageDataResponse
-	(*OpenUploadRequest)(nil),          // 2: owo.v1.OpenUploadRequest
-	(*UploadMetadata)(nil),             // 3: owo.v1.UploadMetadata
-	(*OpenUploadResponse)(nil),         // 4: owo.v1.OpenUploadResponse
-	(*BackupRequest)(nil),              // 5: owo.v1.BackupRequest
-	(*BackupMetadata)(nil),             // 6: owo.v1.BackupMetadata
-	(*BackupResponse)(nil),             // 7: owo.v1.BackupResponse
-	(*ClearCacheRequest)(nil),          // 8: owo.v1.ClearCacheRequest
-	(*ClearCacheResponse)(nil),         // 9: owo.v1.ClearCacheResponse
-	(*ListSitemapEntriesRequest)(nil),  // 10: owo.v1.ListSitemapEntriesRequest
-	(*ListSitemapEntriesResponse)(nil), // 11: owo.v1.ListSitemapEntriesResponse
-	(*PageData)(nil),                   // 12: owo.v1.PageData
-	(*timestamppb.Timestamp)(nil),      // 13: google.protobuf.Timestamp
-	(*SitemapEntry)(nil),               // 14: owo.v1.SitemapEntry
+	(*GetPageDataRequest)(nil),            // 0: owo.v1.GetPageDataRequest
+	(*GetPageDataResponse)(nil),           // 1: owo.v1.GetPageDataResponse
+	(*OpenUploadRequest)(nil),             // 2: owo.v1.OpenUploadRequest
+	(*UploadMetadata)(nil),                // 3: owo.v1.UploadMetadata
+	(*OpenUploadResponse)(nil),            // 4: owo.v1.OpenUploadResponse
+	(*BackupRequest)(nil),                 // 5: owo.v1.BackupRequest
+	(*BackupMetadata)(nil),                // 6: owo.v1.BackupMetadata
+	(*BackupResponse)(nil),                // 7: owo.v1.BackupResponse
+	(*ClearCacheRequest)(nil),             // 8: owo.v1.ClearCacheRequest
+	(*ClearCacheResponse)(nil),            // 9: owo.v1.ClearCacheResponse
+	(*ListSitemapEntriesRequest)(nil),     // 10: owo.v1.ListSitemapEntriesRequest
+	(*ListSitemapEntriesResponse)(nil),    // 11: owo.v1.ListSitemapEntriesResponse
+	(*GitRepositoryConfig)(nil),           // 12: owo.v1.GitRepositoryConfig
+	(*ListGitRepositoriesRequest)(nil),    // 13: owo.v1.ListGitRepositoriesRequest
+	(*ListGitRepositoriesResponse)(nil),   // 14: owo.v1.ListGitRepositoriesResponse
+	(*GitRepositoryState)(nil),            // 15: owo.v1.GitRepositoryState
+	(*SyncGitRepositoriesRequest)(nil),    // 16: owo.v1.SyncGitRepositoriesRequest
+	(*SyncGitRepositoriesResponse)(nil),   // 17: owo.v1.SyncGitRepositoriesResponse
+	(*ClaimGitPullsRequest)(nil),          // 18: owo.v1.ClaimGitPullsRequest
+	(*GitPullCommand)(nil),                // 19: owo.v1.GitPullCommand
+	(*ClaimGitPullsResponse)(nil),         // 20: owo.v1.ClaimGitPullsResponse
+	(*CompleteGitPullRequest)(nil),        // 21: owo.v1.CompleteGitPullRequest
+	(*CompleteGitPullResponse)(nil),       // 22: owo.v1.CompleteGitPullResponse
+	(*ReportResourceChangesRequest)(nil),  // 23: owo.v1.ReportResourceChangesRequest
+	(*ReportResourceChangesResponse)(nil), // 24: owo.v1.ReportResourceChangesResponse
+	(*PageData)(nil),                      // 25: owo.v1.PageData
+	(*timestamppb.Timestamp)(nil),         // 26: google.protobuf.Timestamp
+	(*SitemapEntry)(nil),                  // 27: owo.v1.SitemapEntry
 }
 var file_owo_v1_core_proto_depIdxs = []int32{
-	12, // 0: owo.v1.GetPageDataResponse.page:type_name -> owo.v1.PageData
-	13, // 1: owo.v1.UploadMetadata.mod_time:type_name -> google.protobuf.Timestamp
+	25, // 0: owo.v1.GetPageDataResponse.page:type_name -> owo.v1.PageData
+	26, // 1: owo.v1.UploadMetadata.mod_time:type_name -> google.protobuf.Timestamp
 	3,  // 2: owo.v1.OpenUploadResponse.metadata:type_name -> owo.v1.UploadMetadata
 	6,  // 3: owo.v1.BackupResponse.metadata:type_name -> owo.v1.BackupMetadata
-	14, // 4: owo.v1.ListSitemapEntriesResponse.entries:type_name -> owo.v1.SitemapEntry
-	0,  // 5: owo.v1.Core.GetPageData:input_type -> owo.v1.GetPageDataRequest
-	2,  // 6: owo.v1.Core.OpenUpload:input_type -> owo.v1.OpenUploadRequest
-	5,  // 7: owo.v1.Core.Backup:input_type -> owo.v1.BackupRequest
-	8,  // 8: owo.v1.Core.ClearCache:input_type -> owo.v1.ClearCacheRequest
-	10, // 9: owo.v1.Core.ListSitemapEntries:input_type -> owo.v1.ListSitemapEntriesRequest
-	1,  // 10: owo.v1.Core.GetPageData:output_type -> owo.v1.GetPageDataResponse
-	4,  // 11: owo.v1.Core.OpenUpload:output_type -> owo.v1.OpenUploadResponse
-	7,  // 12: owo.v1.Core.Backup:output_type -> owo.v1.BackupResponse
-	9,  // 13: owo.v1.Core.ClearCache:output_type -> owo.v1.ClearCacheResponse
-	11, // 14: owo.v1.Core.ListSitemapEntries:output_type -> owo.v1.ListSitemapEntriesResponse
-	10, // [10:15] is the sub-list for method output_type
-	5,  // [5:10] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	27, // 4: owo.v1.ListSitemapEntriesResponse.entries:type_name -> owo.v1.SitemapEntry
+	12, // 5: owo.v1.ListGitRepositoriesResponse.repositories:type_name -> owo.v1.GitRepositoryConfig
+	26, // 6: owo.v1.GitRepositoryState.last_pull_at:type_name -> google.protobuf.Timestamp
+	26, // 7: owo.v1.GitRepositoryState.last_attempt_at:type_name -> google.protobuf.Timestamp
+	15, // 8: owo.v1.SyncGitRepositoriesRequest.repositories:type_name -> owo.v1.GitRepositoryState
+	19, // 9: owo.v1.ClaimGitPullsResponse.commands:type_name -> owo.v1.GitPullCommand
+	26, // 10: owo.v1.CompleteGitPullRequest.attempted_at:type_name -> google.protobuf.Timestamp
+	26, // 11: owo.v1.CompleteGitPullRequest.pulled_at:type_name -> google.protobuf.Timestamp
+	0,  // 12: owo.v1.Core.GetPageData:input_type -> owo.v1.GetPageDataRequest
+	2,  // 13: owo.v1.Core.OpenUpload:input_type -> owo.v1.OpenUploadRequest
+	5,  // 14: owo.v1.Core.Backup:input_type -> owo.v1.BackupRequest
+	8,  // 15: owo.v1.Core.ClearCache:input_type -> owo.v1.ClearCacheRequest
+	10, // 16: owo.v1.Core.ListSitemapEntries:input_type -> owo.v1.ListSitemapEntriesRequest
+	13, // 17: owo.v1.Core.ListGitRepositories:input_type -> owo.v1.ListGitRepositoriesRequest
+	16, // 18: owo.v1.Core.SyncGitRepositories:input_type -> owo.v1.SyncGitRepositoriesRequest
+	18, // 19: owo.v1.Core.ClaimGitPulls:input_type -> owo.v1.ClaimGitPullsRequest
+	21, // 20: owo.v1.Core.CompleteGitPull:input_type -> owo.v1.CompleteGitPullRequest
+	23, // 21: owo.v1.Core.ReportResourceChanges:input_type -> owo.v1.ReportResourceChangesRequest
+	1,  // 22: owo.v1.Core.GetPageData:output_type -> owo.v1.GetPageDataResponse
+	4,  // 23: owo.v1.Core.OpenUpload:output_type -> owo.v1.OpenUploadResponse
+	7,  // 24: owo.v1.Core.Backup:output_type -> owo.v1.BackupResponse
+	9,  // 25: owo.v1.Core.ClearCache:output_type -> owo.v1.ClearCacheResponse
+	11, // 26: owo.v1.Core.ListSitemapEntries:output_type -> owo.v1.ListSitemapEntriesResponse
+	14, // 27: owo.v1.Core.ListGitRepositories:output_type -> owo.v1.ListGitRepositoriesResponse
+	17, // 28: owo.v1.Core.SyncGitRepositories:output_type -> owo.v1.SyncGitRepositoriesResponse
+	20, // 29: owo.v1.Core.ClaimGitPulls:output_type -> owo.v1.ClaimGitPullsResponse
+	22, // 30: owo.v1.Core.CompleteGitPull:output_type -> owo.v1.CompleteGitPullResponse
+	24, // 31: owo.v1.Core.ReportResourceChanges:output_type -> owo.v1.ReportResourceChangesResponse
+	22, // [22:32] is the sub-list for method output_type
+	12, // [12:22] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_owo_v1_core_proto_init() }
@@ -808,7 +1553,7 @@ func file_owo_v1_core_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_owo_v1_core_proto_rawDesc), len(file_owo_v1_core_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

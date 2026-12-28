@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/iwwwanow/owo/internal/packages/domain"
@@ -29,11 +30,17 @@ type ContentExtension struct {
 	ExtendContent bool `json:"extend-content" yaml:"extend-content"`
 }
 
+// GitRepository is one declared git repository in the uploads root config.
+type GitRepository struct {
+	OriginURL string `json:"originUrl" yaml:"originUrl"`
+}
+
 // Config is the uploads root configuration.
 type Config struct {
-	HideItems bool             `json:"hide-items" yaml:"hide-items"`
-	Header    ContentExtension `json:"header" yaml:"header"`
-	Footer    ContentExtension `json:"footer" yaml:"footer"`
+	HideItems bool                     `json:"hide-items" yaml:"hide-items"`
+	Header    ContentExtension         `json:"header" yaml:"header"`
+	Footer    ContentExtension         `json:"footer" yaml:"footer"`
+	Git       map[string]GitRepository `json:"git" yaml:"git"`
 }
 
 // DefaultConfig returns the configuration used when no uploads config exists.
@@ -112,6 +119,12 @@ func parseJSONConfig(data []byte) (Config, error) {
 				return DefaultConfig(), err
 			}
 			cfg.Footer = ext
+		case "git":
+			repos, err := parseJSONGit(value)
+			if err != nil {
+				return DefaultConfig(), err
+			}
+			cfg.Git = repos
 		default:
 			return DefaultConfig(), fmt.Errorf("unknown key %q", key)
 		}
@@ -124,7 +137,44 @@ func parseJSONConfig(data []byte) (Config, error) {
 		}
 		return DefaultConfig(), err
 	}
+	if len(cfg.Git) == 0 {
+		cfg.Git = nil
+	}
+	if err := validateConfig(cfg); err != nil {
+		return DefaultConfig(), err
+	}
 	return cfg, nil
+}
+
+func parseJSONGit(value json.RawMessage) (map[string]GitRepository, error) {
+	if string(bytes.TrimSpace(value)) == "null" {
+		return nil, nil
+	}
+	var rawRepos map[string]json.RawMessage
+	if err := json.Unmarshal(value, &rawRepos); err != nil {
+		return nil, fmt.Errorf("git: %w", err)
+	}
+	repos := make(map[string]GitRepository, len(rawRepos))
+	for path, rawRepo := range rawRepos {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(rawRepo, &fields); err != nil {
+			return nil, fmt.Errorf("git %s: %w", path, err)
+		}
+		if fields == nil {
+			return nil, fmt.Errorf("git %s: expected object", path)
+		}
+		repo := GitRepository{}
+		for name, rawValue := range fields {
+			if name != "originUrl" {
+				return nil, fmt.Errorf("git %s: unknown key %q", path, name)
+			}
+			if err := json.Unmarshal(rawValue, &repo.OriginURL); err != nil {
+				return nil, fmt.Errorf("git %s: %w", path, err)
+			}
+		}
+		repos[path] = repo
+	}
+	return repos, nil
 }
 
 func parseJSONContentExtension(key string, value json.RawMessage) (ContentExtension, error) {
@@ -167,5 +217,37 @@ func parseYAMLConfig(data []byte) (Config, error) {
 		}
 		return DefaultConfig(), err
 	}
+	if len(cfg.Git) == 0 {
+		cfg.Git = nil
+	}
+	if err := validateConfig(cfg); err != nil {
+		return DefaultConfig(), err
+	}
 	return cfg, nil
+}
+
+func validateConfig(cfg Config) error {
+	if len(cfg.Git) == 0 {
+		return nil
+	}
+	paths := make([]string, 0, len(cfg.Git))
+	for path := range cfg.Git {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for i, path := range paths {
+		if !domain.ValidGitPath(path) {
+			return fmt.Errorf("git: invalid path %q", path)
+		}
+		repo := cfg.Git[path]
+		if !domain.ValidGitOriginURL(repo.OriginURL) {
+			return fmt.Errorf("git %s: invalid originUrl", path)
+		}
+		for _, other := range paths[:i] {
+			if strings.HasPrefix(path, other+"/") {
+				return fmt.Errorf("git: nested repositories %q and %q", other, path)
+			}
+		}
+	}
+	return nil
 }

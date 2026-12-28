@@ -17,19 +17,35 @@ implementation and deployment questions stay in the linked backlog notes.
 ## Services
 
 - **core** — platform engine and owner of state: instance config and storage,
-  events catalog, outbox and delivery, extension manifests/permissions/trust,
-  Lua runtime and module data API, module OpenAPI part, keys and secrets,
-  diagnostics, service feature registry. It does not serve public HTTP, render
-  HTML or run background jobs.
+  events catalog, event log/outbox and delivery (event recording is currently
+  an in-memory minimal log pending durable outbox work), extension
+  manifests/permissions/trust, Lua runtime and module data API, module OpenAPI
+  part, keys and secrets, diagnostics, service feature registry, and the
+  in-memory git repository projections and pull command queue. It does not
+  serve public HTTP, render HTML or run background jobs.
 - **gateway** — thin HTTP facade: public HTTP contract and its own OpenAPI
   (static `swag` part), auth, HTTP-level routing/validation, translation to
   core gRPC calls, streaming responses. It holds no business logic, state or
   database.
 - **renderer** — HTML presentation: templates, markdown, SEO/head, client
   scripts and optional rendering of features. It has no durable state.
-- **worker** — background work: periodic uploads scanner, git status/pull queue,
-  future `.env` encryption. It owns `owo.data/worker.db` and does not serve
-  public HTTP or own the content model.
+- **worker** — background work: periodic uploads scanner and git status/pull
+  queue, future `.env` encryption. It owns `owo.data/worker.db` and does not
+  serve public HTTP or own the content model. The git worker initializes
+  declared repositories from ready remotes, reconciles stat snapshots
+  `(mtime_ns, ctime_ns, size, inode, mode)` in SQLite, uses `fsnotify` only as
+  a latency hint with full rescan on errors/overflow, claims queued pulls from
+  core, and pushes projections/events and `resource.changed` batches with
+  `source: "git"` and `path`. Features: `worker.cache-cleanup` (requires
+  `core.cache`) and `worker.git` (requires `core.git`); conservative defaults
+  are configurable (`SCAN_INTERVAL`, `GIT_PULL_TIMEOUT`, `GIT_PULL_TTL`,
+  `GIT_PULL_BACKOFF_MIN/MAX`, watcher debounce and poll interval). Uploads are
+  treated as owner-trusted configuration for git with hooks/fsmonitor disabled
+  and protocols restricted; untrusted uploads, private-repo auth and default
+  tuning after load measurements remain open
+  (`journal/backlog/2026-12-28_git-auth-open-question.md`,
+  `journal/backlog/2026-12-28_git-untrusted-uploads-open-question.md`,
+  `journal/backlog/2026-12-28_git-defaults-open-question.md`).
 - `domain` is not a service.
 
 ## Dependencies and ownership
@@ -62,6 +78,10 @@ implementation and deployment questions stay in the linked backlog notes.
 - Worker registration uses a service record plus heartbeat/lease TTL and
   unregister; core computes feature availability. Features are activated after
   registration and deactivated when the lease expires.
+- Git features (`core.git`, `worker.git`) follow the same fail-closed model:
+  when `worker.git` is inactive or absent, core returns no git flags and
+  creates no pull queue, renderer renders no git badge/classes/error, and
+  gateway JSON `isGit`/`gitFailed` remain `false` (keys stay in the schema).
 - The feature registry, dependency gating, feature-absent behavior and ownership
   boundaries must be covered by tests.
 

@@ -50,6 +50,8 @@ message PageResource {
   string kind = 7;
   string cover_path = 8;
   bool markdown_loaded = 9;
+  bool is_git = 10;
+  bool git_failed = 11;
 }
 
 // ChildResource is an item in a page resource list or section.
@@ -64,6 +66,8 @@ message ChildResource {
   string badge = 8;
   bool expanded = 9;
   bool divider_before = 10;
+  bool is_git = 11;
+  bool git_failed = 12;
 }
 
 // Section groups child resources under an underscore-prefixed directory.

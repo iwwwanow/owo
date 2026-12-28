@@ -48,6 +48,7 @@ ENV PORT=8080 \
 	PUBLIC_DIR=/var/www/owo/uploads \
 	STATIC_DIR=/var/www/owo/static \
 	CACHE_DIR=/var/www/owo/cache \
+	WORKER_DB_PATH=/var/www/owo/owo.data/worker.db \
 	TEMPLATES_DIR=/var/www/owo/templates \
 	CORE_LISTEN_ADDR=127.0.0.1:9001 \
 	RENDERER_LISTEN_ADDR=127.0.0.1:9002 \

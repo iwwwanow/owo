@@ -57,6 +57,19 @@ func run() error {
 		Interval: cfg.CacheCleanupInterval,
 		Logger:   logger,
 	})
+	gitWorker := worker.NewGitWorker(worker.GitWorkerOptions{
+		Core:          client,
+		Features:      client,
+		Root:          cfg.PublicDir,
+		DBPath:        cfg.WorkerDBPath,
+		ScanInterval:  cfg.ScanInterval,
+		PollInterval:  cfg.WorkerPollInterval,
+		WatchDebounce: cfg.GitWatchDebounce,
+		PullTimeout:   cfg.GitPullTimeout,
+		BackoffMin:    cfg.GitBackoffMin,
+		BackoffMax:    cfg.GitBackoffMax,
+		Logger:        logger,
+	})
 
 	ctx, stop := notifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -70,10 +83,16 @@ func run() error {
 		defer close(workerDone)
 		cleanup.Run(ctx)
 	}()
+	gitDone := make(chan struct{})
+	go func() {
+		defer close(gitDone)
+		gitWorker.Run(ctx)
+	}()
 
 	logger.Info("worker starting", "core_addr", cfg.CoreAddr)
 	<-ctx.Done()
 	<-workerDone
+	<-gitDone
 	<-registrarDone
 	return nil
 }

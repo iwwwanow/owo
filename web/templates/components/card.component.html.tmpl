@@ -1,6 +1,8 @@
 {{ define "card" }}
-  <a id="{{ .ID }}" class="card__wrapper border_light{{ if .Expanded }} card--span-2{{ end }}" href="/{{ .Path }}">
-    {{ if .IsDir }}
+  <a id="{{ .ID }}" class="card__wrapper border_light{{ if .Expanded }} card--span-2{{ end }}{{ if .IsGit }} card--git{{ end }}" href="/{{ .Path }}">
+    {{ if .IsGit }}
+      <h6 class="card__dir-badge card__git-badge">git</h6>
+    {{ else if .IsDir }}
       <h6 class="card__dir-badge border_dashed">directory</h6>
     {{ else if .Badge }}
       <h6 class="card__dir-badge border_dashed">{{ .Badge }}</h6>
@@ -42,6 +44,9 @@
 
     <div class="card__text-container">
       <h4 class="card__text-header">{{ .Title }}</h4>
+      {{ if .GitFailed }}
+        <p class="card__git-error">git pull failed</p>
+      {{ end }}
     </div>
   </a>
 {{ end }}

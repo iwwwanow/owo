@@ -48,6 +48,8 @@ type resourceProps struct {
 	ContentPath string
 	HtmlContent template.HTML
 	Content     string
+	IsGit       bool
+	GitFailed   bool
 }
 
 type extensionProps struct {
@@ -161,6 +163,8 @@ func (r *Renderer) RenderResourcePageWithSEO(page domain.PageData, seo SEO) (tem
 			ContentPath: page.Resource.ContentPath,
 			HtmlContent: MarkdownToHTML(page.Resource.Markdown),
 			Content:     page.Resource.Content,
+			IsGit:       page.Resource.IsGit,
+			GitFailed:   page.Resource.GitFailed,
 		},
 		Resources:        page.Resources,
 		DemotedResources: page.DemotedResources,

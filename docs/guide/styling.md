@@ -1,6 +1,6 @@
 # Styling and customization
 
-Each folder can have its own `.meta/index.css`, loaded only for that folder's page. Use it for page-specific styles; global styles live in the [`iwwwanow/uiu`](https://github.com/iwwwanow/uiu) design system included as `web/static/uiu/owo.css` and imported by `/assets/css/index.css`.
+Each folder can have its own `.meta/index.css`, loaded only for that folder's page. Use it for page-specific styles; global styles live in the [`iwwwanow/uiu`](https://github.com/iwwwanow/uiu) design system included as `web/static/uiu/owo.css` and imported by `/assets/css/index.css`, which additionally carries owo-owned git repository styles (the `web/static/uiu` submodule itself is unchanged).
 
 ```text
 uploads/
@@ -206,6 +206,10 @@ Use these hooks for targeted styling:
 | `.card__text-container` | Card caption overlay |
 | `.card__text-header` | Card title |
 | `.card__dir-badge` | Directory or text-file badge |
+| `.card--git` | Card of a declared git repository |
+| `.card__git-badge` | Inverted `git` badge (white on black) replacing the normal card badge |
+| `.card__git-error` | Fixed `git pull failed` text on a failed git card/page |
+| `.git-banner` | Banner on a git repository page (`body.git-repository`) |
 | `.card--span-2` / `.card--span-4` | Expanded card spanning columns |
 | `.grid--hidden` | Compact bottom group (demoted and hidden items) |
 | `.grid__right-content` | Main content area on a page |

@@ -12,6 +12,8 @@ import (
 
 	core "github.com/iwwwanow/owo/internal/apps/core"
 	"github.com/iwwwanow/owo/internal/apps/core/content"
+	"github.com/iwwwanow/owo/internal/apps/core/events"
+	"github.com/iwwwanow/owo/internal/apps/core/gitstate"
 	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
 	"github.com/iwwwanow/owo/internal/apps/core/registry"
 	"github.com/iwwwanow/owo/internal/packages/contracts"
@@ -56,6 +58,8 @@ func run() error {
 		Store:          content.NewStore(cfg.PublicDir),
 		Cache:          imagecache.New(cfg.PublicDir, cfg.CacheDir),
 		Registry:       reg,
+		Git:            gitstate.New(gitstate.Options{PullTTL: cfg.GitPullTTL, BackoffMin: cfg.GitBackoffMin, BackoffMax: cfg.GitBackoffMax}),
+		Events:         events.New(events.Options{}),
 		BackupMaxBytes: cfg.BackupMaxBytes,
 		BackupMaxFiles: cfg.BackupMaxFiles,
 		Logger:         logger,
