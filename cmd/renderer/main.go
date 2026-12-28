@@ -10,11 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/config"
-	"github.com/iwwwanow/owo/internal/contracts"
-	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/renderer"
-	"github.com/iwwwanow/owo/internal/serviceclient"
+	"github.com/iwwwanow/owo/internal/apps/renderer"
+	"github.com/iwwwanow/owo/internal/packages/contracts"
+	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"google.golang.org/grpc"
 )
 
@@ -38,7 +37,7 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.LoadRenderer(getenv)
+	cfg, err := LoadRenderer(getenv)
 	if err != nil {
 		return err
 	}

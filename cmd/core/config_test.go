@@ -1,0 +1,91 @@
+package main
+
+import (
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/iwwwanow/owo/internal/packages/config"
+	"github.com/iwwwanow/owo/internal/packages/domain"
+)
+
+func envMap(values map[string]string) func(string) string {
+	return func(key string) string {
+		return values[key]
+	}
+}
+
+func TestLoadCoreDefaults(t *testing.T) {
+	cfg, err := LoadCore(envMap(nil))
+	if err != nil {
+		t.Fatalf("LoadCore defaults error: %v", err)
+	}
+	want := CoreConfig{
+		ListenAddr:       config.DefaultCoreAddr,
+		PublicDir:        DefaultPublicDir,
+		CacheDir:         DefaultCacheDir,
+		BackupMaxBytes:   DefaultBackupMaxBytes,
+		BackupMaxFiles:   DefaultBackupMaxFiles,
+		FeatureLeaseTTL:  config.DefaultFeatureLeaseTTL,
+		DisabledFeatures: map[string]bool{},
+	}
+	if !reflect.DeepEqual(cfg, want) {
+		t.Errorf("LoadCore defaults = %+v, want %+v", cfg, want)
+	}
+}
+
+func TestLoadCoreOverrides(t *testing.T) {
+	cfg, err := LoadCore(envMap(map[string]string{
+		"CORE_LISTEN_ADDR":      "0.0.0.0:9101",
+		"PUBLIC_DIR":            "/srv/uploads",
+		"CACHE_DIR":             "/srv/cache",
+		"BACKUP_MAX_BYTES":      "1048576",
+		"BACKUP_MAX_FILES":      "42",
+		"FEATURE_LEASE_TTL":     "45s",
+		"OWO_DISABLED_FEATURES": "core.cache,gateway.pages",
+	}))
+	if err != nil {
+		t.Fatalf("LoadCore overrides error: %v", err)
+	}
+	want := CoreConfig{
+		ListenAddr:       "0.0.0.0:9101",
+		PublicDir:        "/srv/uploads",
+		CacheDir:         "/srv/cache",
+		BackupMaxBytes:   1048576,
+		BackupMaxFiles:   42,
+		FeatureLeaseTTL:  45 * time.Second,
+		DisabledFeatures: map[string]bool{domain.FeatureCoreCache: true},
+	}
+	if !reflect.DeepEqual(cfg, want) {
+		t.Errorf("LoadCore overrides = %+v, want %+v", cfg, want)
+	}
+}
+
+func TestLoadCoreValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		env  map[string]string
+	}{
+		{"backup bytes", map[string]string{"BACKUP_MAX_BYTES": "bad"}},
+		{"backup files", map[string]string{"BACKUP_MAX_FILES": "0"}},
+		{"lease ttl", map[string]string{"FEATURE_LEASE_TTL": "bad"}},
+		{"disabled features", map[string]string{"OWO_DISABLED_FEATURES": "core.missing"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := LoadCore(envMap(tc.env)); err == nil {
+				t.Fatalf("LoadCore(%v) expected error", tc.env)
+			}
+		})
+	}
+}
+
+func TestLoadCoreIgnoresOtherServiceEnv(t *testing.T) {
+	if _, err := LoadCore(envMap(map[string]string{
+		"PORT":                   "bad",
+		"PUBLIC_URL":             "bad",
+		"CACHE_CLEANUP_INTERVAL": "bad",
+		"RENDERER_LISTEN_ADDR":   "bad",
+	})); err != nil {
+		t.Fatalf("LoadCore read unrelated env: %v", err)
+	}
+}

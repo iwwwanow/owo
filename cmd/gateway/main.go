@@ -11,10 +11,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/config"
-	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/gateway"
-	"github.com/iwwwanow/owo/internal/serviceclient"
+	"github.com/iwwwanow/owo/internal/apps/gateway"
+	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 )
 
 const (
@@ -61,7 +60,7 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.LoadGateway(getenv)
+	cfg, err := LoadGateway(getenv)
 	if err != nil {
 		return err
 	}

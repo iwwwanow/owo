@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package owo.v1;
 
-option go_package = "github.com/iwwwanow/owo/internal/contracts;contracts";
+option go_package = "github.com/iwwwanow/owo/internal/packages/contracts;contracts";
 
 import "owo/v1/types.proto";
 

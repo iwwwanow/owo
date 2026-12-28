@@ -5,13 +5,14 @@ implementation and deployment questions stay in the linked backlog notes.
 
 ## Code layout
 
-- `internal/domain` is a shared pure Go package: entities, invariants, types and
+- `internal/packages/domain` is a shared pure Go package: entities, invariants, types and
   rules without I/O. Any service may import it; it depends on nothing.
-- Each service has its own package and entrypoint: `cmd/core`, `cmd/gateway`,
-  `cmd/renderer`, `cmd/worker`. The CLI lives in `cmd/cli` and is built as the
+- Each service has its own package under `internal/apps/` (`core`, `gateway`,
+  `renderer`, `worker`) and entrypoint in `cmd/`; shared code lives under
+  `internal/packages/`. The CLI lives in `cmd/cli` and is built as the
   `owo` binary (`owo init master`, backup and diagnostics).
-- Internal contracts use gRPC (shared protobuf package); domain stays an
-  ordinary Go package.
+- Internal contracts use gRPC (shared protobuf package in
+  `internal/packages/contracts`); domain stays an ordinary Go package.
 
 ## Services
 

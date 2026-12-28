@@ -7,10 +7,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/iwwwanow/owo/internal/config"
-	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/serviceclient"
-	"github.com/iwwwanow/owo/internal/worker"
+	"github.com/iwwwanow/owo/internal/apps/worker"
+	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 )
 
 var (
@@ -29,7 +28,7 @@ func main() {
 }
 
 func run() error {
-	cfg, err := config.LoadWorker(getenv)
+	cfg, err := LoadWorker(getenv)
 	if err != nil {
 		return err
 	}

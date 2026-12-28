@@ -11,7 +11,7 @@ trap 'rm -rf "$TMP_OUT"' EXIT
 
 go run "github.com/swaggo/swag/cmd/swag@${SWAG_VERSION}" init \
 	-g main.go \
-	-d ./cmd/gateway,./internal/gateway \
+	-d ./cmd/gateway,./internal/apps/gateway \
 	--parseInternal \
 	--outputTypes json \
 	--output "$TMP_OUT" \
