@@ -22,7 +22,8 @@ topics: [git, worker, scanner, queue, services, diary]
 - `./scripts/generate-proto.sh` дважды с закреплённым protoc 37.0 — без diff; `./scripts/generate-openapi.sh` дважды — `docs/public/openapi.json` идентичен.
 - `go mod tidy` оставил `go 1.24.0`, закреплённые `modernc.org/sqlite v1.44.3` и `github.com/fsnotify/fsnotify v1.9.0`; `sh -n scripts/install.sh scripts/dev.sh` — OK; `git diff --check` — чисто.
 - Code review (`code-reviewer`) блокеров не нашёл; medium-замечания исправлены до merge: потоковый `hashFile` (`io.Copy` вместо `os.ReadFile`), санитизация git env с фильтрацией унаследованных `GIT_*`, фиксированная `git pull failed` в core, пересоздание debounce-таймера вместо `Reset` на протухшем таймере, lease claim поднят до 5m, подавление включает родительские каталоги. Low-замечания оставлены: feature-status RPC на каждый poll interval, неограниченный журнал событий/Q3, dirty только в памяти (задокументировано), нет persistent dirty-таблицы, watcher error storm без rate-limit, команда для удалённого из конфига репозитория может выполниться до следующего скана.
-- Docker build/smoke и load benchmarks не запускались — явно запрещены в запуске. Локальная реализация и проверки завершены; коммит/merge/push и CI фиксируются в записи запуска.
+- Docker build/smoke и load benchmarks не запускались — явно запрещены в запуске.
+- Ветка закоммичена (`d74b8823`, `de5ddeba`), влита `--no-ff` в `master` (`bc42a647`) и запушена в `origin/master`; CI на `bc42a647` зелёный: Release run `52347909173` (Test, Release, Build and Push Docker Image), Docs run `52347909014`, Graph Update run `52347916628`. Финализация журнала выполнена отдельным docs-коммитом после merge; подробности — в записи запуска.
 
 ## Подводные камни
 
