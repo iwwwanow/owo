@@ -9,16 +9,16 @@ topics: [services, grpc, features, architecture, refactor]
 
 ## Порядок работ
 
-1. [ ] Создать ветку и зафиксировать план — `git fetch origin`, создать ветку от master; приёмка — план в ветке, ветка от актуального master.
-2. [ ] Выделить чистый domain-пакет — `go test -race`; приёмка — тесты зелёные, покрытие 100% statement.
-3. [ ] Зафиксировать protobuf/gRPC-контракты и генерацию — `go vet ./...`, `go build ./...`; приёмка — генерация воспроизводима без diff.
-4. [ ] Реализовать реестр фич в core — `go test -race`; приёмка — тесты реестра зелёные, покрытие 100% statement.
-5. [ ] Разделить core и renderer по gRPC — `go test -race`; приёмка — сервисы собираются, тесты зелёные, границы импортов соблюдены.
-6. [ ] Перенести HTTP-фасад в gateway — `go test -race`; приёмка — все существующие HTTP-тесты зелёные, публичный OpenAPI-контракт сохранён.
-7. [ ] Добавить worker, общий сервисный клиент и команды — `go build ./...`, `go test -race`; приёмка — сборка зелёная, покрытие 100% statement.
-8. [ ] Развести конфиги по сервисам — `go test -race`; приёмка — тесты конфигов зелёные, покрытие 100% statement.
-9. [ ] Обновить переходный деплой и dev-запуск — `docker build -t owo .`, `./scripts/smoke-container.sh owo:latest`; приёмка — образ собирается, smoke зелёный или недоступность Docker зафиксирована.
-10. [ ] Прогнать полный гейт — `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...`; приёмка — покрытие 100% statement без generated-кода, генерации без diff.
+1. [x] Создать ветку и зафиксировать план — `git fetch origin`, создать ветку от master; приёмка — план в ветке, ветка от актуального master.
+2. [x] Выделить чистый domain-пакет — `go test -race`; приёмка — тесты зелёные, покрытие 100% statement.
+3. [x] Зафиксировать protobuf/gRPC-контракты и генерацию — `go vet ./...`, `go build ./...`; приёмка — генерация воспроизводима без diff.
+4. [x] Реализовать реестр фич в core — `go test -race`; приёмка — тесты реестра зелёные, покрытие 100% statement.
+5. [x] Разделить core и renderer по gRPC — `go test -race`; приёмка — сервисы собираются, тесты зелёные, границы импортов соблюдены.
+6. [x] Перенести HTTP-фасад в gateway — `go test -race`; приёмка — все существующие HTTP-тесты зелёные, публичный OpenAPI-контракт сохранён.
+7. [x] Добавить worker, общий сервисный клиент и команды — `go build ./...`, `go test -race`; приёмка — сборка зелёная, покрытие 100% statement.
+8. [x] Развести конфиги по сервисам — `go test -race`; приёмка — тесты конфигов зелёные, покрытие 100% statement.
+9. [x] Обновить переходный деплой и dev-запуск — `docker build -t owo .`, `./scripts/smoke-container.sh owo:latest`; приёмка — образ собирается, smoke зелёный или недоступность Docker зафиксирована.
+10. [x] Прогнать полный гейт — `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...`; приёмка — покрытие 100% statement без generated-кода, генерации без diff.
 11. [ ] Итоги, merge, push, CI — влить в master и push; приёмка — CI зелёный, рабочее дерево чистое.
 
 ## Цель и приёмка
@@ -145,3 +145,8 @@ topics: [services, grpc, features, architecture, refactor]
 ## Ревью 2026-12-25
 
 Раунд 1: план достоверен по репозиторию; приняты правки — валидация `OWO_DISABLED_FEATURES` только по своим id сервиса и передача `FEATURE_LEASE_TTL` через ответ регистрации; полный состав типов `domain`/`text`/`renderer` (page models без SEO, `ErrorPageData` в renderer) и последовательность фаз 2/5; полный гейт `go vet/build/test` с фильтром `*.pb.go` в каждой фазе; статус фич в gateway/renderer через `ListFeatures`, версии в `requires`, fail-closed при недоступности core; разделение `gateway.backup/cache/robots/sitemap` и `core.content`; отображение gRPC-ошибок/потоков в HTTP (429/413/500, ServeContent-семантика, OpenUpload/ranged чтение); перерегистрация после рестарта core и `instance_id`; обновление smoke/доков `configuration.md`; воспроизводимая генерация proto; исправлено число тестовых файлов и «адреса» вместо «адвокаты». Раунд 2: приняты — создание `internal/serviceclient` перенесено в фазу 5; старые тесты `internal/server`/обёртки остаются до фазы 7, чтобы гейт 100% был зелёным; добавлен маппинг `FailedPrecondition`→404; зафиксированы `--go_opt=module`/версия `protoc`; правило дубликата id (`AlreadyExists`); SEO-описание строится из `PageData.Resource.Markdown` (подтверждено `internal/site/seo.go:77`); swag `definitions` (`server.*`→`gateway.*`) осознанно обновляет `docs/public/openapi.json` при неизменных путях/методах/ответах; smoke получил отдельный fail-closed сценарий; исправлен контекст рабочего дерева. Отклонённых пунктов нет. Вердикт: готов с правками (правки внесены).
+
+## После переезда
+
+- Разделить слои `internal/` на `app` и `pkg` — нужно, но только после обсуждения (`journal/backlog/2026-12-28_internal-app-pkg-structure.md`).
+- Spec-first для HTTP-серверов — дополнительный пункт на обсуждение после текущей итерации (`journal/backlog/2026-12-28_spec-first-http-go.md`).
