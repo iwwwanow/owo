@@ -1,0 +1,7 @@
+---
+status: done
+topics: [git, worker, queue, decision]
+---
+# 2026-12-28 — ленивый pull через очередь core и worker
+
+ID: D2. Источник: запуск [2026-12-28_git-integration-and-scanner](../runs/2026-12-28_git-integration-and-scanner.md), план [2026-12-28_git-integration-and-scanner](../plans/2026-12-28_git-integration-and-scanner.md) (шаги 2, 5–6), мастер-план [пункт 13](../plans/2026-12-19.master.owo-backlog-implementation.md). Решение агента в обычном режиме в пределах согласованного запуска 2026-12-28: запрос страницы каталога-репозитория в core ставит pull в очередь (ленивый enqueue), core держит in-memory проекции/очередь и отдаёт worker команды через gRPC, worker выполняет `git pull --ff-only` асинхронно; TTL по умолчанию 5 минут (`GIT_PULL_TTL`), одна команда на репозиторий (singleflight), ограничение параллельности 1, backoff при ошибках 5м→60м (`GIT_PULL_BACKOFF_MIN`/`GIT_PULL_BACKOFF_MAX`), наружу показывается только `git pull failed`, подробности — в логах worker. Причина — не блокировать страницу на сети и не тянуть все репозитории постоянно; отклонены блокирующий pull в HTTP-запросе, периодический pull всех репозиториев, прямой HTTP worker и очередь в worker.db (противоречит границе core-владельца проекций/команд). Риск: очередь и проекции теряются при рестарте core, восстанавливаются следующим циклом worker и новым запросом страницы; окончательная настройка TTL/backoff — Q1 (`2026-12-28_git-defaults-open-question.md`).
