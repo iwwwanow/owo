@@ -53,13 +53,13 @@
                     "200": {
                         "description": "Page items JSON when api is present; HTML page or raw/resized file otherwise",
                         "schema": {
-                            "$ref": "#/definitions/server.apiPageItems"
+                            "$ref": "#/definitions/gateway.apiPageItems"
                         }
                     },
                     "404": {
                         "description": "JSON error when api is present; HTML 404 page otherwise",
                         "schema": {
-                            "$ref": "#/definitions/server.apiError"
+                            "$ref": "#/definitions/gateway.apiError"
                         }
                     },
                     "500": {
@@ -320,13 +320,13 @@
                     "200": {
                         "description": "Page items JSON when api is present; HTML page or raw/resized file otherwise",
                         "schema": {
-                            "$ref": "#/definitions/server.apiPageItems"
+                            "$ref": "#/definitions/gateway.apiPageItems"
                         }
                     },
                     "404": {
                         "description": "JSON error when api is present; HTML 404 page otherwise",
                         "schema": {
-                            "$ref": "#/definitions/server.apiError"
+                            "$ref": "#/definitions/gateway.apiError"
                         }
                     },
                     "500": {
@@ -340,7 +340,7 @@
         }
     },
     "definitions": {
-        "server.apiError": {
+        "gateway.apiError": {
             "type": "object",
             "properties": {
                 "error": {
@@ -348,7 +348,7 @@
                 }
             }
         },
-        "server.apiItem": {
+        "gateway.apiItem": {
             "type": "object",
             "properties": {
                 "badge": {
@@ -383,7 +383,7 @@
                 }
             }
         },
-        "server.apiPage": {
+        "gateway.apiPage": {
             "type": "object",
             "properties": {
                 "cover": {
@@ -397,45 +397,45 @@
                 }
             }
         },
-        "server.apiPageItems": {
+        "gateway.apiPageItems": {
             "type": "object",
             "properties": {
                 "demotedResources": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/server.apiItem"
+                        "$ref": "#/definitions/gateway.apiItem"
                     }
                 },
                 "hiddenResources": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/server.apiItem"
+                        "$ref": "#/definitions/gateway.apiItem"
                     }
                 },
                 "page": {
-                    "$ref": "#/definitions/server.apiPage"
+                    "$ref": "#/definitions/gateway.apiPage"
                 },
                 "resources": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/server.apiItem"
+                        "$ref": "#/definitions/gateway.apiItem"
                     }
                 },
                 "sections": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/server.apiSection"
+                        "$ref": "#/definitions/gateway.apiSection"
                     }
                 }
             }
         },
-        "server.apiSection": {
+        "gateway.apiSection": {
             "type": "object",
             "properties": {
                 "demoted": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/server.apiItem"
+                        "$ref": "#/definitions/gateway.apiItem"
                     }
                 },
                 "label": {
@@ -444,7 +444,7 @@
                 "resources": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/server.apiItem"
+                        "$ref": "#/definitions/gateway.apiItem"
                     }
                 },
                 "slug": {
