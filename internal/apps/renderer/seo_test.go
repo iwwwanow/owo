@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 func pageForSEO(title, name, path, kind, coverPath string, markdown []byte, loaded bool) domain.PageData {

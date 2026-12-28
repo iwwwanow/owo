@@ -3,7 +3,7 @@ package content
 import (
 	"os"
 
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 // Classify is kept for compatibility; new code uses domain.Classify.

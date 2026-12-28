@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 type Store struct {

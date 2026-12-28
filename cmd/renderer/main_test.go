@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/iwwwanow/owo/internal/config"
-	"github.com/iwwwanow/owo/internal/serviceclient"
+	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"google.golang.org/grpc"
 )
 

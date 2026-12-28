@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 func renderPage(r *Renderer, page domain.PageData) (template.HTML, error) {

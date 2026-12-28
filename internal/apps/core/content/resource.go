@@ -1,6 +1,6 @@
 package content
 
-import "github.com/iwwwanow/owo/internal/domain"
+import "github.com/iwwwanow/owo/internal/packages/domain"
 
 type Kind = domain.Kind
 

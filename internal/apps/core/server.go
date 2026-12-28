@@ -14,7 +14,7 @@ import (
 	"github.com/iwwwanow/owo/internal/apps/core/content"
 	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
 	"github.com/iwwwanow/owo/internal/apps/core/site"
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"

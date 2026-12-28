@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/text"
+	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/text"
 )
 
 // Reader is the content port used by the site service. It is declared here,

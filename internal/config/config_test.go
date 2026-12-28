@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 func envMap(values map[string]string) func(string) string {

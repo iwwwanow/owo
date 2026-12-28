@@ -16,7 +16,7 @@ import (
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/validate"
-	"github.com/iwwwanow/owo/internal/serviceclient"
+	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

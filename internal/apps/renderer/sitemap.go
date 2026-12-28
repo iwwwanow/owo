@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/text"
+	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/text"
 )
 
 const sitemapNamespace = "http://www.sitemaps.org/schemas/sitemap/0.9"

@@ -10,7 +10,7 @@ import (
 
 	"github.com/iwwwanow/owo/internal/config"
 	"github.com/iwwwanow/owo/internal/contracts"
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 const (

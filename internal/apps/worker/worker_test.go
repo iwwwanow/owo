@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

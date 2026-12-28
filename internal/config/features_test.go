@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 func TestParseFeatureLeaseTTL(t *testing.T) {

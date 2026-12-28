@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 const (

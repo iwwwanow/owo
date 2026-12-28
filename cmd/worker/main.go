@@ -8,8 +8,8 @@ import (
 	"syscall"
 
 	"github.com/iwwwanow/owo/internal/config"
-	"github.com/iwwwanow/owo/internal/domain"
-	"github.com/iwwwanow/owo/internal/serviceclient"
+	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"github.com/iwwwanow/owo/internal/apps/worker"
 )
 

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/iwwwanow/owo/internal/config"
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 type fakeClock struct {

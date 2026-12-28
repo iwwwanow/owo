@@ -2,7 +2,7 @@ package serviceclient
 
 import (
 	"github.com/iwwwanow/owo/internal/contracts"
-	"github.com/iwwwanow/owo/internal/domain"
+	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 
 // PageDataToProto converts page data to its protobuf representation.

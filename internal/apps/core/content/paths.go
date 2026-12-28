@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/iwwwanow/owo/internal/text"
+	"github.com/iwwwanow/owo/internal/packages/text"
 )
 
 var (

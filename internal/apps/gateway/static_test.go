@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/serviceclient"
+	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
