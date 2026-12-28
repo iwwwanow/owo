@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -140,6 +142,38 @@ func TestGatewayResourceRoutes(t *testing.T) {
 	}
 	if ct := rec.Header().Get("Content-Type"); ct != "text/plain; charset=utf-8" {
 		t.Errorf("static traversal Content-Type = %q", ct)
+	}
+}
+
+func TestGatewayAliases(t *testing.T) {
+	stack := newTestStack(t, stackOptions{})
+	process := stack.server.Handler()
+	if err := os.Symlink("photo.png", filepath.Join(stack.uploads, "linked-photo.png")); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/alias.txt", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "target text") {
+		t.Fatalf("GET /alias.txt = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/alias.txt?static", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "target text" {
+		t.Fatalf("GET /alias.txt?static = %d %q", rec.Code, rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/linked-photo.png?static&width=10&height=10", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("resize alias = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	rec = httptest.NewRecorder()
+	process.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/alias.txt?api", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"description":"target text"`) {
+		t.Fatalf("GET /alias.txt?api = %d %s", rec.Code, rec.Body.String())
 	}
 }
 

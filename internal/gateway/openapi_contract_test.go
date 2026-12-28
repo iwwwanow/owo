@@ -1,6 +1,7 @@
-package server
+package gateway
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,9 @@ import (
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/validate"
+	"github.com/iwwwanow/owo/internal/serviceclient"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type contractParam struct {
@@ -188,6 +192,11 @@ func TestOpenAPIContractRoutesAndParameters(t *testing.T) {
 	}
 	if swagger.Paths == nil {
 		t.Fatal("spec has no paths")
+	}
+	for name := range swagger.Definitions {
+		if !strings.HasPrefix(name, "gateway.") {
+			t.Errorf("definition %q is not in the gateway package namespace", name)
+		}
 	}
 
 	expectedPaths := make(map[string]bool, len(contractRoutes))
@@ -375,7 +384,8 @@ func performContractRequest(s *Server, req *http.Request) *httptest.ResponseReco
 
 func TestOpenAPIContractPageAPISchema(t *testing.T) {
 	_, expanded := loadContractSpec(t)
-	s, _, _, _ := setupServerTest(t)
+	stack := newTestStack(t, stackOptions{})
+	s := stack.server
 
 	for _, tc := range []struct {
 		name string
@@ -419,7 +429,8 @@ func TestOpenAPIContractPageAPISchema(t *testing.T) {
 }
 
 func TestOpenAPIContractHTMLErrorsAndSEORoutes(t *testing.T) {
-	s, _, _, _ := setupServerTest(t)
+	stack := newTestStack(t, stackOptions{})
+	s := stack.server
 
 	rec := performContractRequest(s, httptest.NewRequest(http.MethodGet, "/missing", nil))
 	if rec.Code != http.StatusNotFound {
@@ -461,7 +472,8 @@ func TestOpenAPIContractHTMLErrorsAndSEORoutes(t *testing.T) {
 }
 
 func TestOpenAPIContractAdminRoutes(t *testing.T) {
-	s, _, _, _ := setupServerTest(t)
+	stack := newTestStack(t, stackOptions{})
+	s := stack.server
 
 	t.Run("unauthorized", func(t *testing.T) {
 		rec := performContractRequest(s, httptest.NewRequest(http.MethodGet, "/backup", nil))
@@ -504,10 +516,11 @@ func TestOpenAPIContractAdminRoutes(t *testing.T) {
 	})
 
 	t.Run("concurrent backup", func(t *testing.T) {
-		s.backupActive.Store(true)
-		defer s.backupActive.Store(false)
-
-		rec := performContractRequest(s, authorizedRequest(http.MethodGet, "/backup"))
+		coreClient := &fakeCore{backup: func(context.Context) (*serviceclient.BackupReader, error) {
+			return nil, status.Error(codes.AlreadyExists, "another backup is already running")
+		}}
+		busy := New(Options{Features: activeFeatures(), Core: coreClient, Renderer: &fakeRenderer{}, AdminToken: testAdminToken, Logger: discardLogger()})
+		rec := performContractRequest(busy, authorizedRequest(http.MethodGet, "/backup"))
 		if rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("GET /backup while active status = %d, want 429", rec.Code)
 		}
@@ -524,25 +537,21 @@ func TestOpenAPIContractAdminRoutes(t *testing.T) {
 	})
 
 	t.Run("backup too large", func(t *testing.T) {
-		original := s.backupMaxFiles
-		s.backupMaxFiles = 0
-		defer func() { s.backupMaxFiles = original }()
-
-		rec := performContractRequest(s, authorizedRequest(http.MethodGet, "/backup"))
+		limited := newTestStack(t, stackOptions{backupMaxFiles: 1})
+		rec := performContractRequest(limited.server, authorizedRequest(http.MethodGet, "/backup"))
 		if rec.Code != http.StatusRequestEntityTooLarge {
 			t.Fatalf("GET /backup over file limit status = %d, want 413", rec.Code)
 		}
 	})
 
 	t.Run("token unset", func(t *testing.T) {
-		original := s.adminToken
-		s.adminToken = ""
-		defer func() { s.adminToken = original }()
+		unset := newTestStack(t, stackOptions{})
+		unset.server.adminToken = ""
 
-		if rec := performContractRequest(s, httptest.NewRequest(http.MethodGet, "/backup", nil)); rec.Code != http.StatusNotFound {
+		if rec := performContractRequest(unset.server, httptest.NewRequest(http.MethodGet, "/backup", nil)); rec.Code != http.StatusNotFound {
 			t.Fatalf("GET /backup with unset token status = %d, want 404", rec.Code)
 		}
-		if rec := performContractRequest(s, httptest.NewRequest(http.MethodPost, "/cache/clear", nil)); rec.Code != http.StatusNotFound {
+		if rec := performContractRequest(unset.server, httptest.NewRequest(http.MethodPost, "/cache/clear", nil)); rec.Code != http.StatusNotFound {
 			t.Fatalf("POST /cache/clear with unset token status = %d, want 404", rec.Code)
 		}
 	})
