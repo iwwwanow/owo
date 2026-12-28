@@ -369,10 +369,16 @@
                 "expanded": {
                     "type": "boolean"
                 },
+                "gitFailed": {
+                    "type": "boolean"
+                },
                 "id": {
                     "type": "string"
                 },
                 "isDir": {
+                    "type": "boolean"
+                },
+                "isGit": {
                     "type": "boolean"
                 },
                 "path": {
@@ -391,6 +397,12 @@
                 },
                 "description": {
                     "type": "string"
+                },
+                "gitFailed": {
+                    "type": "boolean"
+                },
+                "isGit": {
+                    "type": "boolean"
                 },
                 "title": {
                     "type": "string"

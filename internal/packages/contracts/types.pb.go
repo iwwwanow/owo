@@ -290,6 +290,8 @@ type PageResource struct {
 	Kind           string `protobuf:"bytes,7,opt,name=kind,proto3" json:"kind,omitempty"`
 	CoverPath      string `protobuf:"bytes,8,opt,name=cover_path,json=coverPath,proto3" json:"cover_path,omitempty"`
 	MarkdownLoaded bool   `protobuf:"varint,9,opt,name=markdown_loaded,json=markdownLoaded,proto3" json:"markdown_loaded,omitempty"`
+	IsGit          bool   `protobuf:"varint,10,opt,name=is_git,json=isGit,proto3" json:"is_git,omitempty"`
+	GitFailed      bool   `protobuf:"varint,11,opt,name=git_failed,json=gitFailed,proto3" json:"git_failed,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -387,6 +389,20 @@ func (x *PageResource) GetMarkdownLoaded() bool {
 	return false
 }
 
+func (x *PageResource) GetIsGit() bool {
+	if x != nil {
+		return x.IsGit
+	}
+	return false
+}
+
+func (x *PageResource) GetGitFailed() bool {
+	if x != nil {
+		return x.GitFailed
+	}
+	return false
+}
+
 // ChildResource is an item in a page resource list or section.
 type ChildResource struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -400,6 +416,8 @@ type ChildResource struct {
 	Badge         string                 `protobuf:"bytes,8,opt,name=badge,proto3" json:"badge,omitempty"`
 	Expanded      bool                   `protobuf:"varint,9,opt,name=expanded,proto3" json:"expanded,omitempty"`
 	DividerBefore bool                   `protobuf:"varint,10,opt,name=divider_before,json=dividerBefore,proto3" json:"divider_before,omitempty"`
+	IsGit         bool                   `protobuf:"varint,11,opt,name=is_git,json=isGit,proto3" json:"is_git,omitempty"`
+	GitFailed     bool                   `protobuf:"varint,12,opt,name=git_failed,json=gitFailed,proto3" json:"git_failed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -500,6 +518,20 @@ func (x *ChildResource) GetExpanded() bool {
 func (x *ChildResource) GetDividerBefore() bool {
 	if x != nil {
 		return x.DividerBefore
+	}
+	return false
+}
+
+func (x *ChildResource) GetIsGit() bool {
+	if x != nil {
+		return x.IsGit
+	}
+	return false
+}
+
+func (x *ChildResource) GetGitFailed() bool {
+	if x != nil {
+		return x.GitFailed
 	}
 	return false
 }
@@ -760,7 +792,7 @@ const file_owo_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"hide_items\x18\x01 \x01(\bR\thideItems\x122\n" +
 	"\x15header_extend_content\x18\x02 \x01(\bR\x13headerExtendContent\x122\n" +
-	"\x15footer_extend_content\x18\x03 \x01(\bR\x13footerExtendContent\"\xff\x01\n" +
+	"\x15footer_extend_content\x18\x03 \x01(\bR\x13footerExtendContent\"\xb5\x02\n" +
 	"\fPageResource\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12!\n" +
 	"\fcontent_path\x18\x02 \x01(\tR\vcontentPath\x12\x18\n" +
@@ -771,7 +803,11 @@ const file_owo_v1_types_proto_rawDesc = "" +
 	"\x04kind\x18\a \x01(\tR\x04kind\x12\x1d\n" +
 	"\n" +
 	"cover_path\x18\b \x01(\tR\tcoverPath\x12'\n" +
-	"\x0fmarkdown_loaded\x18\t \x01(\bR\x0emarkdownLoaded\"\x97\x02\n" +
+	"\x0fmarkdown_loaded\x18\t \x01(\bR\x0emarkdownLoaded\x12\x15\n" +
+	"\x06is_git\x18\n" +
+	" \x01(\bR\x05isGit\x12\x1d\n" +
+	"\n" +
+	"git_failed\x18\v \x01(\bR\tgitFailed\"\xcd\x02\n" +
 	"\rChildResource\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
@@ -783,7 +819,10 @@ const file_owo_v1_types_proto_rawDesc = "" +
 	"\x05badge\x18\b \x01(\tR\x05badge\x12\x1a\n" +
 	"\bexpanded\x18\t \x01(\bR\bexpanded\x12%\n" +
 	"\x0edivider_before\x18\n" +
-	" \x01(\bR\rdividerBefore\"\x99\x01\n" +
+	" \x01(\bR\rdividerBefore\x12\x15\n" +
+	"\x06is_git\x18\v \x01(\bR\x05isGit\x12\x1d\n" +
+	"\n" +
+	"git_failed\x18\f \x01(\bR\tgitFailed\"\x99\x01\n" +
 	"\aSection\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x12\n" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x123\n" +

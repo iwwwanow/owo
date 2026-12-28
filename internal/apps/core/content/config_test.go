@@ -3,6 +3,7 @@ package content
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -14,7 +15,7 @@ func TestStoreConfigDefaultsAndPriority(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Config with no files error: %v", err)
 	}
-	if cfg != DefaultConfig() {
+	if !reflect.DeepEqual(cfg, DefaultConfig()) {
 		t.Fatalf("Config with no files = %+v, want defaults", cfg)
 	}
 
@@ -58,7 +59,7 @@ func TestStoreConfigReadErrors(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "read config.json") {
 			t.Fatalf("Config error = %v, want read config.json error", err)
 		}
-		if cfg != DefaultConfig() {
+		if !reflect.DeepEqual(cfg, DefaultConfig()) {
 			t.Fatalf("Config = %+v, want defaults", cfg)
 		}
 	})
@@ -74,7 +75,7 @@ func TestStoreConfigReadErrors(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "stat config.json") {
 			t.Fatalf("Config error = %v, want stat config.json error", err)
 		}
-		if cfg != DefaultConfig() {
+		if !reflect.DeepEqual(cfg, DefaultConfig()) {
 			t.Fatalf("Config = %+v, want defaults", cfg)
 		}
 		if err := os.Chmod(root, 0o755); err != nil {
@@ -120,7 +121,7 @@ func TestStoreConfigParseErrors(t *testing.T) {
 			if !strings.Contains(err.Error(), "parse "+tc.file) {
 				t.Fatalf("Config(%s) error = %v, want parse %s", tc.name, err, tc.file)
 			}
-			if cfg != DefaultConfig() {
+			if !reflect.DeepEqual(cfg, DefaultConfig()) {
 				t.Fatalf("Config(%s) = %+v, want defaults", tc.name, cfg)
 			}
 		})
@@ -141,7 +142,7 @@ func TestStoreConfigContentExtensions(t *testing.T) {
 			Header:    ContentExtension{ExtendContent: true},
 			Footer:    ContentExtension{ExtendContent: true},
 		}
-		if cfg != want {
+		if !reflect.DeepEqual(cfg, want) {
 			t.Fatalf("Config = %+v, want %+v", cfg, want)
 		}
 	})
@@ -158,7 +159,7 @@ func TestStoreConfigContentExtensions(t *testing.T) {
 			Header: ContentExtension{ExtendContent: true},
 			Footer: ContentExtension{ExtendContent: true},
 		}
-		if cfg != want {
+		if !reflect.DeepEqual(cfg, want) {
 			t.Fatalf("Config = %+v, want %+v", cfg, want)
 		}
 	})
@@ -180,7 +181,7 @@ func TestStoreConfigContentExtensions(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Config(%s) error: %v", tc.file, err)
 			}
-			if cfg != DefaultConfig() {
+			if !reflect.DeepEqual(cfg, DefaultConfig()) {
 				t.Fatalf("Config(%s) = %+v, want defaults", tc.file, cfg)
 			}
 		}
@@ -217,7 +218,7 @@ func TestStoreConfigContentExtensionErrors(t *testing.T) {
 			if !strings.Contains(err.Error(), "parse "+tc.file) {
 				t.Fatalf("Config(%s) error = %v, want parse %s", tc.name, err, tc.file)
 			}
-			if cfg != DefaultConfig() {
+			if !reflect.DeepEqual(cfg, DefaultConfig()) {
 				t.Fatalf("Config(%s) = %+v, want defaults", tc.name, cfg)
 			}
 		})
@@ -248,7 +249,7 @@ func TestStoreConfigEmptyAndFalse(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Config(%s) error: %v", tc.name, err)
 			}
-			if cfg != DefaultConfig() {
+			if !reflect.DeepEqual(cfg, DefaultConfig()) {
 				t.Fatalf("Config(%s) = %+v, want defaults", tc.name, cfg)
 			}
 		})
@@ -291,5 +292,80 @@ func TestStoreChildrenSkipsRootConfigFiles(t *testing.T) {
 	subChildren := store.Children(store.Resource("sub"))
 	if len(subChildren) != 1 || subChildren[0].Name != ConfigFileJSON {
 		t.Fatalf("sub children = %+v, want nested config.json", subChildren)
+	}
+}
+
+func TestStoreConfigGit(t *testing.T) {
+	t.Run("json valid", func(t *testing.T) {
+		store, root := setupStore(t)
+		writeTestFile(t, filepath.Join(root, ConfigFileJSON), `{"git": {"projects/demo": {"originUrl": "https://github.com/iwwwanow/demo.git"}}}`)
+		cfg, err := store.Config()
+		if err != nil {
+			t.Fatalf("Config error: %v", err)
+		}
+		want := map[string]GitRepository{"projects/demo": {OriginURL: "https://github.com/iwwwanow/demo.git"}}
+		if !reflect.DeepEqual(cfg.Git, want) {
+			t.Fatalf("Git = %#v, want %#v", cfg.Git, want)
+		}
+	})
+
+	t.Run("yaml valid and ssh scp", func(t *testing.T) {
+		store, root := setupStore(t)
+		writeTestFile(t, filepath.Join(root, ConfigFileYAML), "git:\n  repo:\n    originUrl: git@github.com:iwwwanow/repo.git\n")
+		cfg, err := store.Config()
+		if err != nil {
+			t.Fatalf("Config error: %v", err)
+		}
+		if cfg.Git["repo"].OriginURL != "git@github.com:iwwwanow/repo.git" {
+			t.Fatalf("Git = %#v", cfg.Git)
+		}
+	})
+
+	t.Run("empty or null git is defaults", func(t *testing.T) {
+		for _, data := range []string{`{"git": null}`, `{"git": {}}`} {
+			store, root := setupStore(t)
+			writeTestFile(t, filepath.Join(root, ConfigFileJSON), data)
+			cfg, err := store.Config()
+			if err != nil {
+				t.Fatalf("Config(%s) error: %v", data, err)
+			}
+			if !reflect.DeepEqual(cfg, DefaultConfig()) {
+				t.Fatalf("Config(%s) = %+v, want defaults", data, cfg)
+			}
+		}
+	})
+
+	errorsCases := []struct {
+		name string
+		file string
+		data string
+		want string
+	}{
+		{"json not object", ConfigFileJSON, `{"git": []}`, "git:"},
+		{"json null repo", ConfigFileJSON, `{"git": {"repo": null}}`, "expected object"},
+		{"json unknown repo key", ConfigFileJSON, `{"git": {"repo": {"url": "https://example.test/r.git"}}}`, `unknown key "url"`},
+		{"json wrong origin type", ConfigFileJSON, `{"git": {"repo": {"originUrl": 1}}}`, "git repo:"},
+		{"json wrong repo type", ConfigFileJSON, `{"git": {"repo": "bad"}}`, "git repo:"},
+		{"yaml unknown repo key", ConfigFileYAML, "git:\n  repo:\n    url: https://example.test/r.git\n", "field url not found"},
+		{"invalid path", ConfigFileJSON, `{"git": {"../repo": {"originUrl": "https://example.test/r.git"}}}`, "invalid path"},
+		{"dotgit segment", ConfigFileJSON, `{"git": {"a/.git": {"originUrl": "https://example.test/r.git"}}}`, "invalid path"},
+		{"invalid url", ConfigFileJSON, `{"git": {"repo": {"originUrl": "https://user:pass@example.test/r.git"}}}`, "invalid originUrl"},
+		{"nested repos", ConfigFileYAML, "git:\n  repo:\n    originUrl: https://example.test/r.git\n  repo/sub:\n    originUrl: https://example.test/s.git\n", "nested repositories"},
+	}
+	for _, tc := range errorsCases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, root := setupStore(t)
+			writeTestFile(t, filepath.Join(root, tc.file), tc.data)
+			cfg, err := store.Config()
+			if err == nil {
+				t.Fatalf("Config expected error, got %+v", cfg)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("Config error = %v, want substring %q", err, tc.want)
+			}
+			if !reflect.DeepEqual(cfg, DefaultConfig()) {
+				t.Fatalf("Config = %+v, want defaults", cfg)
+			}
+		})
 	}
 }

@@ -15,7 +15,7 @@ Environment variables are read once at service startup. Each service reads only 
 | `CORE_ADDR` | gateway, renderer, worker | `127.0.0.1:9001` | Core gRPC address |
 | `RENDERER_ADDR` | gateway | `127.0.0.1:9002` | Renderer gRPC address |
 | `CORE_LISTEN_ADDR` | core | `127.0.0.1:9001` | Core gRPC listen address |
-| `PUBLIC_DIR` | core | `/var/www/owo/uploads` | Path to the uploads directory |
+| `PUBLIC_DIR` | core, worker | `/var/www/owo/uploads` | Path to the uploads directory |
 | `CACHE_DIR` | core | `/var/www/owo/cache` | Path to the image resize cache |
 | `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed uploads size for `/backup`; larger returns `413` |
 | `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup`; more returns `413` |
@@ -23,9 +23,17 @@ Environment variables are read once at service startup. Each service reads only 
 | `RENDERER_LISTEN_ADDR` | renderer | `127.0.0.1:9002` | Renderer gRPC listen address |
 | `TEMPLATES_DIR` | renderer | `/var/www/owo/templates` | Path to page templates |
 | `CACHE_CLEANUP_INTERVAL` | worker | `120h` | Interval for periodic full image cache cleanup through core (Go duration); empty uses the default, invalid or non-positive fails startup |
+| `GIT_PULL_TTL` | core | `5m` | TTL for a queued git pull result in core (Go duration) |
+| `GIT_PULL_BACKOFF_MIN` | core, worker | `5m` | Minimum backoff between git pull/init retries (Go duration); maximum must be at least the minimum |
+| `GIT_PULL_BACKOFF_MAX` | core, worker | `1h` | Maximum backoff between git pull/init retries (Go duration); maximum must be at least the minimum |
+| `WORKER_DB_PATH` | worker | `/var/www/owo/owo.data/worker.db` | Path to the worker SQLite database (stat snapshot) |
+| `SCAN_INTERVAL` | worker | `15m` | Interval of the periodic full stat walk of declared git repositories (Go duration) |
+| `GIT_PULL_TIMEOUT` | worker | `2m` | Timeout for one `git pull` run (Go duration) |
+| `GIT_WATCH_DEBOUNCE` | worker | `1s` | Debounce for fsnotify-driven rescans (Go duration) |
+| `WORKER_POLL_INTERVAL` | worker | `2s` | Interval for polling core for queued git pulls (Go duration) |
 | `TZ` | all | `Europe/Moscow` | Timezone |
 
-`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES` and `BACKUP_MAX_FILES` must be positive integers.
+`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES` and `BACKUP_MAX_FILES` must be positive integers. All git-pull/scan durations above must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
 
 The Docker entrypoint additionally reads `SSH_PORT` (port `sshd` listens on inside the container; default from `/etc/ssh/sshd_config`, `22`) and uses `PUBLIC_DIR` to render `ForceCommand internal-sftp -d "$PUBLIC_DIR"` into `/tmp/owo_sshd_config`. The source `/etc/ssh/sshd_config` is never modified. The installer's compose template uses `HTTP_HOST_PORT` (default `8080`) and `SSH_HOST_PORT` (default `2222`) for published ports; see [Deployment](./deployment.md).
 
@@ -40,6 +48,9 @@ header:
   extend-content: true
 footer:
   extend-content: true
+git:
+  projects/example:
+    originUrl: https://github.com/iwwwanow/example.git
 ```
 
 | Key | Default | Description |
@@ -47,7 +58,12 @@ footer:
 | `hide-items` | `false` | Do not render `.`-prefixed resources in the hidden resources block |
 | `header.extend-content` | `false` | Include `.meta/header.md` / `.meta/header.html` on the directory's own page |
 | `footer.extend-content` | `false` | Include `.meta/footer.md` / `.meta/footer.html` on the directory's own page |
+| `git` | — | Map of uploads-relative directory path to `{originUrl: <url or local path>}` declaring git repositories the worker clones/pulls (see below) |
 
-Only the kebab-case keys `hide-items`, `header.extend-content` and `footer.extend-content` are accepted; unknown keys and wrong value types are config errors. A missing or empty config uses defaults. On a parse or validation error the server logs a warning and serves pages with defaults. Edits apply on the next request without a restart.
+Only the keys `hide-items`, `header.extend-content`, `footer.extend-content`, `git` and, inside each `git` entry, `originUrl` are accepted; unknown keys and wrong value types are config errors. A missing or empty config uses defaults. On a parse or validation error the server logs a warning and serves pages with defaults; the worker gets an error from core for invalid git config and skips its cycle. Edits apply on the next request without a restart.
+
+`git` keys are directory paths relative to uploads: a non-empty slash path without leading/trailing slash, empty segments, `.`, `..`, any `.git` segment or backslashes (quote the key in YAML when it starts with `#`, e.g. a name marker). Nested or overlapping repositories (`repo` and `repo/sub`) are rejected. `originUrl` must be non-empty: `http`/`https`/`git`/`file` URLs must not carry userinfo, `ssh://` and scp-like `user@host:path` allow only a username without password/colon, and embedded credentials and `ext::`/`fd::` helpers are rejected. Local paths are allowed, except a local path containing `:`. Invalid git config is a config error.
+
+Declared repositories are managed by the worker: a missing clone is created only when the target directory is absent or empty (hidden files count as non-empty) with `git clone --origin origin`; an existing working copy is accepted only when `.git` is a real directory inside it, with `remote.origin.url` added from `originUrl` when missing and left untouched (reported as an error) when it differs. Opening a git repository page or its `?api` enqueues an asynchronous pull in core; the worker claims it and runs `git pull --ff-only --no-rebase` with `GIT_PULL_TIMEOUT`, one command at a time, with the TTL/backoff above. Only a fixed `git pull failed` is shown on the card/page; details stay in worker logs. Do not put secrets into the uploads config: the existing `?static` policy still does not filter the root config or `.git` (see `journal/backlog/2026-12-24_raw-static-access-policy.md`).
 
 The effective config is available to page templates as `.Config`; default templates do not render it.

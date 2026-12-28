@@ -16,7 +16,7 @@ usage() {
 Usage: install.sh [update] [--version TAG] [SSH_PUBLIC_KEY | KEY_FILE ...]
 
 Installs or updates owo in the current directory using Docker Compose.
-Creates ./owo/{uploads,cache,authorized_keys,ssh_keys} and ./docker-compose.yml,
+Creates ./owo/{uploads,cache,owo.data,authorized_keys,ssh_keys} and ./docker-compose.yml,
 pulls the image and starts the service. Running it again updates the container
 without touching uploads, authorized_keys or host keys.
 
@@ -219,7 +219,7 @@ if [ -f "$COMPOSE_FILE" ] && ! head -n 1 "$COMPOSE_FILE" | grep -qF '# Managed b
     die "$COMPOSE_FILE exists and is not managed by owo installer; run in a clean directory"
 fi
 
-mkdir -p "$OWO_DIR/uploads" "$OWO_DIR/cache" "$SSH_KEYS_DIR"
+mkdir -p "$OWO_DIR/uploads" "$OWO_DIR/cache" "$OWO_DIR/owo.data" "$SSH_KEYS_DIR"
 chmod 700 "$SSH_KEYS_DIR"
 
 if [ -f "$AUTH_KEYS" ] && { [ ! -r "$AUTH_KEYS" ] || [ ! -w "$AUTH_KEYS" ]; }; then
@@ -287,6 +287,7 @@ services:
     volumes:
       - ./owo/uploads:/var/www/owo/uploads
       - ./owo/cache:/var/www/owo/cache
+      - ./owo/owo.data:/var/www/owo/owo.data
       - ./owo/authorized_keys:/root/.ssh/authorized_keys
       - ./owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
       - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
@@ -296,6 +297,7 @@ services:
     environment:
       - PORT=8080
       - TZ=Europe/Moscow
+      - WORKER_DB_PATH=/var/www/owo/owo.data/worker.db
       - SSH_PORT=\${SSH_PORT:-22}
 EOF
 mv "$tmp_compose" "$COMPOSE_FILE"

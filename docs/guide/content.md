@@ -66,6 +66,10 @@ sftp> symlink Grafika/_2024/web-project featured-work
 - **Text files** (`.txt`, `.md`, `.csv`, `.json`, `.xml`, `.html`, `.css`, `.js`) render as text or code content. A directory's `index.md` is rendered as HTML.
 - **Other files** show as ordinary cards; raw bytes are available with `?static`.
 
+## Git repositories
+
+Directories declared in the root uploads config under `git:` (see [Configuration](./configuration.md)) are git repositories managed by the worker: on its parent page the card gets the `card--git` class and an inverted `card__git-badge` reading `git` instead of the normal directory/extension badge, and its own page carries `<body class="git-repository">` with a `.git-banner`. A failed init/remote/pull shows only the fixed text `git pull failed` (`.card__git-error`); details stay in worker logs. The `.git` service directory is never listed as a card, even when `hide-items: false`. When `worker.git` is inactive or the worker is absent, no git badge, classes or error are rendered; `?api` still contains the booleans `isGit` and `gitFailed` (both `false` without the worker).
+
 ## SEO and link previews
 
 HTML pages include `<title>`, a meta description (directories use a plain-text excerpt of `.meta/index.md`, truncated to 200 characters), `link rel="canonical"`, Open Graph and Twitter Card tags, JSON-LD (`WebSite` plus `CreativeWork`/`VisualArtwork` for the resource), and `og:video` for video resources/video covers. Raster covers are exposed as a 1200×630 `og:image` through the resize endpoint; GIF/WebP covers keep the original URL without resize dimensions. Error pages return `noindex` and omit OG/JSON-LD.

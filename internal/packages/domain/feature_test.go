@@ -18,6 +18,7 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 			{ID: FeatureCoreCache, ContractVersion: 1, Enabled: true},
 			{ID: FeatureCoreBackup, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
 			{ID: FeatureCoreSitemap, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
+			{ID: FeatureCoreGit, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
 		},
 		ServiceRenderer: {
 			{ID: FeatureRendererPages, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCorePages, 1)}, Enabled: true},
@@ -36,6 +37,7 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 		},
 		ServiceWorker: {
 			{ID: FeatureWorkerCacheCleanup, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreCache, 1)}, Enabled: true},
+			{ID: FeatureWorkerGit, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreGit, 1)}, Enabled: true},
 		},
 	}
 

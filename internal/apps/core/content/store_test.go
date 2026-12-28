@@ -266,3 +266,19 @@ func TestStoreChildrenSymlinks(t *testing.T) {
 		t.Errorf("children warnings = %q", logged)
 	}
 }
+
+func TestChildrenSkipsGitDirectory(t *testing.T) {
+	store, root := setupStore(t)
+	for _, dir := range []string{filepath.Join(root, "repo", ".git"), filepath.Join(root, ".git")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTestFile(t, filepath.Join(root, "repo", "file.txt"), "x")
+	if got := store.Children(store.Resource("")); len(got) != 1 || got[0].Name != "repo" {
+		t.Fatalf("root children = %+v, want only repo", got)
+	}
+	if got := store.Children(store.Resource("repo")); len(got) != 1 || got[0].Name != "file.txt" {
+		t.Fatalf("repo children = %+v, want only file.txt", got)
+	}
+}

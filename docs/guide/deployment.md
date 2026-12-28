@@ -23,6 +23,7 @@ The image sets default environment values:
 | `RENDERER_LISTEN_ADDR` | `127.0.0.1:9002` |
 | `CORE_ADDR` | `127.0.0.1:9001` |
 | `RENDERER_ADDR` | `127.0.0.1:9002` |
+| `WORKER_DB_PATH` | `/var/www/owo/owo.data/worker.db` |
 | `TZ` | `Europe/Moscow` |
 
 `OWO_DISABLED_FEATURES` disables comma-separated feature ids for one service; when a route's feature is inactive or a dependency service is unavailable, the gateway fails closed with `404`. `FEATURE_LEASE_TTL` is read only by core; clients use the TTL returned on registration.
@@ -46,7 +47,7 @@ The container exposes ports `8080` (HTTP) and `22` (SSH). Styles come from the [
 curl -sSL https://raw.githubusercontent.com/iwwwanow/owo/master/scripts/install.sh | sh -s -- 'YOUR_SSH_PUBLIC_KEY'
 ```
 
-It creates `./owo/uploads`, `./owo/cache`, `./owo/authorized_keys`, `./owo/ssh_keys/ssh_host_rsa_key[.pub]` and a managed `./docker-compose.yml`, then runs `docker compose pull` and `docker compose up -d`. `./owo/authorized_keys` is appended with deduplication (existing keys are kept); keys are taken from positional arguments (key strings or files), `SSH_PUBLIC_KEY`/`SSH_PUBLIC_KEY_FILE`, an existing `./owo/authorized_keys`, `/root/.ssh/authorized_keys` of the host, `~/.ssh/*.pub` or a `/dev/tty` prompt. The RSA host key is generated once (4096 bits) and kept on update.
+It creates `./owo/uploads`, `./owo/cache`, `./owo/owo.data`, `./owo/authorized_keys`, `./owo/ssh_keys/ssh_host_rsa_key[.pub]` and a managed `./docker-compose.yml`, then runs `docker compose pull` and `docker compose up -d`. `./owo/owo.data` holds the worker SQLite database (`worker.db`, `WORKER_DB_PATH`). `./owo/authorized_keys` is appended with deduplication (existing keys are kept); keys are taken from positional arguments (key strings or files), `SSH_PUBLIC_KEY`/`SSH_PUBLIC_KEY_FILE`, an existing `./owo/authorized_keys`, `/root/.ssh/authorized_keys` of the host, `~/.ssh/*.pub` or a `/dev/tty` prompt. The RSA host key is generated once (4096 bits) and kept on update.
 
 Options and environment:
 
@@ -68,6 +69,7 @@ services:
     volumes:
       - ./owo/uploads:/var/www/owo/uploads
       - ./owo/cache:/var/www/owo/cache
+      - ./owo/owo.data:/var/www/owo/owo.data
       - ./owo/authorized_keys:/root/.ssh/authorized_keys
       - ./owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
       - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
@@ -80,7 +82,7 @@ services:
       - SSH_PORT=${SSH_PORT:-22}
 ```
 
-The script `scripts/docker-compose-image.sh` starts it. The compose file uses bind mounts (`./owo/uploads`, `./owo/cache`, `./owo/ssh_keys`), so `docker compose down` without `-v` keeps uploads, authorized keys and host keys. Host keys are mounted from `./owo/ssh_keys/` so the SSH fingerprint stays stable across container recreation; if no host keys are mounted, the entrypoint generates them on startup.
+The script `scripts/docker-compose-image.sh` starts it. The compose file uses bind mounts (`./owo/uploads`, `./owo/cache`, `./owo/owo.data`, `./owo/ssh_keys`), so `docker compose down` without `-v` keeps uploads, authorized keys and host keys. Dev Air mounts `./tmp/owo.data` instead, with `WORKER_DB_PATH=/var/www/owo/owo.data/worker.db`. Host keys are mounted from `./owo/ssh_keys/` so the SSH fingerprint stays stable across container recreation; if no host keys are mounted, the entrypoint generates them on startup.
 
 ## Admin endpoints
 

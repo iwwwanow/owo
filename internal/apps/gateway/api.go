@@ -11,6 +11,8 @@ type apiPage struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Cover       string `json:"cover"`
+	IsGit       bool   `json:"isGit"`
+	GitFailed   bool   `json:"gitFailed"`
 }
 
 type apiItem struct {
@@ -24,6 +26,8 @@ type apiItem struct {
 	Badge         string `json:"badge"`
 	Expanded      bool   `json:"expanded"`
 	DividerBefore bool   `json:"dividerBefore"`
+	IsGit         bool   `json:"isGit"`
+	GitFailed     bool   `json:"gitFailed"`
 }
 
 type apiSection struct {
@@ -60,6 +64,8 @@ func newPageItemsResponse(page domain.PageData) apiPageItems {
 			Title:       page.Page.Title,
 			Description: page.Page.Description,
 			Cover:       page.Page.Cover,
+			IsGit:       page.Resource.IsGit,
+			GitFailed:   page.Resource.GitFailed,
 		},
 		Resources:        toAPIItems(page.Resources),
 		Sections:         sections,
@@ -82,6 +88,8 @@ func toAPIItems(items []domain.ChildResource) []apiItem {
 			Badge:         item.Badge,
 			Expanded:      item.Expanded,
 			DividerBefore: item.DividerBefore,
+			IsGit:         item.IsGit,
+			GitFailed:     item.GitFailed,
 		})
 	}
 	return out

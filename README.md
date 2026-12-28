@@ -26,6 +26,7 @@ Full documentation: **https://iwwwanow.github.io/owo/**
 - **Markdown and media** — `.md` files are rendered as HTML; images and videos render inline
 - **Per-directory metadata** — `.meta/` holds page text, CSS, JS, header/footer content and covers
 - **Resource aliases** — symlinks in `PUBLIC_DIR` expose files or directories under another name
+- **Git repositories** — declare `originUrl` in the uploads config; the optional worker scans changes and pulls asynchronously with a `git` badge and `git pull failed` status
 - **Docker-native** — single container with the HTTP gateway, core, renderer, worker and SSH/SFTP uploads
 - **HTTP API and docs** — `?api`, raw files, resizing and an OpenAPI reference
 

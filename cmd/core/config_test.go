@@ -27,6 +27,9 @@ func TestLoadCoreDefaults(t *testing.T) {
 		BackupMaxBytes:   DefaultBackupMaxBytes,
 		BackupMaxFiles:   DefaultBackupMaxFiles,
 		FeatureLeaseTTL:  config.DefaultFeatureLeaseTTL,
+		GitPullTTL:       DefaultGitPullTTL,
+		GitBackoffMin:    DefaultGitBackoffMin,
+		GitBackoffMax:    DefaultGitBackoffMax,
 		DisabledFeatures: map[string]bool{},
 	}
 	if !reflect.DeepEqual(cfg, want) {
@@ -42,6 +45,9 @@ func TestLoadCoreOverrides(t *testing.T) {
 		"BACKUP_MAX_BYTES":      "1048576",
 		"BACKUP_MAX_FILES":      "42",
 		"FEATURE_LEASE_TTL":     "45s",
+		"GIT_PULL_TTL":          "2m",
+		"GIT_PULL_BACKOFF_MIN":  "1m",
+		"GIT_PULL_BACKOFF_MAX":  "30m",
 		"OWO_DISABLED_FEATURES": "core.cache,gateway.pages",
 	}))
 	if err != nil {
@@ -54,6 +60,9 @@ func TestLoadCoreOverrides(t *testing.T) {
 		BackupMaxBytes:   1048576,
 		BackupMaxFiles:   42,
 		FeatureLeaseTTL:  45 * time.Second,
+		GitPullTTL:       2 * time.Minute,
+		GitBackoffMin:    time.Minute,
+		GitBackoffMax:    30 * time.Minute,
 		DisabledFeatures: map[string]bool{domain.FeatureCoreCache: true},
 	}
 	if !reflect.DeepEqual(cfg, want) {
@@ -69,6 +78,10 @@ func TestLoadCoreValidation(t *testing.T) {
 		{"backup bytes", map[string]string{"BACKUP_MAX_BYTES": "bad"}},
 		{"backup files", map[string]string{"BACKUP_MAX_FILES": "0"}},
 		{"lease ttl", map[string]string{"FEATURE_LEASE_TTL": "bad"}},
+		{"git pull ttl", map[string]string{"GIT_PULL_TTL": "bad"}},
+		{"git backoff min", map[string]string{"GIT_PULL_BACKOFF_MIN": "0s"}},
+		{"git backoff max", map[string]string{"GIT_PULL_BACKOFF_MAX": "bad"}},
+		{"git backoff order", map[string]string{"GIT_PULL_BACKOFF_MIN": "10m", "GIT_PULL_BACKOFF_MAX": "5m"}},
 		{"disabled features", map[string]string{"OWO_DISABLED_FEATURES": "core.missing"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -83,8 +83,8 @@ func TestInitialCoreFeaturesActive(t *testing.T) {
 	if !slices.IsSorted(ids) {
 		t.Errorf("status ids are not sorted: %v", ids)
 	}
-	if len(statuses) != 6 {
-		t.Fatalf("core feature count = %d, want 6", len(statuses))
+	if len(statuses) != 7 {
+		t.Fatalf("core feature count = %d, want 7", len(statuses))
 	}
 
 	status, ok := reg.Status(domain.FeatureCorePages)

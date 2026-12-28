@@ -15,6 +15,11 @@ service Core {
   rpc Backup(BackupRequest) returns (stream BackupResponse);
   rpc ClearCache(ClearCacheRequest) returns (ClearCacheResponse);
   rpc ListSitemapEntries(ListSitemapEntriesRequest) returns (ListSitemapEntriesResponse);
+  rpc ListGitRepositories(ListGitRepositoriesRequest) returns (ListGitRepositoriesResponse);
+  rpc SyncGitRepositories(SyncGitRepositoriesRequest) returns (SyncGitRepositoriesResponse);
+  rpc ClaimGitPulls(ClaimGitPullsRequest) returns (ClaimGitPullsResponse);
+  rpc CompleteGitPull(CompleteGitPullRequest) returns (CompleteGitPullResponse);
+  rpc ReportResourceChanges(ReportResourceChangesRequest) returns (ReportResourceChangesResponse);
 }
 
 message GetPageDataRequest {
@@ -84,4 +89,65 @@ message ListSitemapEntriesRequest {}
 
 message ListSitemapEntriesResponse {
   repeated SitemapEntry entries = 1;
+}
+
+message GitRepositoryConfig {
+  string path = 1;
+  string origin_url = 2;
+}
+
+message ListGitRepositoriesRequest {}
+
+message ListGitRepositoriesResponse {
+  repeated GitRepositoryConfig repositories = 1;
+}
+
+message GitRepositoryState {
+  string path = 1;
+  string origin_url = 2;
+  string head = 3;
+  google.protobuf.Timestamp last_pull_at = 4;
+  google.protobuf.Timestamp last_attempt_at = 5;
+  string error = 6;
+}
+
+message SyncGitRepositoriesRequest {
+  repeated GitRepositoryState repositories = 1;
+}
+
+message SyncGitRepositoriesResponse {}
+
+message ClaimGitPullsRequest {
+  uint32 limit = 1;
+}
+
+message GitPullCommand {
+  string id = 1;
+  string path = 2;
+  string origin_url = 3;
+}
+
+message ClaimGitPullsResponse {
+  repeated GitPullCommand commands = 1;
+}
+
+message CompleteGitPullRequest {
+  string id = 1;
+  string path = 2;
+  string head = 3;
+  bool success = 4;
+  string error = 5;
+  google.protobuf.Timestamp attempted_at = 6;
+  google.protobuf.Timestamp pulled_at = 7;
+}
+
+message CompleteGitPullResponse {}
+
+message ReportResourceChangesRequest {
+  string source = 1;
+  repeated string paths = 2;
+}
+
+message ReportResourceChangesResponse {
+  uint32 recorded = 1;
 }

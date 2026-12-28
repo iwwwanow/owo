@@ -3,14 +3,19 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/iwwwanow/owo/internal/apps/core/content"
+	"github.com/iwwwanow/owo/internal/apps/core/events"
+	"github.com/iwwwanow/owo/internal/apps/core/gitstate"
 	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
 	"github.com/iwwwanow/owo/internal/apps/core/site"
 	"github.com/iwwwanow/owo/internal/packages/contracts"
@@ -30,6 +35,8 @@ type Options struct {
 	Store          *content.Store
 	Cache          *imagecache.Cache
 	Registry       FeatureRegistry
+	Git            *gitstate.Store
+	Events         *events.Log
 	BackupMaxBytes int64
 	BackupMaxFiles int64
 	Logger         *slog.Logger
@@ -42,6 +49,8 @@ type Server struct {
 	site           *site.Service
 	cache          *imagecache.Cache
 	registry       FeatureRegistry
+	git            *gitstate.Store
+	events         *events.Log
 	backupMaxBytes int64
 	backupMaxFiles int64
 	backupActive   atomic.Bool
@@ -56,11 +65,21 @@ func NewGRPCServer(opts Options) *Server {
 	if opts.Store != nil {
 		opts.Store.SetLogger(opts.Logger)
 	}
+	gitStore := opts.Git
+	if gitStore == nil {
+		gitStore = gitstate.New(gitstate.Options{})
+	}
+	eventLog := opts.Events
+	if eventLog == nil {
+		eventLog = events.New(events.Options{})
+	}
 	return &Server{
 		store:          opts.Store,
 		site:           site.NewService(opts.Store),
 		cache:          opts.Cache,
 		registry:       opts.Registry,
+		git:            gitStore,
+		events:         eventLog,
 		backupMaxBytes: opts.BackupMaxBytes,
 		backupMaxFiles: opts.BackupMaxFiles,
 		logger:         opts.Logger,
@@ -96,15 +115,45 @@ func (s *Server) GetPageData(_ context.Context, req *contracts.GetPageDataReques
 	if err != nil {
 		s.logger.Warn("invalid uploads config, using defaults", "error", err)
 	}
-	page := s.site.ResourcePage(resolved, req.GetHost(), domain.PageConfig{
+	lookup := s.gitLookup(cfg)
+	page := s.site.ResourcePageWithGit(resolved, req.GetHost(), domain.PageConfig{
 		HideItems:           cfg.HideItems,
 		HeaderExtendContent: cfg.Header.ExtendContent,
 		FooterExtendContent: cfg.Footer.ExtendContent,
-	})
+	}, lookup)
 	if page.Resource.Type == "" {
 		return nil, status.Error(codes.NotFound, "not found")
 	}
+	if lookup != nil {
+		if repo, ok := cfg.Git[resolved]; ok {
+			s.git.RequestPull(resolved, repo.OriginURL)
+		}
+	}
 	return &contracts.GetPageDataResponse{Page: pageDataToProto(page)}, nil
+}
+
+func (s *Server) workerGitActive() bool {
+	if s.registry == nil {
+		return false
+	}
+	status, ok := s.registry.Status(domain.FeatureWorkerGit)
+	return ok && status.State == domain.FeatureStateActive
+}
+
+func (s *Server) gitLookup(cfg content.Config) site.GitLookup {
+	if !s.workerGitActive() {
+		return nil
+	}
+	return func(path string) (bool, bool) {
+		if _, ok := cfg.Git[path]; !ok {
+			return false, false
+		}
+		failed := false
+		if repo, ok := s.git.Repository(path); ok && repo.Error != "" {
+			failed = true
+		}
+		return true, failed
+	}
 }
 
 func (s *Server) ClearCache(_ context.Context, _ *contracts.ClearCacheRequest) (*contracts.ClearCacheResponse, error) {
@@ -216,6 +265,8 @@ func pageDataToProto(page domain.PageData) *contracts.PageData {
 			Kind:           page.Resource.Kind,
 			CoverPath:      page.Resource.CoverPath,
 			MarkdownLoaded: page.Resource.MarkdownLoaded,
+			IsGit:          page.Resource.IsGit,
+			GitFailed:      page.Resource.GitFailed,
 		},
 		Resources:        childResourcesToProto(page.Resources),
 		DemotedResources: childResourcesToProto(page.DemotedResources),
@@ -245,6 +296,8 @@ func childResourcesToProto(items []domain.ChildResource) []*contracts.ChildResou
 			Badge:         item.Badge,
 			Expanded:      item.Expanded,
 			DividerBefore: item.DividerBefore,
+			IsGit:         item.IsGit,
+			GitFailed:     item.GitFailed,
 		}
 	}
 	return out
@@ -261,4 +314,110 @@ func sectionsToProto(sections []domain.Section) []*contracts.Section {
 		}
 	}
 	return out
+}
+
+func (s *Server) ListGitRepositories(_ context.Context, _ *contracts.ListGitRepositoriesRequest) (*contracts.ListGitRepositoriesResponse, error) {
+	if err := s.requireFeature(domain.FeatureCoreGit); err != nil {
+		return nil, err
+	}
+	cfg, err := s.store.Config()
+	if err != nil {
+		s.logger.Warn("invalid uploads config", "error", err)
+		return nil, status.Error(codes.InvalidArgument, "invalid uploads config")
+	}
+	paths := make([]string, 0, len(cfg.Git))
+	for path := range cfg.Git {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	repos := make([]*contracts.GitRepositoryConfig, 0, len(paths))
+	for _, path := range paths {
+		repos = append(repos, &contracts.GitRepositoryConfig{Path: path, OriginUrl: cfg.Git[path].OriginURL})
+	}
+	return &contracts.ListGitRepositoriesResponse{Repositories: repos}, nil
+}
+
+func (s *Server) SyncGitRepositories(_ context.Context, req *contracts.SyncGitRepositoriesRequest) (*contracts.SyncGitRepositoriesResponse, error) {
+	if err := s.requireFeature(domain.FeatureWorkerGit); err != nil {
+		return nil, err
+	}
+	states := make([]domain.GitRepositoryState, len(req.GetRepositories()))
+	for i, repo := range req.GetRepositories() {
+		states[i] = domain.GitRepositoryState{
+			Path:          repo.GetPath(),
+			OriginURL:     repo.GetOriginUrl(),
+			Head:          repo.GetHead(),
+			LastPullAt:    protoTime(repo.GetLastPullAt()),
+			LastAttemptAt: protoTime(repo.GetLastAttemptAt()),
+			Error:         repo.GetError(),
+		}
+	}
+	if err := s.git.SyncRepositories(states); err != nil {
+		return nil, gitError(err)
+	}
+	return &contracts.SyncGitRepositoriesResponse{}, nil
+}
+
+func (s *Server) ClaimGitPulls(_ context.Context, req *contracts.ClaimGitPullsRequest) (*contracts.ClaimGitPullsResponse, error) {
+	if err := s.requireFeature(domain.FeatureWorkerGit); err != nil {
+		return nil, err
+	}
+	limit := int(req.GetLimit())
+	if limit <= 0 {
+		limit = 1
+	}
+	commands := s.git.Claim(limit)
+	out := make([]*contracts.GitPullCommand, len(commands))
+	for i, cmd := range commands {
+		out[i] = &contracts.GitPullCommand{Id: cmd.ID, Path: cmd.Path, OriginUrl: cmd.OriginURL}
+	}
+	return &contracts.ClaimGitPullsResponse{Commands: out}, nil
+}
+
+func (s *Server) CompleteGitPull(_ context.Context, req *contracts.CompleteGitPullRequest) (*contracts.CompleteGitPullResponse, error) {
+	if err := s.requireFeature(domain.FeatureWorkerGit); err != nil {
+		return nil, err
+	}
+	err := s.git.Complete(domain.GitPullResult{
+		ID:          req.GetId(),
+		Path:        req.GetPath(),
+		Head:        req.GetHead(),
+		Success:     req.GetSuccess(),
+		Error:       req.GetError(),
+		AttemptedAt: protoTime(req.GetAttemptedAt()),
+		PulledAt:    protoTime(req.GetPulledAt()),
+	})
+	if err != nil {
+		return nil, gitError(err)
+	}
+	return &contracts.CompleteGitPullResponse{}, nil
+}
+
+func (s *Server) ReportResourceChanges(_ context.Context, req *contracts.ReportResourceChangesRequest) (*contracts.ReportResourceChangesResponse, error) {
+	if err := s.requireFeature(domain.FeatureWorkerGit); err != nil {
+		return nil, err
+	}
+	count, err := s.events.RecordResourceChanges(req.GetSource(), req.GetPaths())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	return &contracts.ReportResourceChangesResponse{Recorded: uint32(count)}, nil
+}
+
+func protoTime(t *timestamppb.Timestamp) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return t.AsTime()
+}
+
+func gitError(err error) error {
+	switch {
+	case errors.Is(err, gitstate.ErrInvalidArgument):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, gitstate.ErrNotFound):
+		return status.Error(codes.NotFound, err.Error())
+	default:
+		return status.Error(codes.Internal, err.Error())
+	}
 }

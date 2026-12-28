@@ -96,6 +96,9 @@ func (s *Store) Children(resource Resource) []Resource {
 
 	var children []Resource
 	for _, entry := range entries {
+		if entry.Name() == ".git" {
+			continue
+		}
 		if resource.Path == "" && domain.IsConfigFile(entry.Name()) {
 			continue
 		}

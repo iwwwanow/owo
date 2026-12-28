@@ -23,6 +23,14 @@ func TestLoadWorkerDefaults(t *testing.T) {
 	want := WorkerConfig{
 		CoreAddr:             config.DefaultCoreAddr,
 		CacheCleanupInterval: DefaultCacheCleanupInterval,
+		PublicDir:            DefaultPublicDir,
+		WorkerDBPath:         DefaultWorkerDBPath,
+		ScanInterval:         DefaultScanInterval,
+		GitPullTimeout:       DefaultGitPullTimeout,
+		GitWatchDebounce:     DefaultGitWatchDebounce,
+		WorkerPollInterval:   DefaultWorkerPollInterval,
+		GitBackoffMin:        DefaultGitBackoffMin,
+		GitBackoffMax:        DefaultGitBackoffMax,
 		DisabledFeatures:     map[string]bool{},
 	}
 	if !reflect.DeepEqual(cfg, want) {
@@ -34,7 +42,15 @@ func TestLoadWorkerOverrides(t *testing.T) {
 	cfg, err := LoadWorker(envMap(map[string]string{
 		"CORE_ADDR":              "127.0.0.1:9101",
 		"CACHE_CLEANUP_INTERVAL": "30m",
-		"OWO_DISABLED_FEATURES":  "worker.cache-cleanup",
+		"PUBLIC_DIR":             "/srv/uploads",
+		"WORKER_DB_PATH":         "/srv/data/worker.db",
+		"SCAN_INTERVAL":          "10m",
+		"GIT_PULL_TIMEOUT":       "30s",
+		"GIT_WATCH_DEBOUNCE":     "2s",
+		"WORKER_POLL_INTERVAL":   "5s",
+		"GIT_PULL_BACKOFF_MIN":   "1m",
+		"GIT_PULL_BACKOFF_MAX":   "20m",
+		"OWO_DISABLED_FEATURES":  "worker.cache-cleanup,worker.git",
 	}))
 	if err != nil {
 		t.Fatalf("LoadWorker overrides error: %v", err)
@@ -42,7 +58,15 @@ func TestLoadWorkerOverrides(t *testing.T) {
 	want := WorkerConfig{
 		CoreAddr:             "127.0.0.1:9101",
 		CacheCleanupInterval: 30 * time.Minute,
-		DisabledFeatures:     map[string]bool{domain.FeatureWorkerCacheCleanup: true},
+		PublicDir:            "/srv/uploads",
+		WorkerDBPath:         "/srv/data/worker.db",
+		ScanInterval:         10 * time.Minute,
+		GitPullTimeout:       30 * time.Second,
+		GitWatchDebounce:     2 * time.Second,
+		WorkerPollInterval:   5 * time.Second,
+		GitBackoffMin:        time.Minute,
+		GitBackoffMax:        20 * time.Minute,
+		DisabledFeatures:     map[string]bool{domain.FeatureWorkerCacheCleanup: true, domain.FeatureWorkerGit: true},
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("LoadWorker overrides = %+v, want %+v", cfg, want)
@@ -56,6 +80,16 @@ func TestLoadWorkerValidation(t *testing.T) {
 				t.Fatalf("LoadWorker(CACHE_CLEANUP_INTERVAL=%q) expected error", raw)
 			}
 		})
+	}
+	for _, key := range []string{"SCAN_INTERVAL", "GIT_PULL_TIMEOUT", "GIT_WATCH_DEBOUNCE", "WORKER_POLL_INTERVAL", "GIT_PULL_BACKOFF_MIN", "GIT_PULL_BACKOFF_MAX"} {
+		t.Run("invalid/"+key, func(t *testing.T) {
+			if _, err := LoadWorker(envMap(map[string]string{key: "0s"})); err == nil {
+				t.Fatalf("LoadWorker(%s=0s) expected error", key)
+			}
+		})
+	}
+	if _, err := LoadWorker(envMap(map[string]string{"GIT_PULL_BACKOFF_MIN": "10m", "GIT_PULL_BACKOFF_MAX": "5m"})); err == nil {
+		t.Fatal("LoadWorker(backoff order) expected error")
 	}
 	for _, tc := range []struct {
 		raw  string

@@ -22,6 +22,7 @@ const (
 	FeatureCoreCache   = "core.cache"
 	FeatureCoreBackup  = "core.backup"
 	FeatureCoreSitemap = "core.sitemap"
+	FeatureCoreGit     = "core.git"
 
 	FeatureRendererPages   = "renderer.pages"
 	FeatureRendererRobots  = "renderer.robots"
@@ -37,6 +38,7 @@ const (
 	FeatureGatewaySitemap = "gateway.sitemap"
 
 	FeatureWorkerCacheCleanup = "worker.cache-cleanup"
+	FeatureWorkerGit          = "worker.git"
 )
 
 // FeatureState is the runtime availability of a feature.
@@ -111,6 +113,7 @@ var featureCatalog = map[string][]Feature{
 		feature(FeatureCoreCache),
 		feature(FeatureCoreBackup, FeatureCoreContent),
 		feature(FeatureCoreSitemap, FeatureCoreContent),
+		feature(FeatureCoreGit, FeatureCoreContent),
 	},
 	ServiceRenderer: {
 		feature(FeatureRendererPages, FeatureCorePages),
@@ -129,6 +132,7 @@ var featureCatalog = map[string][]Feature{
 	},
 	ServiceWorker: {
 		feature(FeatureWorkerCacheCleanup, FeatureCoreCache),
+		feature(FeatureWorkerGit, FeatureCoreGit),
 	},
 }
 

@@ -1,0 +1,7 @@
+---
+status: done
+topics: [git, events, renderer, features, decision]
+---
+# 2026-12-28 — события, фичи и отрисовка git в core/worker/renderer
+
+ID: D4. Источник: запуск [2026-12-28_git-integration-and-scanner](../runs/2026-12-28_git-integration-and-scanner.md), план [2026-12-28_git-integration-and-scanner](../plans/2026-12-28_git-integration-and-scanner.md) (шаги 2, 7–8), мастер-план [пункт 13](../plans/2026-12-19.master.owo-backlog-implementation.md). Решение агента в обычном режиме в пределах согласованного запуска 2026-12-28: добавить фичи `core.git`/`worker.git`; worker пушит проекции/события и забирает команды, core хранит in-memory read-model, очередь и минимальный журнал событий `resource.changed` с payload `{source:"git", path}` на путь (персистентность/доставка — Q3); без активной `worker.git` поля/бейдж/классы/сообщение отсутствуют (fail-closed); бейдж инвертированный (белый на чёрном) и классы на карточке/странице добавляются в `web/static/css/index.css` без изменения `uiu` и сабмодуля, в PageData/JSON API/OpenAPI появляются `isGit`/`gitFailed`, при ошибке показывается только `git pull failed`, тултип отложен. Причина — соблюдение границ сервисов и отсутствие скрытой деградации без worker; отклонены прямой вызов worker из renderer, отдельный HTTP worker, git-разметка без гейтинга, правка uiu и полноценный outbox в этом плане. Риск: события в памяти теряются при рестарте core; открытый вопрос Q3 (`2026-12-28_core-events-outbox-open-question.md`), UI без интерактивного тултипа.

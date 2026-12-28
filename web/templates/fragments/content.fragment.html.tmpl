@@ -1,4 +1,13 @@
 {{ define "content_fragment" }}
+  {{ if .Resource.IsGit }}
+    <div class="git-banner">
+      <h6 class="card__dir-badge card__git-badge">git</h6>
+      {{ if .Resource.GitFailed }}
+        <p class="card__git-error">git pull failed</p>
+      {{ end }}
+    </div>
+  {{ end }}
+
   {{ if .Page.Html }}
     {{ template "iframe" .Page.Html }}
   {{ end }}
