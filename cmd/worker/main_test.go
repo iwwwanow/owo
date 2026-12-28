@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/iwwwanow/owo/internal/config"
+	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"google.golang.org/grpc"
 )

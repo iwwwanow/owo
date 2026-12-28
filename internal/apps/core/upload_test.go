@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/contracts"
 	"github.com/iwwwanow/owo/internal/apps/core/registry"
+	"github.com/iwwwanow/owo/internal/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"

@@ -17,7 +17,7 @@ const (
 
 // ParseFeatureLeaseTTL parses FEATURE_LEASE_TTL, defaulting to 30s.
 func ParseFeatureLeaseTTL(raw string) (time.Duration, error) {
-	return parsePositiveDuration(EnvFeatureLeaseTTL, raw, DefaultFeatureLeaseTTL)
+	return ParsePositiveDuration(EnvFeatureLeaseTTL, raw, DefaultFeatureLeaseTTL)
 }
 
 // ParseDisabledFeatures parses OWO_DISABLED_FEATURES for one service. Own

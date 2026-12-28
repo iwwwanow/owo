@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/config"
+	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 )

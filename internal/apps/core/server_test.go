@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/disintegration/imaging"
-	"github.com/iwwwanow/owo/internal/contracts"
 	"github.com/iwwwanow/owo/internal/apps/core/content"
 	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
 	"github.com/iwwwanow/owo/internal/apps/core/registry"
+	"github.com/iwwwanow/owo/internal/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

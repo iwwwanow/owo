@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/config"
+	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 )
 

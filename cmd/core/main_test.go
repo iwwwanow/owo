@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/iwwwanow/owo/internal/config"
+	"github.com/iwwwanow/owo/internal/packages/config"
 	"google.golang.org/grpc"
 )
 
