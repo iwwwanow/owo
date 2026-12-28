@@ -1,11 +1,12 @@
 ---
-status: open
+status: done
 topics: [services, grpc, features, architecture, refactor]
 ---
 
 # 2026-12-25 — переезд на сетап сервисов core/gateway/renderer/worker
 
 Мастер-план: journal/plans/2026-12-19.master.owo-backlog-implementation.md (пункт 13)
+Итог: journal/backlog/2026-12-25_worker-service-boundaries.md; дневник: journal/diary/2026-12-28_services-setup-migration.md; запуск: journal/runs/2026-12-28_services-setup-migration.md
 
 ## Порядок работ
 
@@ -19,7 +20,7 @@ topics: [services, grpc, features, architecture, refactor]
 8. [x] Развести конфиги по сервисам — `go test -race`; приёмка — тесты конфигов зелёные, покрытие 100% statement.
 9. [x] Обновить переходный деплой и dev-запуск — `docker build -t owo .`, `./scripts/smoke-container.sh owo:latest`; приёмка — образ собирается, smoke зелёный или недоступность Docker зафиксирована.
 10. [x] Прогнать полный гейт — `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...`; приёмка — покрытие 100% statement без generated-кода, генерации без diff.
-11. [ ] Итоги, merge, push, CI — влить в master и push; приёмка — CI зелёный, рабочее дерево чистое.
+11. [x] Итоги, merge, push, CI — влить в master и push; приёмка — CI зелёный, рабочее дерево чистое.
 
 ## Цель и приёмка
 

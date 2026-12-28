@@ -18,7 +18,7 @@ topics: [services, grpc, gateway, worker, docker, migration, diary]
 - `go vet ./...`, `go build ./...`, `go test -race -count=1 -coverprofile=... ./...` + фильтр `*.pb.go` → `total: (statements) 100.0%` (все рукописные пакеты 100.0%).
 - `./scripts/generate-proto.sh` и `./scripts/generate-openapi.sh` — без diff; границы импортов соблюдены (`domain` только stdlib, `core` без renderer/gateway/worker, `renderer`/`gateway` без core-пакетов).
 - `sh -n`/`bash -n` скриптов — чисто; с согласия владельца `docker build -t owo .` и `./scripts/smoke-container.sh owo:latest` — `container smoke passed` (процессы, перезапуски, fail-closed 404, SFTP, host keys, compose persistence).
-- Merge в `master`, push и CI — см. запись запуска `journal/runs/2026-12-28_services-setup-migration.md` (финальный статус фиксируется после push/CI).
+- Merge fast-forward в `master` (`a38906c3`) и push; Release CI зелёный (Test/Release/Build and Push Docker Image, тег `v2.14.0`). Docs CI упал на coverage-гейте без фильтра `*.pb.go` (61.1%); исправлен `.github/workflows/docs.yml` (`ed1d523b`), после push Docs и Release зелёные.
 
 ## Подводные камни
 
