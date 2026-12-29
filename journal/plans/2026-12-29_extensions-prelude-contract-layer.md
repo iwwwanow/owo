@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [extensions, layout, manifest, revisions, keys, features, cli]
 ---
 # 2026-12-29 — прелюд контрактного слоя расширений и headless-управления
@@ -18,7 +18,7 @@ topics: [extensions, layout, manifest, revisions, keys, features, cli]
 7. [x] Добавить gRPC-контракт управления расширениями и сгенерировать код — `./scripts/generate-proto.sh && go build ./...`; приёмка: повторная генерация без diff, сгенерированный код вручную не правится.
 8. [x] Добавить тонкий HTTP-фасад управления и перегенерировать OpenAPI — `./scripts/generate-openapi.sh && go test -race -coverprofile=coverage.out ./...`; приёмка: маршруты требуют тот же bearer-токен, что существующие admin-маршруты, контрактный тест зелёный, повторная генерация без diff.
 9. [x] Добавить CLI-команды управления расширениями поверх gRPC — `go test -race -coverprofile=coverage.out ./...`; приёмка: поддерживаются человекочитаемый вывод и `--json`, ошибки завершаются ненулевым кодом.
-10. [ ] Обновить документацию и журнал, прогнать полный гейт и ревью, влить ветку в основную после зелёного CI и создать три worktree от свежего `master` — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: покрытие после фильтра сгенерированного кода 100% statement, генерации без diff, merge и CI завершены, worktree `feat/server-modules`, `feat/script-library`, `feat/admin-panel` созданы от свежего `master`.
+10. [x] Обновить документацию и журнал, прогнать полный гейт и ревью, влить ветку в основную после зелёного CI и создать три worktree от свежего `master` — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: покрытие после фильтра сгенерированного кода 100% statement, генерации без diff, merge и CI завершены, worktree `feat/server-modules`, `feat/script-library`, `feat/admin-panel` созданы от свежего `master`.
 
 ## Цель и приёмка
 
@@ -205,3 +205,8 @@ topics: [extensions, layout, manifest, revisions, keys, features, cli]
 ## Ревью 2026-12-29
 
 Раунд 1: приняты шаг 0 с docs-коммитом planning-файлов, `WriteTimeout`/`ResponseController`, ограничения OpenAPI-теста и порядок проверки diff после коммита, атомарный своп и staging вне видимого контента, `OWO_ROOT`/worker/Air, контракт `local`-источника, `Install`/`Update`/`SetConfig` и валидация манифеста/маркера, расширение затронутых тестов. Раунд 2: дополнительно приняты `Unwrap()` у `trackingResponseWriter` и тест deadline через `Handler()`/`httptest.Server`, порядок admin-проверок (`requireFeature`→unset→method с multi-method `Allow`→auth) и точный разбор пути, `.owo.tmp`-исключения из потребителей uploads, запрет обеих вложенностей `local` source, commit/cleanup ревизии при сбое, снятие жёсткого списка событий v1 в пользу синтаксиса и Q5, перевод `admin.panel` в active в пункте 16; отклонённых замечаний нет. Лимит 2 раунда исчерпан, все принятые правки внесены; вердикт: готов к работе после ответов владельца на Q1–Q3 (и Q5 по каталогу событий), которые остаются открытыми и в плане не превращены в решения.
+
+## Итог 2026-12-29
+
+- Выполнено: запуск `journal/runs/2026-12-29_extensions-prelude-contract-layer.md`, итог `journal/backlog/2026-12-29_extensions-prelude-result.md`, дневник `journal/diary/2026-12-29_extensions-prelude-contract-layer.md`; `code-reviewer` пройден, замечания разобраны (открытый остаток по SFTP-видимости `.owo.tmp` — `journal/backlog/2026-12-29_service-tmp-sftp-exclusion.md`).
+- Полный гейт зелёный (`go vet`, `go build`, `CGO_ENABLED=0 go build`, `go test -race` с фильтром `*.pb.go` — 100.0%, генерации без diff, `pnpm docs:build`, `bash -n`/`sh -n`); ветка влита merge-коммитом `55c5cf4a` в `master`, тег `v2.16.0`, CI Release/Docs зелёные; созданы worktree `feat/server-modules`, `feat/script-library`, `feat/admin-panel` от `55c5cf4a`.
