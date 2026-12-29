@@ -1,0 +1,18 @@
+name: graffiti-wall
+description: Graffiti wall with public notes and comments stored in the module database
+type: server
+version: "1.0.0"
+apiVersion: 1
+permissions:
+  - db.read
+  - db.write
+  - log.write
+params:
+  max_length:
+    type: integer
+    default: 200
+    description: Maximum note length in characters
+scope:
+  children: false
+enabled: true
+trusted: false

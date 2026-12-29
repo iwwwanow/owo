@@ -270,7 +270,7 @@ func TestGitOpsPullBranches(t *testing.T) {
 		}}
 	}
 	out, err = NewGitOps(makeDiff("M\x00file.txt\x00R100\x00old\x00new\x00", nil)).Pull(ctx, root, "repo")
-	if err != nil || !out.DiffOK || !reflect.DeepEqual(out.Changed, []string{"repo/file.txt", "repo/old", "repo/new"}) {
+	if err != nil || !out.DiffOK || !reflect.DeepEqual(out.Changed, []string{"repo/file.txt", "repo/new"}) || !reflect.DeepEqual(out.Deleted, []string{"repo/old"}) {
 		t.Fatalf("diff success = %+v, %v", out, err)
 	}
 	out, err = NewGitOps(makeDiff("M\x00../bad\x00M\x00ok\x00", nil)).Pull(ctx, root, "repo")
@@ -368,9 +368,9 @@ func TestGitOpsRealLocalRepo(t *testing.T) {
 		t.Fatalf("Pull: %v", err)
 	}
 	if !out.DiffOK || !contains(out.Changed, "repos/demo/a.txt") || !contains(out.Changed, "repos/demo/dir/new.txt") ||
-		!contains(out.Changed, "repos/demo/dir/toremove.txt") || !contains(out.Changed, "repos/demo/dir/oldname.txt") ||
-		!contains(out.Changed, "repos/demo/dir/newname.txt") {
-		t.Fatalf("pull changed = %v", out.Changed)
+		!contains(out.Changed, "repos/demo/dir/newname.txt") || !contains(out.Deleted, "repos/demo/dir/toremove.txt") ||
+		!contains(out.Deleted, "repos/demo/dir/oldname.txt") {
+		t.Fatalf("pull changed = %v deleted = %v", out.Changed, out.Deleted)
 	}
 	// Existing repo without origin gets origin added.
 	noOrigin := filepath.Join(uploads, "no-origin")

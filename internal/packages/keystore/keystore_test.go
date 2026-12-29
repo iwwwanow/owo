@@ -180,6 +180,75 @@ func TestEnsureKeyErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("root mkdir race success", func(t *testing.T) {
+		dir := filepath.Join(root, "keys-mkdir-race")
+		old := mkdirFn
+		t.Cleanup(func() { mkdirFn = old })
+		mkdirFn = func(path string, perm os.FileMode) error {
+			if err := os.Mkdir(path, perm); err != nil {
+				return err
+			}
+			return os.ErrExist
+		}
+		key, err := New(dir).EnsureKey("k")
+		if err != nil || len(key) != KeySize {
+			t.Fatalf("EnsureKey race = %d %v", len(key), err)
+		}
+	})
+
+	t.Run("root mkdir race stat error", func(t *testing.T) {
+		dir := filepath.Join(root, "keys-mkdir-race-stat")
+		oldMkdir, oldLstat := mkdirFn, lstatFn
+		t.Cleanup(func() { mkdirFn, lstatFn = oldMkdir, oldLstat })
+		calls := 0
+		lstatFn = func(path string) (os.FileInfo, error) {
+			if path == dir {
+				calls++
+				if calls > 1 {
+					return nil, os.ErrPermission
+				}
+			}
+			return oldLstat(path)
+		}
+		mkdirFn = func(string, os.FileMode) error { return os.ErrExist }
+		if _, err := New(dir).EnsureKey("k"); err == nil || !strings.Contains(err.Error(), "stat keys directory") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("root mkdir race not directory", func(t *testing.T) {
+		dir := filepath.Join(root, "keys-mkdir-race-file")
+		old := mkdirFn
+		t.Cleanup(func() { mkdirFn = old })
+		mkdirFn = func(path string, _ os.FileMode) error {
+			if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+				return err
+			}
+			return os.ErrExist
+		}
+		if _, err := New(dir).EnsureKey("k"); err == nil || !strings.Contains(err.Error(), "is not a directory") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("subdir mkdir race success", func(t *testing.T) {
+		dir := filepath.Join(root, "keys-sub-mkdir-race")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		old := mkdirFn
+		t.Cleanup(func() { mkdirFn = old })
+		mkdirFn = func(path string, perm os.FileMode) error {
+			if err := os.Mkdir(path, perm); err != nil {
+				return err
+			}
+			return os.ErrExist
+		}
+		if _, err := New(dir).EnsureKey("sub/k"); err != nil {
+			t.Fatalf("EnsureKey sub race: %v", err)
+		}
+	})
+
 	t.Run("subdir symlink", func(t *testing.T) {
 		dir := filepath.Join(root, "keys-subdir-sym")
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -392,15 +461,15 @@ func TestEnsureKeyErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("rename error leaves no temp", func(t *testing.T) {
-		dir := filepath.Join(root, "keys-rename-error")
+	t.Run("link error leaves no temp", func(t *testing.T) {
+		dir := filepath.Join(root, "keys-link-error")
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		old := renameFn
-		t.Cleanup(func() { renameFn = old })
-		renameFn = func(string, string) error { return errors.New("rename failed") }
-		if _, err := New(dir).EnsureKey("k"); err == nil || !strings.Contains(err.Error(), "rename key") {
+		old := linkFn
+		t.Cleanup(func() { linkFn = old })
+		linkFn = func(string, string) error { return errors.New("link failed") }
+		if _, err := New(dir).EnsureKey("k"); err == nil || !strings.Contains(err.Error(), "link key") {
 			t.Fatalf("error = %v", err)
 		}
 		entries, err := os.ReadDir(dir)
@@ -408,7 +477,90 @@ func TestEnsureKeyErrors(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(entries) != 0 {
-			t.Errorf("rename error left entries: %v", entries)
+			t.Errorf("link error left entries: %v", entries)
+		}
+	})
+
+	t.Run("link race returns existing key", func(t *testing.T) {
+		dir := filepath.Join(root, "keys-link-race")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		existing := bytes.Repeat([]byte{7}, KeySize)
+		old := linkFn
+		t.Cleanup(func() { linkFn = old })
+		linkFn = func(tempName, path string) error {
+			if err := os.WriteFile(path, existing, 0o600); err != nil {
+				return err
+			}
+			return os.Link(tempName, path)
+		}
+		key, err := New(dir).EnsureKey("k")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(key, existing) {
+			t.Fatalf("key = %x, want existing key", key)
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 1 || entries[0].Name() != "k" {
+			t.Errorf("unexpected entries after race: %v", entries)
+		}
+	})
+
+	t.Run("link race invalid existing key", func(t *testing.T) {
+		dir := filepath.Join(root, "keys-link-race-bad")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		old := linkFn
+		t.Cleanup(func() { linkFn = old })
+		linkFn = func(tempName, path string) error {
+			if err := os.WriteFile(path, []byte{1, 2, 3}, 0o600); err != nil {
+				return err
+			}
+			return os.Link(tempName, path)
+		}
+		if _, err := New(dir).EnsureKey("k"); err == nil || !strings.Contains(err.Error(), "invalid key length") {
+			t.Fatalf("error = %v", err)
+		}
+	})
+
+	t.Run("link race stat error", func(t *testing.T) {
+		dir := filepath.Join(root, "keys-link-race-stat")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		keyPath := filepath.Join(dir, "k")
+		oldLink := linkFn
+		oldLstat := lstatFn
+		t.Cleanup(func() { linkFn = oldLink; lstatFn = oldLstat })
+		linked := false
+		linkFn = func(string, string) error {
+			linked = true
+			return os.ErrExist
+		}
+		lstatFn = func(path string) (os.FileInfo, error) {
+			if path == keyPath {
+				if !linked {
+					return nil, os.ErrNotExist
+				}
+				return nil, os.ErrPermission
+			}
+			return os.Lstat(path)
+		}
+		if _, err := New(dir).EnsureKey("k"); err == nil || !strings.Contains(err.Error(), "stat key") {
+			t.Fatalf("error = %v", err)
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 0 {
+			t.Errorf("race failure left entries: %v", entries)
 		}
 	})
 
@@ -443,13 +595,13 @@ func TestInternalPathErrors(t *testing.T) {
 func TestEnsureKeyRemovesTempOnRemoveError(t *testing.T) {
 	// remove failure is intentionally ignored; this exercises the cleanup call.
 	dir := filepath.Join(t.TempDir(), "keys")
-	old := renameFn
+	old := linkFn
 	oldRemove := removeFn
-	t.Cleanup(func() { renameFn = old; removeFn = oldRemove })
-	renameFn = func(string, string) error { return errors.New("rename failed") }
+	t.Cleanup(func() { linkFn = old; removeFn = oldRemove })
+	linkFn = func(string, string) error { return errors.New("link failed") }
 	removeFn = func(string) error { return errors.New("remove failed") }
 	if _, err := New(dir).EnsureKey("k"); err == nil {
-		t.Fatal("expected rename error")
+		t.Fatal("expected link error")
 	}
 }
 

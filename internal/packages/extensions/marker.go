@@ -70,7 +70,11 @@ func CheckExtensionMarker(uploadsRoot, modulePath string, extType ManifestType) 
 	if err != nil {
 		return err
 	}
-	full, info, err := checkNoSymlinkComponents(uploadsRoot, modulePath+"/"+entry)
+	entryRel := modulePath + "/" + entry
+	if extType == TypeServer {
+		entryRel = modulePath + "/.meta/" + entry
+	}
+	full, info, err := checkNoSymlinkComponents(uploadsRoot, entryRel)
 	if err != nil {
 		return markerErr("%v", err)
 	}

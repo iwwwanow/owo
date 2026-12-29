@@ -70,10 +70,15 @@ func newGitServer(t *testing.T, uploads string, workerActive bool, clock *gitTes
 		}
 		git = gitstate.New(opts)
 	}
-	eventsLog := events.New(events.Options{})
+	eventOpts := events.Options{DBPath: ":memory:"}
 	if clock != nil {
-		eventsLog = events.New(events.Options{Clock: clock.Now})
+		eventOpts.Clock = clock.Now
 	}
+	eventsLog, err := events.Open(eventOpts)
+	if err != nil {
+		t.Fatalf("events.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = eventsLog.Close() })
 	return NewGRPCServer(Options{
 		Store:          content.NewStore(uploads),
 		Registry:       reg,
@@ -302,6 +307,13 @@ func TestGitHandlers(t *testing.T) {
 	recorded := srv.events.Events()
 	if len(recorded) != 2 || recorded[0].Payload["path"] != "repo/a" {
 		t.Fatalf("events = %+v", recorded)
+	}
+	deleteResp, err := srv.ReportResourceDeletes(ctx, &contracts.ReportResourceChangesRequest{Source: "git", Paths: []string{"repo/c"}})
+	if err != nil || deleteResp.GetRecorded() != 1 {
+		t.Fatalf("ReportResourceDeletes = %+v, %v", deleteResp, err)
+	}
+	if _, err := srv.ReportResourceDeletes(ctx, &contracts.ReportResourceChangesRequest{Source: "bad", Paths: []string{"repo/a"}}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("delete bad source code = %v", status.Code(err))
 	}
 }
 

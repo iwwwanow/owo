@@ -31,7 +31,7 @@ var (
 	lstatFn      = os.Lstat
 	readFileFn   = os.ReadFile
 	createTempFn = os.CreateTemp
-	renameFn     = os.Rename
+	linkFn       = os.Link
 	removeFn     = os.Remove
 	mkdirFn      = os.Mkdir
 	closeFn      = func(f *os.File) error { return f.Close() }
@@ -144,23 +144,7 @@ func (s *Store) EnsureKey(keyID string) ([]byte, error) {
 	}
 	info, err := lstatFn(path)
 	if err == nil {
-		if info.Mode()&os.ModeSymlink != 0 {
-			return nil, fmt.Errorf("key %q must not be a symlink", keyID)
-		}
-		if !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("key %q is not a regular file", keyID)
-		}
-		if info.Mode().Perm() != filePerm {
-			return nil, fmt.Errorf("key %q has permissions %o, want %o", keyID, info.Mode().Perm(), filePerm)
-		}
-		data, err := readFileFn(path)
-		if err != nil {
-			return nil, fmt.Errorf("read key %q: %w", keyID, err)
-		}
-		if err := validateKeyMaterial(data); err != nil {
-			return nil, fmt.Errorf("key %q: %w", keyID, err)
-		}
-		return append([]byte(nil), data...), nil
+		return loadExistingKey(keyID, path, info)
 	}
 	if !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("stat key %q: %w", keyID, err)
@@ -191,11 +175,42 @@ func (s *Store) EnsureKey(keyID string) ([]byte, error) {
 	if err := closeFn(temp); err != nil {
 		return nil, fmt.Errorf("close key %q: %w", keyID, err)
 	}
-	if err := renameFn(tempName, path); err != nil {
-		return nil, fmt.Errorf("rename key %q: %w", keyID, err)
+	if err := linkFn(tempName, path); err != nil {
+		if !errors.Is(err, os.ErrExist) {
+			return nil, fmt.Errorf("link key %q: %w", keyID, err)
+		}
+		// Another process won the race and published the key first.
+		_ = removeFn(tempName)
+		cleanup = false
+		info, statErr := lstatFn(path)
+		if statErr != nil {
+			return nil, fmt.Errorf("stat key %q: %w", keyID, statErr)
+		}
+		return loadExistingKey(keyID, path, info)
 	}
-	cleanup = false
+	// Deferred cleanup removes the temporary hard link; the published path
+	// keeps the key material.
 	return append([]byte(nil), raw...), nil
+}
+
+func loadExistingKey(keyID, path string, info os.FileInfo) ([]byte, error) {
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("key %q must not be a symlink", keyID)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("key %q is not a regular file", keyID)
+	}
+	if info.Mode().Perm() != filePerm {
+		return nil, fmt.Errorf("key %q has permissions %o, want %o", keyID, info.Mode().Perm(), filePerm)
+	}
+	data, err := readFileFn(path)
+	if err != nil {
+		return nil, fmt.Errorf("read key %q: %w", keyID, err)
+	}
+	if err := validateKeyMaterial(data); err != nil {
+		return nil, fmt.Errorf("key %q: %w", keyID, err)
+	}
+	return append([]byte(nil), data...), nil
 }
 
 func validateKeyMaterial(data []byte) error {
@@ -225,8 +240,21 @@ func ensureRootDir(dir string) error {
 	if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("stat keys directory %q: %w", dir, err)
 	}
-	if err := mkdirFn(dir, dirPerm); err != nil {
-		return fmt.Errorf("create keys directory %q: %w", dir, err)
+	return mkdirOrVerifyDir(dir, dirPerm, "keys directory")
+}
+
+func mkdirOrVerifyDir(dir string, perm os.FileMode, label string) error {
+	if err := mkdirFn(dir, perm); err != nil {
+		if !errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("create %s %q: %w", label, dir, err)
+		}
+		info, statErr := lstatFn(dir)
+		if statErr != nil {
+			return fmt.Errorf("stat %s %q: %w", label, dir, statErr)
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return fmt.Errorf("%s %q is not a directory", label, dir)
+		}
 	}
 	return nil
 }
@@ -258,8 +286,8 @@ func ensureSubdirNoSymlink(root, target string) error {
 		if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("stat key directory %q: %w", current, err)
 		}
-		if err := mkdirFn(current, dirPerm); err != nil {
-			return fmt.Errorf("create key directory %q: %w", current, err)
+		if err := mkdirOrVerifyDir(current, dirPerm, "key directory"); err != nil {
+			return err
 		}
 	}
 	return nil

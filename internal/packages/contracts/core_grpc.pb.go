@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	Core_GetPageData_FullMethodName           = "/owo.v1.Core/GetPageData"
 	Core_OpenUpload_FullMethodName            = "/owo.v1.Core/OpenUpload"
+	Core_GetBackupIndex_FullMethodName        = "/owo.v1.Core/GetBackupIndex"
 	Core_Backup_FullMethodName                = "/owo.v1.Core/Backup"
 	Core_ClearCache_FullMethodName            = "/owo.v1.Core/ClearCache"
 	Core_ListSitemapEntries_FullMethodName    = "/owo.v1.Core/ListSitemapEntries"
@@ -29,6 +30,7 @@ const (
 	Core_ClaimGitPulls_FullMethodName         = "/owo.v1.Core/ClaimGitPulls"
 	Core_CompleteGitPull_FullMethodName       = "/owo.v1.Core/CompleteGitPull"
 	Core_ReportResourceChanges_FullMethodName = "/owo.v1.Core/ReportResourceChanges"
+	Core_ReportResourceDeletes_FullMethodName = "/owo.v1.Core/ReportResourceDeletes"
 )
 
 // CoreClient is the client API for Core service.
@@ -40,6 +42,7 @@ const (
 type CoreClient interface {
 	GetPageData(ctx context.Context, in *GetPageDataRequest, opts ...grpc.CallOption) (*GetPageDataResponse, error)
 	OpenUpload(ctx context.Context, in *OpenUploadRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[OpenUploadResponse], error)
+	GetBackupIndex(ctx context.Context, in *GetBackupIndexRequest, opts ...grpc.CallOption) (*GetBackupIndexResponse, error)
 	Backup(ctx context.Context, in *BackupRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BackupResponse], error)
 	ClearCache(ctx context.Context, in *ClearCacheRequest, opts ...grpc.CallOption) (*ClearCacheResponse, error)
 	ListSitemapEntries(ctx context.Context, in *ListSitemapEntriesRequest, opts ...grpc.CallOption) (*ListSitemapEntriesResponse, error)
@@ -48,6 +51,7 @@ type CoreClient interface {
 	ClaimGitPulls(ctx context.Context, in *ClaimGitPullsRequest, opts ...grpc.CallOption) (*ClaimGitPullsResponse, error)
 	CompleteGitPull(ctx context.Context, in *CompleteGitPullRequest, opts ...grpc.CallOption) (*CompleteGitPullResponse, error)
 	ReportResourceChanges(ctx context.Context, in *ReportResourceChangesRequest, opts ...grpc.CallOption) (*ReportResourceChangesResponse, error)
+	ReportResourceDeletes(ctx context.Context, in *ReportResourceChangesRequest, opts ...grpc.CallOption) (*ReportResourceChangesResponse, error)
 }
 
 type coreClient struct {
@@ -86,6 +90,16 @@ func (c *coreClient) OpenUpload(ctx context.Context, in *OpenUploadRequest, opts
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Core_OpenUploadClient = grpc.ServerStreamingClient[OpenUploadResponse]
+
+func (c *coreClient) GetBackupIndex(ctx context.Context, in *GetBackupIndexRequest, opts ...grpc.CallOption) (*GetBackupIndexResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBackupIndexResponse)
+	err := c.cc.Invoke(ctx, Core_GetBackupIndex_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
 func (c *coreClient) Backup(ctx context.Context, in *BackupRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[BackupResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
@@ -176,6 +190,16 @@ func (c *coreClient) ReportResourceChanges(ctx context.Context, in *ReportResour
 	return out, nil
 }
 
+func (c *coreClient) ReportResourceDeletes(ctx context.Context, in *ReportResourceChangesRequest, opts ...grpc.CallOption) (*ReportResourceChangesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportResourceChangesResponse)
+	err := c.cc.Invoke(ctx, Core_ReportResourceDeletes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CoreServer is the server API for Core service.
 // All implementations must embed UnimplementedCoreServer
 // for forward compatibility.
@@ -185,6 +209,7 @@ func (c *coreClient) ReportResourceChanges(ctx context.Context, in *ReportResour
 type CoreServer interface {
 	GetPageData(context.Context, *GetPageDataRequest) (*GetPageDataResponse, error)
 	OpenUpload(*OpenUploadRequest, grpc.ServerStreamingServer[OpenUploadResponse]) error
+	GetBackupIndex(context.Context, *GetBackupIndexRequest) (*GetBackupIndexResponse, error)
 	Backup(*BackupRequest, grpc.ServerStreamingServer[BackupResponse]) error
 	ClearCache(context.Context, *ClearCacheRequest) (*ClearCacheResponse, error)
 	ListSitemapEntries(context.Context, *ListSitemapEntriesRequest) (*ListSitemapEntriesResponse, error)
@@ -193,6 +218,7 @@ type CoreServer interface {
 	ClaimGitPulls(context.Context, *ClaimGitPullsRequest) (*ClaimGitPullsResponse, error)
 	CompleteGitPull(context.Context, *CompleteGitPullRequest) (*CompleteGitPullResponse, error)
 	ReportResourceChanges(context.Context, *ReportResourceChangesRequest) (*ReportResourceChangesResponse, error)
+	ReportResourceDeletes(context.Context, *ReportResourceChangesRequest) (*ReportResourceChangesResponse, error)
 	mustEmbedUnimplementedCoreServer()
 }
 
@@ -208,6 +234,9 @@ func (UnimplementedCoreServer) GetPageData(context.Context, *GetPageDataRequest)
 }
 func (UnimplementedCoreServer) OpenUpload(*OpenUploadRequest, grpc.ServerStreamingServer[OpenUploadResponse]) error {
 	return status.Error(codes.Unimplemented, "method OpenUpload not implemented")
+}
+func (UnimplementedCoreServer) GetBackupIndex(context.Context, *GetBackupIndexRequest) (*GetBackupIndexResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBackupIndex not implemented")
 }
 func (UnimplementedCoreServer) Backup(*BackupRequest, grpc.ServerStreamingServer[BackupResponse]) error {
 	return status.Error(codes.Unimplemented, "method Backup not implemented")
@@ -232,6 +261,9 @@ func (UnimplementedCoreServer) CompleteGitPull(context.Context, *CompleteGitPull
 }
 func (UnimplementedCoreServer) ReportResourceChanges(context.Context, *ReportResourceChangesRequest) (*ReportResourceChangesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportResourceChanges not implemented")
+}
+func (UnimplementedCoreServer) ReportResourceDeletes(context.Context, *ReportResourceChangesRequest) (*ReportResourceChangesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportResourceDeletes not implemented")
 }
 func (UnimplementedCoreServer) mustEmbedUnimplementedCoreServer() {}
 func (UnimplementedCoreServer) testEmbeddedByValue()              {}
@@ -282,6 +314,24 @@ func _Core_OpenUpload_Handler(srv interface{}, stream grpc.ServerStream) error {
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Core_OpenUploadServer = grpc.ServerStreamingServer[OpenUploadResponse]
+
+func _Core_GetBackupIndex_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBackupIndexRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServer).GetBackupIndex(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Core_GetBackupIndex_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServer).GetBackupIndex(ctx, req.(*GetBackupIndexRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
 
 func _Core_Backup_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(BackupRequest)
@@ -420,6 +470,24 @@ func _Core_ReportResourceChanges_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Core_ReportResourceDeletes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportResourceChangesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CoreServer).ReportResourceDeletes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Core_ReportResourceDeletes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CoreServer).ReportResourceDeletes(ctx, req.(*ReportResourceChangesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Core_ServiceDesc is the grpc.ServiceDesc for Core service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -430,6 +498,10 @@ var Core_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPageData",
 			Handler:    _Core_GetPageData_Handler,
+		},
+		{
+			MethodName: "GetBackupIndex",
+			Handler:    _Core_GetBackupIndex_Handler,
 		},
 		{
 			MethodName: "ClearCache",
@@ -458,6 +530,10 @@ var Core_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportResourceChanges",
 			Handler:    _Core_ReportResourceChanges_Handler,
+		},
+		{
+			MethodName: "ReportResourceDeletes",
+			Handler:    _Core_ReportResourceDeletes_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
