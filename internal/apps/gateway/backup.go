@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -13,28 +14,64 @@ import (
 
 const backupWriteTimeout = 10 * time.Minute
 
-// handleBackup streams a zip archive of uploads.
-//
-// @Summary  Download a backup archive
-// @Description  Downloads a zip archive of all files in uploads. Only one backup runs at a time; a concurrent request returns 429. Invalid or external symlinks are skipped and directory symlinks are not recursed into. Requires Authorization: Bearer <ADMIN_TOKEN>; returns 404 when ADMIN_TOKEN is unset.
-// @Tags     admin
-// @Produce  application/zip
-// @Security BearerAuth
-// @Success  200  {file}    file    "Zip archive (owo-backup-YYYYMMDD-HHMMSS.zip)"
-// @Failure  401  {string}  string  "unauthorized"
-// @Failure  404  {string}  string  "not found (ADMIN_TOKEN is unset)"
-// @Failure  405  {string}  string  "method not allowed"
-// @Failure  413  {string}  string  "backup exceeds BACKUP_MAX_BYTES or BACKUP_MAX_FILES"
-// @Failure  429  {string}  string  "another backup is already running"
-// @Failure  500  {string}  string  "backup failed"
-// @Router   /backup [get]
+type apiBackupGroup struct {
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	Available    bool   `json:"available"`
+	FileCount    uint64 `json:"file_count"`
+	SizeBytes    uint64 `json:"size_bytes"`
+	LastModified string `json:"last_modified,omitempty"`
+}
+
+type apiBackupIndex struct {
+	Groups []apiBackupGroup `json:"groups"`
+}
+
+// handleBackup serves the backup index at /backup and group archives at
+// /backup/{group}.
 func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/")
+	if path == "backup" || path == "backup/" {
+		s.handleBackupIndex(w, r)
+		return
+	}
+	group := strings.TrimPrefix(path, "backup/")
+	if group == "" || strings.Contains(group, "/") || group == "." || group == ".." {
+		http.NotFound(w, r)
+		return
+	}
+	s.handleBackupGroup(w, r, group)
+}
+
+func (s *Server) handleBackupIndex(w http.ResponseWriter, r *http.Request) {
+	infos, err := s.core.GetBackupIndex(r.Context())
+	if err != nil {
+		s.writeBackupError(w, r, err)
+		return
+	}
+	out := apiBackupIndex{Groups: make([]apiBackupGroup, 0, len(infos))}
+	for _, info := range infos {
+		item := apiBackupGroup{
+			Name:        info.Name,
+			Description: info.Description,
+			Available:   info.Available,
+			FileCount:   info.FileCount,
+			SizeBytes:   info.SizeBytes,
+		}
+		if !info.LastModified.IsZero() {
+			item.LastModified = info.LastModified.UTC().Format(time.RFC3339)
+		}
+		out.Groups = append(out.Groups, item)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleBackupGroup(w http.ResponseWriter, r *http.Request, group string) {
 	controller := http.NewResponseController(w)
 	if err := controller.SetWriteDeadline(time.Now().Add(backupWriteTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		s.logger.Error("backup write deadline error", "error", err)
 	}
-
-	reader, err := s.core.Backup(r.Context())
+	reader, err := s.core.BackupGroup(r.Context(), group)
 	if err != nil {
 		s.writeBackupError(w, r, err)
 		return
@@ -50,7 +87,7 @@ func (s *Server) handleBackup(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) writeBackupError(w http.ResponseWriter, r *http.Request, err error) {
 	switch status.Code(err) {
-	case codes.FailedPrecondition:
+	case codes.FailedPrecondition, codes.NotFound:
 		http.NotFound(w, r)
 	case codes.AlreadyExists:
 		http.Error(w, http.StatusText(http.StatusTooManyRequests), http.StatusTooManyRequests)

@@ -14,6 +14,7 @@ func printUsage(out io.Writer) {
 	fmt.Fprintln(out, "  help       Show this help")
 	fmt.Fprintln(out, "  version    Print version")
 	fmt.Fprintln(out, "  extensions Manage extensions (see 'owo extensions --help')")
+	fmt.Fprintln(out, "  openapi    Print merged OpenAPI 3.1 document")
 }
 
 func run(args []string, out io.Writer) int {
@@ -30,6 +31,8 @@ func run(args []string, out io.Writer) int {
 		return 0
 	case "extensions":
 		return runExtensions(args[1:], out)
+	case "openapi":
+		return runOpenAPI(args[1:], out)
 	default:
 		fmt.Fprintf(out, "unknown command: %s\n", args[0])
 		printUsage(out)

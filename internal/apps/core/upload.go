@@ -30,7 +30,8 @@ var openUploadFile = func(path string) (uploadFile, error) {
 }
 
 func (s *Server) safeStaticPath(staticDir, requestPath string) (string, bool) {
-	if domain.IsServiceTmpPath(strings.TrimPrefix(requestPath, "/")) {
+	rel := strings.TrimPrefix(requestPath, "/")
+	if domain.IsServiceTmpPath(rel) || domain.IsSensitiveUploadPath(rel) {
 		return "", false
 	}
 	fullPath, err := content.SafeJoin(staticDir, requestPath)
@@ -40,9 +41,12 @@ func (s *Server) safeStaticPath(staticDir, requestPath string) (string, bool) {
 	if _, err := os.Lstat(fullPath); err != nil {
 		return "", false
 	}
-	_, realPath, err := content.ResolveWithinRoot(staticDir, fullPath)
+	relTarget, realPath, err := content.ResolveWithinRoot(staticDir, fullPath)
 	if err != nil {
 		s.logger.Warn("static path rejected", "path", requestPath, "error", err)
+		return "", false
+	}
+	if domain.IsSensitiveUploadPath(relTarget) {
 		return "", false
 	}
 	return realPath, true

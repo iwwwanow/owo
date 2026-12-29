@@ -152,6 +152,18 @@ func TestGatewayBackup(t *testing.T) {
 	rec := httptest.NewRecorder()
 	process.ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
 	if rec.Code != http.StatusOK {
+		t.Fatalf("backup index status = %d", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
+		t.Errorf("backup index Content-Type = %q", ct)
+	}
+	if !strings.Contains(rec.Body.String(), `"groups"`) || !strings.Contains(rec.Body.String(), `"uploads"`) {
+		t.Errorf("backup index body = %q", rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	process.ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup/uploads"))
+	if rec.Code != http.StatusOK {
 		t.Fatalf("backup status = %d", rec.Code)
 	}
 	if ct := rec.Header().Get("Content-Type"); ct != "application/zip" {
@@ -168,18 +180,18 @@ func TestGatewayBackup(t *testing.T) {
 	}
 	found := false
 	for _, f := range zr.File {
-		if f.Name == "plain.txt" {
+		if f.Name == "uploads/plain.txt" {
 			found = true
 		}
 	}
 	if !found {
-		t.Error("backup zip missing plain.txt")
+		t.Error("backup zip missing uploads/plain.txt")
 	}
 
 	t.Run("too large", func(t *testing.T) {
 		limited := newTestStack(t, stackOptions{backupMaxBytes: 1})
 		rec := httptest.NewRecorder()
-		limited.server.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+		limited.server.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup/uploads"))
 		if rec.Code != http.StatusRequestEntityTooLarge {
 			t.Fatalf("status = %d, want 413", rec.Code)
 		}
@@ -191,7 +203,7 @@ func TestGatewayBackup(t *testing.T) {
 	t.Run("too many files", func(t *testing.T) {
 		limited := newTestStack(t, stackOptions{backupMaxFiles: 1})
 		rec := httptest.NewRecorder()
-		limited.server.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+		limited.server.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup/uploads"))
 		if rec.Code != http.StatusRequestEntityTooLarge {
 			t.Fatalf("status = %d, want 413", rec.Code)
 		}
@@ -203,7 +215,7 @@ func TestGatewayBackup(t *testing.T) {
 	t.Run("write deadline extended", func(t *testing.T) {
 		rec := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
 		before := time.Now()
-		stack.server.handleBackup(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		stack.server.handleBackup(rec, httptest.NewRequest(http.MethodGet, "/backup/uploads", nil))
 		after := time.Now()
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d", rec.Code)
@@ -220,14 +232,14 @@ func TestGatewayBackup(t *testing.T) {
 
 	t.Run("write deadline error logged", func(t *testing.T) {
 		rec := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder(), err: errors.New("deadline failed")}
-		stack.server.handleBackup(rec, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		stack.server.handleBackup(rec, httptest.NewRequest(http.MethodGet, "/backup/uploads", nil))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200", rec.Code)
 		}
 	})
 
 	t.Run("write error after headers logged", func(t *testing.T) {
-		stack.server.handleBackup(failWriter{header: http.Header{}}, httptest.NewRequest(http.MethodGet, "/backup", nil))
+		stack.server.handleBackup(failWriter{header: http.Header{}}, httptest.NewRequest(http.MethodGet, "/backup/uploads", nil))
 	})
 }
 
@@ -251,7 +263,7 @@ func TestGatewayBackupErrors(t *testing.T) {
 			}}
 			s := newFakeGateway(nil, coreClient, nil)
 			rec := httptest.NewRecorder()
-			s.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+			s.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup/uploads"))
 			if rec.Code != tc.wantCode {
 				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tc.wantCode, rec.Body.String())
 			}
@@ -280,7 +292,7 @@ func TestGatewayBackupErrors(t *testing.T) {
 		client := startFakeCoreGRPC(t, fake)
 		s := newFakeGateway(nil, client, nil)
 		rec := httptest.NewRecorder()
-		s.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup"))
+		s.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/backup/uploads"))
 		if rec.Code != http.StatusOK || rec.Body.String() != "chunk" {
 			t.Fatalf("status = %d body = %q", rec.Code, rec.Body.String())
 		}

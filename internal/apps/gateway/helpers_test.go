@@ -17,6 +17,7 @@ import (
 	"github.com/iwwwanow/owo/internal/apps/core/content"
 	extmgr "github.com/iwwwanow/owo/internal/apps/core/extensions"
 	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
+	coremodules "github.com/iwwwanow/owo/internal/apps/core/modules"
 	"github.com/iwwwanow/owo/internal/apps/core/registry"
 	"github.com/iwwwanow/owo/internal/apps/renderer"
 	"github.com/iwwwanow/owo/internal/packages/contracts"
@@ -92,6 +93,7 @@ type testStack struct {
 	client   *serviceclient.Client
 	conn     *grpc.ClientConn
 	adminTok string
+	modules  *coremodules.Runtime
 }
 
 const testAdminToken = "test-admin-token"
@@ -159,6 +161,8 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 		t.Fatalf("net.Listen: %v", err)
 	}
 	extManager := extmgr.New(extmgr.Options{Paths: layoutPaths, Logger: logger})
+	moduleRuntime := coremodules.New(coremodules.Options{Paths: layoutPaths, Logger: logger})
+	t.Cleanup(func() { _ = moduleRuntime.Close() })
 	grpcServer := grpc.NewServer()
 	contracts.RegisterServiceRegistryServer(grpcServer, registry.NewGRPCServer(reg))
 	contracts.RegisterCoreServer(grpcServer, core.NewGRPCServer(core.Options{
@@ -170,6 +174,7 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 		Logger:         logger,
 	}))
 	contracts.RegisterExtensionManagerServer(grpcServer, extmgr.NewGRPCServer(extmgr.GRPCServerOptions{Manager: extManager, Registry: reg}))
+	contracts.RegisterServerModulesServer(grpcServer, core.NewModulesServer(moduleRuntime, reg))
 	contracts.RegisterRendererServer(grpcServer, renderer.NewGRPCServer(htmlRenderer, featureSourceFunc(func(id string) (domain.FeatureStatus, bool, error) {
 		st, ok := reg.Status(id)
 		return st, ok, nil
@@ -192,6 +197,7 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 		Core:       client,
 		Renderer:   client,
 		Extensions: client,
+		Modules:    client,
 		StaticDir:  static,
 		PublicURL:  opts.publicURL,
 		AdminToken: adminToken,
@@ -207,6 +213,7 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 		client:   client,
 		conn:     conn,
 		adminTok: adminToken,
+		modules:  moduleRuntime,
 	}
 	if !opts.skipPopulate {
 		populateStack(t, stack)
@@ -265,6 +272,8 @@ type fakeCore struct {
 	getPageData        func(ctx context.Context, path, host string) (domain.PageData, error)
 	openUpload         func(ctx context.Context, req serviceclient.OpenUploadRequest) (*serviceclient.UploadReader, error)
 	backup             func(ctx context.Context) (*serviceclient.BackupReader, error)
+	backupGroup        func(ctx context.Context, group string) (*serviceclient.BackupReader, error)
+	backupIndex        func(ctx context.Context) ([]serviceclient.BackupGroupInfo, error)
 	clearCache         func(ctx context.Context) error
 	listSitemapEntries func(ctx context.Context) ([]domain.SitemapEntry, error)
 }
@@ -283,11 +292,21 @@ func (f *fakeCore) OpenUpload(ctx context.Context, req serviceclient.OpenUploadR
 	return nil, status.Error(codes.Unimplemented, "open upload not implemented")
 }
 
-func (f *fakeCore) Backup(ctx context.Context) (*serviceclient.BackupReader, error) {
+func (f *fakeCore) BackupGroup(ctx context.Context, group string) (*serviceclient.BackupReader, error) {
+	if f.backupGroup != nil {
+		return f.backupGroup(ctx, group)
+	}
 	if f.backup != nil {
 		return f.backup(ctx)
 	}
 	return nil, status.Error(codes.Unimplemented, "backup not implemented")
+}
+
+func (f *fakeCore) GetBackupIndex(ctx context.Context) ([]serviceclient.BackupGroupInfo, error) {
+	if f.backupIndex != nil {
+		return f.backupIndex(ctx)
+	}
+	return nil, status.Error(codes.Unimplemented, "backup index not implemented")
 }
 
 func (f *fakeCore) ClearCache(ctx context.Context) error {
@@ -365,8 +384,9 @@ var t0StaticDir = filepath.Join(os.TempDir(), "owo-gateway-test-static")
 
 type fakeGRPCCore struct {
 	contracts.UnimplementedCoreServer
-	openUpload func(req *contracts.OpenUploadRequest, stream grpc.ServerStreamingServer[contracts.OpenUploadResponse]) error
-	backup     func(stream grpc.ServerStreamingServer[contracts.BackupResponse]) error
+	openUpload  func(req *contracts.OpenUploadRequest, stream grpc.ServerStreamingServer[contracts.OpenUploadResponse]) error
+	backup      func(stream grpc.ServerStreamingServer[contracts.BackupResponse]) error
+	backupIndex func(req *contracts.GetBackupIndexRequest) (*contracts.GetBackupIndexResponse, error)
 }
 
 func (f *fakeGRPCCore) OpenUpload(req *contracts.OpenUploadRequest, stream grpc.ServerStreamingServer[contracts.OpenUploadResponse]) error {
@@ -381,6 +401,13 @@ func (f *fakeGRPCCore) Backup(_ *contracts.BackupRequest, stream grpc.ServerStre
 		return f.backup(stream)
 	}
 	return status.Error(codes.Unimplemented, "backup not implemented")
+}
+
+func (f *fakeGRPCCore) GetBackupIndex(_ context.Context, req *contracts.GetBackupIndexRequest) (*contracts.GetBackupIndexResponse, error) {
+	if f.backupIndex != nil {
+		return f.backupIndex(req)
+	}
+	return &contracts.GetBackupIndexResponse{}, nil
 }
 
 func startFakeCoreGRPC(t *testing.T, fake *fakeGRPCCore) *serviceclient.Client {

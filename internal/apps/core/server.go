@@ -21,6 +21,7 @@ import (
 	"github.com/iwwwanow/owo/internal/packages/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	"github.com/iwwwanow/owo/internal/packages/keystore"
+	"github.com/iwwwanow/owo/internal/packages/layout"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -37,8 +38,9 @@ type Options struct {
 	Cache          *imagecache.Cache
 	Registry       FeatureRegistry
 	Git            *gitstate.Store
-	Events         *events.Log
+	Events         *events.Store
 	Keys           *keystore.Store
+	Paths          layout.Paths
 	BackupMaxBytes int64
 	BackupMaxFiles int64
 	Logger         *slog.Logger
@@ -52,8 +54,9 @@ type Server struct {
 	cache          *imagecache.Cache
 	registry       FeatureRegistry
 	git            *gitstate.Store
-	events         *events.Log
+	events         *events.Store
 	keys           *keystore.Store
+	paths          layout.Paths
 	backupMaxBytes int64
 	backupMaxFiles int64
 	backupActive   atomic.Bool
@@ -74,7 +77,7 @@ func NewGRPCServer(opts Options) *Server {
 	}
 	eventLog := opts.Events
 	if eventLog == nil {
-		eventLog = events.New(events.Options{})
+		eventLog, _ = events.Open(events.Options{DBPath: ":memory:"})
 	}
 	return &Server{
 		store:          opts.Store,
@@ -84,6 +87,7 @@ func NewGRPCServer(opts Options) *Server {
 		git:            gitStore,
 		events:         eventLog,
 		keys:           opts.Keys,
+		paths:          opts.Paths,
 		backupMaxBytes: opts.BackupMaxBytes,
 		backupMaxFiles: opts.BackupMaxFiles,
 		logger:         opts.Logger,
@@ -401,7 +405,24 @@ func (s *Server) ReportResourceChanges(_ context.Context, req *contracts.ReportR
 	if err := s.requireFeature(domain.FeatureWorkerGit); err != nil {
 		return nil, err
 	}
+	if err := s.requireFeature(domain.FeatureCoreEvents); err != nil {
+		return nil, err
+	}
 	count, err := s.events.RecordResourceChanges(req.GetSource(), req.GetPaths())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	return &contracts.ReportResourceChangesResponse{Recorded: uint32(count)}, nil
+}
+
+func (s *Server) ReportResourceDeletes(_ context.Context, req *contracts.ReportResourceChangesRequest) (*contracts.ReportResourceChangesResponse, error) {
+	if err := s.requireFeature(domain.FeatureWorkerGit); err != nil {
+		return nil, err
+	}
+	if err := s.requireFeature(domain.FeatureCoreEvents); err != nil {
+		return nil, err
+	}
+	count, err := s.events.RecordResourceDeletes(req.GetSource(), req.GetPaths())
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}

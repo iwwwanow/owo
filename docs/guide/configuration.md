@@ -11,20 +11,20 @@ Environment variables are read once at service startup. Each service reads only 
 | `PORT` | gateway | `3000` | HTTP server port (the Docker image sets `PORT=8080`) |
 | `STATIC_DIR` | gateway | `/var/www/owo/static` | Path to application static files served under `/assets/` |
 | `PUBLIC_URL` | gateway | — | Public base URL for canonical/OG URLs, `robots.txt` and `sitemap.xml`, for example `https://example.com`. Falls back to `SITE_URL`, then to the request `Host` and `X-Forwarded-Proto`/TLS |
-| `ADMIN_TOKEN` | gateway | — | Bearer token for `GET /backup` and `POST /cache/clear`; both routes return `404` when unset |
+| `ADMIN_TOKEN` | gateway | — | Bearer token for `GET /backup`/`/backup/{group}`, `POST /cache/clear` and `/admin/extensions*`; those routes return `404` when unset |
 | `CORE_ADDR` | gateway, renderer, worker | `127.0.0.1:9001` | Core gRPC address |
 | `RENDERER_ADDR` | gateway | `127.0.0.1:9002` | Renderer gRPC address |
 | `CORE_LISTEN_ADDR` | core | `127.0.0.1:9001` | Core gRPC listen address |
 | `OWO_ROOT` | core, worker | `/var/www/owo` | Flat instance layout root; groups default to `$OWO_ROOT/{uploads,data,keys,extensions,logs,cache,private}` |
 | `PUBLIC_DIR` | core, worker | `$OWO_ROOT/uploads` | Path to the uploads directory |
 | `DATA_DIR` | core | `$OWO_ROOT/data` | Instance/module data directory |
-| `KEYS_DIR` | core | `$OWO_ROOT/keys` | Key store directory (`0700` dir, `0600` key files) |
+| `KEYS_DIR` | core, worker | `$OWO_ROOT/keys` | Key store directory (`0700` dir, `0600` key files); worker uses `secrets.key` for `.env` encryption |
 | `EXTENSIONS_DIR` | core | `$OWO_ROOT/extensions` | Installed extension revisions |
 | `LOGS_DIR` | core | `$OWO_ROOT/logs` | Diagnostics logs directory |
 | `CACHE_DIR` | core | `$OWO_ROOT/cache` | Path to the image resize cache |
-| `PRIVATE_DIR` | core | `$OWO_ROOT/private` | Private instance files directory |
-| `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed uploads size for `/backup`; larger returns `413` |
-| `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup`; more returns `413` |
+| `PRIVATE_DIR` | core, worker | `$OWO_ROOT/private` | Private instance files directory (encrypted `.env.encrypted`, private-only files) |
+| `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed backup size for `/backup/{group}` and `/backup/all`; larger returns `413` |
+| `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup/{group}` and `/backup/all`; more returns `413` |
 | `FEATURE_LEASE_TTL` | core | `30s` | Feature registration lease TTL; clients take the TTL from the registration response |
 | `RENDERER_LISTEN_ADDR` | renderer | `127.0.0.1:9002` | Renderer gRPC listen address |
 | `TEMPLATES_DIR` | renderer | `/var/www/owo/templates` | Path to page templates |
@@ -33,13 +33,23 @@ Environment variables are read once at service startup. Each service reads only 
 | `GIT_PULL_BACKOFF_MIN` | core, worker | `5m` | Minimum backoff between git pull/init retries (Go duration); maximum must be at least the minimum |
 | `GIT_PULL_BACKOFF_MAX` | core, worker | `1h` | Maximum backoff between git pull/init retries (Go duration); maximum must be at least the minimum |
 | `WORKER_DB_PATH` | worker | `$OWO_ROOT/data/worker.db` | Path to the worker SQLite database (stat snapshot) |
+| `PRIVATE_SCAN_INTERVAL` | worker | `30s` | Interval for mirroring uploads directories into `private/` and encrypting `.env` files (Go duration); requires active `worker.private` |
 | `SCAN_INTERVAL` | worker | `15m` | Interval of the periodic full stat walk of declared git repositories (Go duration) |
 | `GIT_PULL_TIMEOUT` | worker | `2m` | Timeout for one `git pull` run (Go duration) |
 | `GIT_WATCH_DEBOUNCE` | worker | `1s` | Debounce for fsnotify-driven rescans (Go duration) |
 | `WORKER_POLL_INTERVAL` | worker | `2s` | Interval for polling core for queued git pulls (Go duration) |
+| `EVENT_MAX_ATTEMPTS` | core | `5` | Maximum delivery attempts before a module event delivery is dead-lettered |
+| `EVENT_POLL_INTERVAL` | core | `1s` | Poll interval for durable event outbox delivery (Go duration) |
+| `MODULE_REQUEST_TIMEOUT` | core | `5s` | Per-call Lua execution timeout (Go duration) |
+| `MODULE_MAX_INSTRUCTIONS` | core | `1000000` | Maximum Lua VM instructions per call |
+| `MODULE_MAX_REQUEST_BYTES` | core, gateway | `1048576` | Maximum module request body size; gateway rejects larger bodies before buffering (`413`) and core enforces it per route |
+| `MODULE_MAX_RESPONSE_BYTES` | core | `1048576` | Maximum module response body size; larger returns `413` |
+| `MODULE_MAX_DATA_BYTES` | core | `10485760` | Per-module SQLite data quota (`module.db` plus WAL) |
+| `MODULE_HTTP_TIMEOUT` | core | `5s` | Default outbound `owo.http.request` timeout (Go duration) |
+| `MODULE_HTTP_MAX_BYTES` | core | `1048576` | Maximum outbound HTTP response size read by a module |
 | `TZ` | all | `Europe/Moscow` | Timezone |
 
-`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES` and `BACKUP_MAX_FILES` must be positive integers. All git-pull/scan durations above must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
+`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES`, `BACKUP_MAX_FILES`, `EVENT_MAX_ATTEMPTS`, `MODULE_MAX_INSTRUCTIONS`, `MODULE_MAX_REQUEST_BYTES`, `MODULE_MAX_RESPONSE_BYTES`, `MODULE_MAX_DATA_BYTES` and `MODULE_HTTP_MAX_BYTES` must be positive integers. All durations (`EVENT_POLL_INTERVAL`, `MODULE_REQUEST_TIMEOUT`, `MODULE_HTTP_TIMEOUT`, `PRIVATE_SCAN_INTERVAL`, git-pull/scan durations) must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
 
 `OWO_ROOT` defaults to `/var/www/owo`; per-group override variables win over the root-derived defaults (used for dev/tests). Existing installations with the legacy `owo.data`/`owo.keys` names are not migrated automatically: move uploads and recreate the layout with `scripts/install.sh update`. `scripts/dev.sh` uses `OWO_ROOT=$ROOT/tmp/owo` with `PUBLIC_DIR=test/uploads` and `WORKER_DB_PATH=$OWO_ROOT/data/worker.db`.
 
@@ -68,7 +78,7 @@ git:
 | `footer.extend-content` | `false` | Include `.meta/footer.md` / `.meta/footer.html` on the directory's own page |
 | `git` | — | Map of uploads-relative directory path to `{originUrl: <url or local path>}` declaring git repositories the worker clones/pulls (see below) |
 
-Only the keys `hide-items`, `header.extend-content`, `footer.extend-content`, `git` and, inside each `git` entry, `originUrl` are accepted; unknown keys and wrong value types are config errors. A missing or empty config uses defaults. On a parse or validation error the server logs a warning and serves pages with defaults; the worker gets an error from core for invalid git config and skips its cycle. Edits apply on the next request without a restart.
+Only the keys `hide-items`, `header.extend-content`, `footer.extend-content`, `git` and, inside each `git` entry, `originUrl` are accepted; unknown keys and wrong value types are config errors. A missing or empty config uses defaults. On a parse or validation error the server logs a warning and serves pages with defaults; the worker gets an error from core for invalid git config and skips its cycle. Edits apply on the next request without a restart. `.env` and `.env.*` files in uploads are hidden from all HTTP routes, listings, sitemap, backup and the git scanner (including symlink aliases); see [Content and `.meta`](./content.md#server-modules).
 
 `git` keys are directory paths relative to uploads: a non-empty slash path without leading/trailing slash, empty segments, `.`, `..`, any `.git` segment or backslashes (quote the key in YAML when it starts with `#`, e.g. a name marker). Nested or overlapping repositories (`repo` and `repo/sub`) are rejected. `originUrl` must be non-empty: `http`/`https`/`git`/`file` URLs must not carry userinfo, `ssh://` and scp-like `user@host:path` allow only a username without password/colon, and embedded credentials and `ext::`/`fd::` helpers are rejected. Local paths are allowed, except a local path containing `:`. Invalid git config is a config error.
 

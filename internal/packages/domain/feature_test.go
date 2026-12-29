@@ -20,8 +20,8 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 			{ID: FeatureCoreSitemap, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
 			{ID: FeatureCoreGit, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
 			{ID: FeatureCoreExtensions, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
-			{ID: FeatureCoreServerModules, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: false},
-			{ID: FeatureCoreEvents, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: false},
+			{ID: FeatureCoreServerModules, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: true},
+			{ID: FeatureCoreEvents, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
 			{ID: FeatureCoreScriptLibrary, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: false},
 		},
 		ServiceRenderer: {
@@ -39,11 +39,12 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 			{ID: FeatureGatewayRobots, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureRendererRobots, 1)}, Enabled: true},
 			{ID: FeatureGatewaySitemap, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureRendererSitemap, 1)}, Enabled: true},
 			{ID: FeatureGatewayExtensions, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: true},
-			{ID: FeatureGatewayServerModules, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreServerModules, 1)}, Enabled: false},
+			{ID: FeatureGatewayServerModules, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreServerModules, 1)}, Enabled: true},
 		},
 		ServiceWorker: {
 			{ID: FeatureWorkerCacheCleanup, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreCache, 1)}, Enabled: true},
 			{ID: FeatureWorkerGit, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreGit, 1)}, Enabled: true},
+			{ID: FeatureWorkerPrivate, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreServerModules, 1)}, Enabled: true},
 		},
 		ServiceAdmin: {
 			{ID: FeatureAdminPanel, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: false},

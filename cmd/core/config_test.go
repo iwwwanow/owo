@@ -31,6 +31,16 @@ func TestLoadCoreDefaults(t *testing.T) {
 		GitBackoffMin:    DefaultGitBackoffMin,
 		GitBackoffMax:    DefaultGitBackoffMax,
 		DisabledFeatures: map[string]bool{},
+
+		EventMaxAttempts:       DefaultEventMaxAttempts,
+		EventPollInterval:      DefaultEventPollInterval,
+		ModuleRequestTimeout:   DefaultModuleRequestTimeout,
+		ModuleMaxInstructions:  DefaultModuleMaxInstructions,
+		ModuleMaxRequestBytes:  DefaultModuleMaxRequestBytes,
+		ModuleMaxResponseBytes: DefaultModuleMaxResponseBytes,
+		ModuleMaxDataBytes:     DefaultModuleMaxDataBytes,
+		ModuleHTTPTimeout:      DefaultModuleHTTPTimeout,
+		ModuleHTTPMaxBytes:     DefaultModuleHTTPMaxBytes,
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("LoadCore defaults = %+v, want %+v", cfg, want)
@@ -39,16 +49,25 @@ func TestLoadCoreDefaults(t *testing.T) {
 
 func TestLoadCoreOverrides(t *testing.T) {
 	cfg, err := LoadCore(envMap(map[string]string{
-		"CORE_LISTEN_ADDR":      "0.0.0.0:9101",
-		"PUBLIC_DIR":            "/srv/uploads",
-		"CACHE_DIR":             "/srv/cache",
-		"BACKUP_MAX_BYTES":      "1048576",
-		"BACKUP_MAX_FILES":      "42",
-		"FEATURE_LEASE_TTL":     "45s",
-		"GIT_PULL_TTL":          "2m",
-		"GIT_PULL_BACKOFF_MIN":  "1m",
-		"GIT_PULL_BACKOFF_MAX":  "30m",
-		"OWO_DISABLED_FEATURES": "core.cache,gateway.pages",
+		"CORE_LISTEN_ADDR":          "0.0.0.0:9101",
+		"PUBLIC_DIR":                "/srv/uploads",
+		"CACHE_DIR":                 "/srv/cache",
+		"BACKUP_MAX_BYTES":          "1048576",
+		"BACKUP_MAX_FILES":          "42",
+		"FEATURE_LEASE_TTL":         "45s",
+		"GIT_PULL_TTL":              "2m",
+		"GIT_PULL_BACKOFF_MIN":      "1m",
+		"GIT_PULL_BACKOFF_MAX":      "30m",
+		"OWO_DISABLED_FEATURES":     "core.cache,gateway.pages",
+		"EVENT_MAX_ATTEMPTS":        "7",
+		"EVENT_POLL_INTERVAL":       "2s",
+		"MODULE_REQUEST_TIMEOUT":    "7s",
+		"MODULE_MAX_INSTRUCTIONS":   "100",
+		"MODULE_MAX_REQUEST_BYTES":  "200",
+		"MODULE_MAX_RESPONSE_BYTES": "300",
+		"MODULE_MAX_DATA_BYTES":     "400",
+		"MODULE_HTTP_TIMEOUT":       "8s",
+		"MODULE_HTTP_MAX_BYTES":     "500",
 	}))
 	if err != nil {
 		t.Fatalf("LoadCore overrides error: %v", err)
@@ -63,6 +82,16 @@ func TestLoadCoreOverrides(t *testing.T) {
 		GitBackoffMin:    time.Minute,
 		GitBackoffMax:    30 * time.Minute,
 		DisabledFeatures: map[string]bool{domain.FeatureCoreCache: true},
+
+		EventMaxAttempts:       7,
+		EventPollInterval:      2 * time.Second,
+		ModuleRequestTimeout:   7 * time.Second,
+		ModuleMaxInstructions:  100,
+		ModuleMaxRequestBytes:  200,
+		ModuleMaxResponseBytes: 300,
+		ModuleMaxDataBytes:     400,
+		ModuleHTTPTimeout:      8 * time.Second,
+		ModuleHTTPMaxBytes:     500,
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("LoadCore overrides = %+v, want %+v", cfg, want)
@@ -82,6 +111,15 @@ func TestLoadCoreValidation(t *testing.T) {
 		{"git backoff max", map[string]string{"GIT_PULL_BACKOFF_MAX": "bad"}},
 		{"git backoff order", map[string]string{"GIT_PULL_BACKOFF_MIN": "10m", "GIT_PULL_BACKOFF_MAX": "5m"}},
 		{"disabled features", map[string]string{"OWO_DISABLED_FEATURES": "core.missing"}},
+		{"event attempts", map[string]string{"EVENT_MAX_ATTEMPTS": "0"}},
+		{"event poll", map[string]string{"EVENT_POLL_INTERVAL": "bad"}},
+		{"module request timeout", map[string]string{"MODULE_REQUEST_TIMEOUT": "0s"}},
+		{"module instructions", map[string]string{"MODULE_MAX_INSTRUCTIONS": "bad"}},
+		{"module request bytes", map[string]string{"MODULE_MAX_REQUEST_BYTES": "0"}},
+		{"module response bytes", map[string]string{"MODULE_MAX_RESPONSE_BYTES": "bad"}},
+		{"module data bytes", map[string]string{"MODULE_MAX_DATA_BYTES": "0"}},
+		{"module http timeout", map[string]string{"MODULE_HTTP_TIMEOUT": "bad"}},
+		{"module http bytes", map[string]string{"MODULE_HTTP_MAX_BYTES": "0"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := LoadCore(envMap(tc.env)); err == nil {

@@ -85,6 +85,7 @@ func NewGitOps(runner GitRunner) *GitOps {
 type PullOutcome struct {
 	Head    string
 	Changed []string
+	Deleted []string
 	DiffOK  bool
 }
 
@@ -197,17 +198,24 @@ func (g *GitOps) Pull(ctx context.Context, root, repoPath string) (PullOutcome, 
 		outcome.DiffOK = false
 		return outcome, nil
 	}
-	paths, err := parseNameStatus(diffOut)
+	paths, deleted, err := parseNameStatusDetailed(diffOut)
 	if err != nil {
 		outcome.DiffOK = false
 		return outcome, nil
 	}
 	for _, rel := range paths {
 		full := repoPath + "/" + rel
-		if !domain.ValidGitPath(full) {
+		if !domain.ValidGitPath(full) || domain.IsSensitiveUploadPath(full) {
 			continue
 		}
 		outcome.Changed = append(outcome.Changed, full)
+	}
+	for _, rel := range deleted {
+		full := repoPath + "/" + rel
+		if !domain.ValidGitPath(full) || domain.IsSensitiveUploadPath(full) {
+			continue
+		}
+		outcome.Deleted = append(outcome.Deleted, full)
 	}
 	return outcome, nil
 }
@@ -247,4 +255,45 @@ func parseNameStatus(raw string) ([]string, error) {
 		i++
 	}
 	return paths, nil
+}
+
+func parseNameStatusDetailed(raw string) (changed, deleted []string, err error) {
+	if raw == "" {
+		return nil, nil, nil
+	}
+	tokens := strings.Split(raw, "\x00")
+	if len(tokens) > 0 && tokens[len(tokens)-1] == "" {
+		tokens = tokens[:len(tokens)-1]
+	}
+	for i := 0; i < len(tokens); {
+		status := tokens[i]
+		i++
+		if status == "" {
+			return nil, nil, errors.New("empty git diff status")
+		}
+		letter := status[0]
+		if letter == 'R' || letter == 'C' {
+			if i+1 >= len(tokens) {
+				return nil, nil, errors.New("truncated git rename status")
+			}
+			oldPath, newPath := tokens[i], tokens[i+1]
+			i += 2
+			if oldPath == "" || newPath == "" {
+				return nil, nil, errors.New("empty git diff path")
+			}
+			deleted = append(deleted, oldPath)
+			changed = append(changed, newPath)
+			continue
+		}
+		if i >= len(tokens) || tokens[i] == "" {
+			return nil, nil, errors.New("truncated git diff status")
+		}
+		if letter == 'D' {
+			deleted = append(deleted, tokens[i])
+		} else {
+			changed = append(changed, tokens[i])
+		}
+		i++
+	}
+	return changed, deleted, nil
 }

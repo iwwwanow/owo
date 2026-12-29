@@ -18,6 +18,7 @@ const (
 	DefaultWorkerPollInterval   = 2 * time.Second
 	DefaultGitBackoffMin        = 5 * time.Minute
 	DefaultGitBackoffMax        = time.Hour
+	DefaultPrivateScanInterval  = 30 * time.Second
 )
 
 // WorkerConfig is the runtime configuration of the worker service.
@@ -25,8 +26,11 @@ type WorkerConfig struct {
 	CoreAddr             string
 	CacheCleanupInterval time.Duration
 	PublicDir            string
+	PrivateDir           string
+	KeysDir              string
 	WorkerDBPath         string
 	ScanInterval         time.Duration
+	PrivateScanInterval  time.Duration
 	GitPullTimeout       time.Duration
 	GitWatchDebounce     time.Duration
 	WorkerPollInterval   time.Duration
@@ -69,6 +73,10 @@ func LoadWorker(getenv func(string) string) (WorkerConfig, error) {
 	if backoffMax < backoffMin {
 		return WorkerConfig{}, fmt.Errorf("GIT_PULL_BACKOFF_MAX must be >= GIT_PULL_BACKOFF_MIN")
 	}
+	privateScanInterval, err := config.ParsePositiveDuration("PRIVATE_SCAN_INTERVAL", getenv("PRIVATE_SCAN_INTERVAL"), DefaultPrivateScanInterval)
+	if err != nil {
+		return WorkerConfig{}, err
+	}
 	layoutPaths := layout.FromEnv(getenv)
 	publicDir := layoutPaths.Uploads
 	dbPath := getenv("WORKER_DB_PATH")
@@ -83,8 +91,11 @@ func LoadWorker(getenv func(string) string) (WorkerConfig, error) {
 		CoreAddr:             config.ValueOrDefault(getenv("CORE_ADDR"), config.DefaultCoreAddr),
 		CacheCleanupInterval: interval,
 		PublicDir:            publicDir,
+		PrivateDir:           layoutPaths.Private,
+		KeysDir:              layoutPaths.Keys,
 		WorkerDBPath:         dbPath,
 		ScanInterval:         scanInterval,
+		PrivateScanInterval:  privateScanInterval,
 		GitPullTimeout:       pullTimeout,
 		GitWatchDebounce:     watchDebounce,
 		WorkerPollInterval:   pollInterval,

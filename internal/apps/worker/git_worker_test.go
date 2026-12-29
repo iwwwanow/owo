@@ -99,6 +99,16 @@ func (f *fakeWorkerCore) ReportResourceChanges(_ context.Context, _ string, path
 	return uint32(len(paths)), nil
 }
 
+func (f *fakeWorkerCore) ReportResourceDeletes(_ context.Context, _ string, paths []string) (uint32, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.repErr != nil {
+		return 0, f.repErr
+	}
+	f.report = append(f.report, paths...)
+	return uint32(len(paths)), nil
+}
+
 func gitWorkerFakeRunner(fn func(args []string) (string, string, error)) *fakeGitRunner {
 	return &fakeGitRunner{fn: fn}
 }

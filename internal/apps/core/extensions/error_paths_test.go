@@ -588,7 +588,7 @@ func TestInspectionErrorPaths(t *testing.T) {
 	// buildStatus active hash error with a FIFO inside extension.
 	m, paths := setupManager(t)
 	writeServerSource(t, paths, "apps/valid", sourceServerConfig)
-	makeFIFO(t, filepath.Join(paths.Uploads, "apps", "valid", "fifo"))
+	makeFIFO(t, filepath.Join(paths.Uploads, "apps", "valid", ".meta", "fifo"))
 	status, err := m.Get("apps/valid")
 	if err != nil || status.Name != "demo" {
 		t.Fatalf("Get with hash error = %+v, %v", status, err)
@@ -646,7 +646,7 @@ func TestInspectionErrorPaths(t *testing.T) {
 		t.Fatal("List lstat error expected")
 	}
 	stub(t, &lstatFn, func(path string) (os.FileInfo, error) {
-		if strings.HasSuffix(path, filepath.Join("apps", "rev", domain.ConfigFileYAML)) {
+		if strings.HasSuffix(path, filepath.Join("apps", "rev", ".meta", domain.ConfigFileYAML)) {
 			return nil, os.ErrPermission
 		}
 		return os.Lstat(path)
@@ -700,7 +700,7 @@ func TestInspectionErrorPaths(t *testing.T) {
 	}
 	stub(t, &lstatFn, os.Lstat)
 	stub(t, &lstatFn, func(path string) (os.FileInfo, error) {
-		if strings.HasSuffix(path, filepath.Join("apps", "rev", domain.ConfigFileYAML)) {
+		if strings.HasSuffix(path, filepath.Join("apps", "rev", ".meta", domain.ConfigFileYAML)) {
 			return nil, os.ErrPermission
 		}
 		return os.Lstat(path)

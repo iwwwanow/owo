@@ -78,6 +78,18 @@ func (c *Client) ReportResourceChanges(ctx context.Context, source string, paths
 	return resp.GetRecorded(), nil
 }
 
+// ReportResourceDeletes records resource.deleted events in core.
+func (c *Client) ReportResourceDeletes(ctx context.Context, source string, paths []string) (uint32, error) {
+	resp, err := c.Core.ReportResourceDeletes(ctx, &contracts.ReportResourceChangesRequest{
+		Source: source,
+		Paths:  paths,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return resp.GetRecorded(), nil
+}
+
 func timeToProto(t time.Time) *timestamppb.Timestamp {
 	if t.IsZero() {
 		return nil

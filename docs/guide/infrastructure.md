@@ -21,12 +21,12 @@ It creates the following layout and a managed `./docker-compose.yml`:
 ```text
 owo/
 ├── uploads/              # uploads root (PUBLIC_DIR)
-├── data/                 # module/instance data, worker.db
-├── keys/                 # encryption keys (0700)
+├── data/                 # module.db per scope, worker.db, events.db
+├── keys/                 # encryption keys (0700), incl. secrets.key
 ├── extensions/           # installed extension revisions
-├── logs/                 # diagnostics logs
-├── cache/                # image resize cache
-├── private/              # private instance files (0700)
+├── logs/                 # diagnostics logs (logs/<scope>/...jsonl)
+├── cache/                # image resize cache (excluded from backups)
+├── private/              # private instance files (0700), incl. .env.encrypted
 ├── authorized_keys       # mounted to /root/.ssh/authorized_keys
 └── ssh_keys/
     └── ssh_host_rsa_key  # 4096-bit RSA host key (+ .pub)
@@ -76,10 +76,11 @@ The `release.yml` workflow runs on every push to `master`:
 `scripts/smoke-container.sh` validates a built image with temporary containers:
 
 - HTTP pages, static assets, SEO tags, image resize, `?api`, 404 layout and `robots.txt`/`sitemap.xml`;
-- Bearer protection and behavior of `/backup` and `/cache/clear`;
+- Bearer protection and behavior of `/backup` (JSON index and group zip), `/backup/{group}`, `/backup/all`, `/cache/clear` and `/admin/extensions`;
 - SFTP upload/download, symlink aliases, `.link` files, host key persistence, `SSH_PORT` override, read-only `sshd_config` on `Port 2222` with a custom `PUBLIC_DIR`, and an existing `./owo` host key layout;
 - presence and restart of `sshd`, `core`, `renderer`, `gateway` and `worker`, with HTTP recovery after each restart;
 - fail-closed gateway with unreachable core/renderer (`404` on `/`, `/assets` and `/backup`);
 - compose bind-mount persistence across `docker compose down`/`up`;
 - absence of zombie processes after repeated SFTP sessions and process restarts;
+- `.env`/`.env.*` hidden from HTTP/listings/sitemap and backup, module data/logs layout and OpenAPI endpoints;
 - graceful container stop.
