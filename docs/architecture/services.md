@@ -8,9 +8,9 @@ implementation and deployment questions stay in the linked backlog notes.
 - `internal/packages/domain` is a shared pure Go package: entities, invariants, types and
   rules without I/O. Any service may import it; it depends on nothing.
 - Each service has its own package under `internal/apps/` (`core`, `gateway`,
-  `renderer`, `worker`) and entrypoint in `cmd/`; shared code lives under
-  `internal/packages/`. The CLI lives in `cmd/cli` and is built as the
-  `owo` binary (`owo init master`, backup and diagnostics).
+  `renderer`, `worker`, optional sidecar `admin`) and entrypoint in `cmd/`;
+  shared code lives under `internal/packages/`. The CLI lives in `cmd/cli` and
+  is built as the `owo` binary (`owo init master`, backup and diagnostics).
 - Internal contracts use gRPC (shared protobuf package in
   `internal/packages/contracts`); domain stays an ordinary Go package.
 
@@ -41,6 +41,24 @@ implementation and deployment questions stay in the linked backlog notes.
   hidden everywhere.
 - **renderer** — HTML presentation: templates, markdown, SEO/head, client
   scripts and optional rendering of features. It has no durable state.
+- **admin** (`cmd/admin`, `internal/apps/admin`, optional sidecar) — owner GUI
+  over existing headless contracts only: Go SSH/SFTP client and confined file
+  backend (list/read/atomic write/mkdir/rename/delete/streaming upload and
+  download/symlink aliases), HTTP API and static SolidJS + `@opencode/ui` SPA on
+  its own origin/port (`ADMIN_PORT`, default 3001), gateway proxy for
+  `/admin/extensions*`, `/backup` and `/cache/clear` with server-side Bearer
+  `ADMIN_TOKEN`, preview URL from `PREVIEW_BASE_URL` and transliterated paths,
+  same-origin/CSRF checks, security headers/CSP and fail-closed feature gating
+  via core `ListFeatures`. It registers service `admin` in core and publishes
+  `admin.panel` (requires `core.content`) and `admin.extensions` (requires
+  `gateway.extensions`); without core no admin features are listed, without
+  gateway only `admin.panel` is active. The container mounts no uploads/data/
+  keys/extensions/logs/private volumes — only the dedicated SFTP client key and
+  known_hosts read-only; SFTP root must equal core `PUBLIC_DIR`. The admin
+  sidecar is never required by core, gateway, renderer, worker or SFTP; there
+  is no built-in login (access is restricted by private network/VPN/reverse
+  proxy with external authentication) and legacy admin `.link`/server
+  assumptions never leak into core.
 - **worker** — background work: periodic uploads scanner and git status/pull
   queue, private directory mirror and `.env` encryption. It owns `data/worker.db`
   (`OWO_ROOT/data/worker.db`) and does not serve public HTTP or own the content
@@ -82,10 +100,10 @@ implementation and deployment questions stay in the linked backlog notes.
   in `internal/packages/keystore`. Features `core.extensions`,
   `gateway.extensions`, `core.script-library`, `gateway.script-library`,
   `core.server-modules`, `core.events`, `gateway.server-modules` and
-  `worker.private` are active; `admin.panel` remains reserved disabled
-  (`admin.panel` is published only when service `admin` registers). Browser
-  sandboxing of untrusted client scripts is deferred to a separate task and not
-  implemented here.
+  `worker.private` are active; the optional service `admin` publishes
+  `admin.panel` (requires `core.content`) and `admin.extensions` (requires
+  `gateway.extensions`) only when it registers. Browser sandboxing of untrusted
+  client scripts is deferred to a separate task and not implemented here.
 
 ## Dependencies and ownership
 
@@ -129,7 +147,13 @@ implementation and deployment questions stay in the linked backlog notes.
 ## Packaging and deployment
 
 - Service entrypoints are separate binaries; the preferred packaging is a
-  separate image per service.
+  separate image per service. The default core image keeps the supervised
+  single-container layout; the admin sidecar has its own `Dockerfile.admin`
+  image (`ghcr.io/iwwwanow/owo-admin`), non-root UID/GID `10001`, static SPA,
+  and talks to core over gRPC/SFTP and to gateway over HTTP. In a sidecar
+  compose network core listens on `CORE_LISTEN_ADDR=0.0.0.0:9001` inside the
+  private network (port 9001 is not published), admin uses `CORE_ADDR=<core>:9001`;
+  the core image default stays `127.0.0.1:9001`.
 - Candidate A: one container runs the service processes under a supervisor
   (no inner Docker), sharing one rootfs, localhost/UDS, one cgroup and one
   `ROOT_DIR`; `docker ps` inside shows no containers.

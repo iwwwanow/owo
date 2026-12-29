@@ -27,8 +27,9 @@ Full documentation: **https://iwwwanow.github.io/owo/**
 - **Per-directory metadata** — `.meta/` holds page text, CSS, JS, header/footer content and covers
 - **Resource aliases** — symlinks in `PUBLIC_DIR` expose files or directories under another name
 - **Git repositories** — declare `originUrl` in the uploads config; the optional worker scans changes and pulls asynchronously with a `git` badge and `git pull failed` status
-- **Docker-native** — single container with the HTTP gateway, core, renderer, worker and SSH/SFTP uploads
+- **Docker-native** — default single container with the HTTP gateway, core, renderer, worker and SSH/SFTP uploads; an optional admin sidecar image adds a GUI over the same headless contracts
 - **HTTP API and docs** — `?api`, raw files, resizing and an OpenAPI reference
+- **Optional admin sidecar** — separate `owo-admin` image (SolidJS UI over SFTP, gateway and core registry) with file editing, symlink aliases, saved-page preview and extension management; core works without it
 
 ## Development
 

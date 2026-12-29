@@ -31,6 +31,10 @@ _.seed
 node_modules/
 jspm_packages/
 
+# Admin web build artifacts
+web/admin/.vite/
+web/admin/dist/
+
 # TypeScript cache
 \*.tsbuildinfo
 

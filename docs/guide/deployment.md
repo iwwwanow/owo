@@ -2,7 +2,7 @@
 
 ## Docker image
 
-The repository builds a single Alpine-based image that contains the `core`, `gateway`, `renderer` and `worker` services, the `owo` CLI, templates, static assets and an OpenSSH server for SFTP uploads. `tini` is PID 1 and `scripts/docker-entrypoint.sh` starts and supervises `sshd` and all four services, restarting any process that exits. The gateway listens on `PORT` (8080 in the image); internal gRPC services listen on loopback (`CORE_LISTEN_ADDR`/`RENDERER_LISTEN_ADDR`, defaults `127.0.0.1:9001/9002`).
+The repository builds a default Alpine-based image that contains the `core`, `gateway`, `renderer` and `worker` services, the `owo` CLI, templates, static assets and an OpenSSH server for SFTP uploads. `tini` is PID 1 and `scripts/docker-entrypoint.sh` starts and supervises `sshd` and all four services, restarting any process that exits. The gateway listens on `PORT` (8080 in the image); internal gRPC services listen on loopback (`CORE_LISTEN_ADDR`/`RENDERER_LISTEN_ADDR`, defaults `127.0.0.1:9001/9002`). The optional admin panel is a separate sidecar image built from `Dockerfile.admin`; the default image, compose file and installer do not include or require it.
 
 Build locally:
 
@@ -89,6 +89,48 @@ services:
 
 The script `scripts/docker-compose-image.sh` starts it. The compose file uses bind mounts (`./owo/{uploads,data,keys,extensions,logs,cache,private}`, `./owo/ssh_keys`), so `docker compose down` without `-v` keeps uploads, keys, extensions, worker DB and host keys. Dev Air mounts `./tmp/owo/{data,keys,extensions,logs,cache,private}` and sets `OWO_ROOT=/var/www/owo` and `WORKER_DB_PATH=/var/www/owo/data/worker.db`. Host keys are mounted from `./owo/ssh_keys/` so the SSH fingerprint stays stable across container recreation; if no host keys are mounted, the entrypoint generates them on startup. Migration from the legacy `./owo/owo.data` layout is manual (move uploads and rerun the installer/update).
 
+## Admin sidecar
+
+The optional admin panel is a separate container built from `Dockerfile.admin` and published as `ghcr.io/iwwwanow/owo-admin:<version|tag>` (plus `:latest`). It contains the Go `admin` binary and the static SolidJS + `@opencode/ui` SPA (`web/admin`), runs as non-root UID/GID `10001`, and has no Node runtime. Node is used only in the multi-stage build stage on `$BUILDPLATFORM`.
+
+```sh
+docker build -f Dockerfile.admin -t owo-admin .
+docker run --rm owo-admin
+```
+
+The second command fails fast because required configuration is missing (`ADMIN_PUBLIC_URL`, `PREVIEW_BASE_URL`, `SFTP_ADDR`, `SFTP_KEY_PATH`, `SFTP_KNOWN_HOSTS`). The admin container does not mount uploads, data, keys, extensions, logs or private directories. It uses only:
+
+- SFTP to the core container `sshd`/`internal-sftp` (root `SFTP_ROOT` must equal core `PUBLIC_DIR`), with a dedicated client key added to core `authorized_keys` and `known_hosts` verification (including `[host]:port` for non-standard ports; `InsecureIgnoreHostKey` is never used);
+- HTTP to the gateway (`GATEWAY_URL`) for `/admin/extensions*`, `/backup`, `/cache/clear` and public preview pages;
+- gRPC to core (`CORE_ADDR`) for service registration/features and read-only `ListFeatures`.
+
+Key environment variables (full table in [Configuration](./configuration.md)):
+
+| Variable | Required/default | Purpose |
+|---|---|---|
+| `ADMIN_PORT` | `3001` | Admin HTTP port |
+| `ADMIN_PUBLIC_URL` | required | Browser-visible admin origin (`http(s)://host[:port]`, no path/query); used for same-origin/CSRF checks and CSP |
+| `PREVIEW_BASE_URL` | required | Browser-visible public owo origin for preview iframe and CSP `frame-src`, separate from internal `GATEWAY_URL` |
+| `GATEWAY_URL` | `http://127.0.0.1:8080` | Internal gateway origin |
+| `CORE_ADDR` | `127.0.0.1:9001` | Core gRPC address |
+| `ADMIN_TOKEN` | — | Gateway `ADMIN_TOKEN`; stays server-side; when empty extension/backup/cache proxy routes fail closed |
+| `SFTP_ADDR` | required | Core container SSH address `host:port` |
+| `SFTP_USER` | `root` | Core container SSH user |
+| `SFTP_KEY_PATH` | required | Unencrypted private key (`ssh-keygen -N ""`), readable by UID `10001` |
+| `SFTP_KNOWN_HOSTS` | required | known_hosts file with core host key (`[host]:port` entries supported) |
+| `SFTP_ROOT` | `/var/www/owo/uploads` | Must match core `PUBLIC_DIR`; actual `RealPath` is logged at startup when SFTP is reachable |
+| `ADMIN_MAX_EDIT_BYTES` | `2097152` | Text edit/read limit (2 MiB); larger files are downloaded/streamed |
+| `ADMIN_MAX_UPLOAD_BYTES` | `1073741824` | Streaming upload limit (1 GiB); larger returns `413` |
+| `ADMIN_STATIC_DIR` | `/app/web` | Built SPA directory in the image |
+| `ADMIN_SFTP_TIMEOUT` | `15s` | SFTP connection/handshake timeout |
+| `OWO_DISABLED_FEATURES` | — | Admin service's own feature ids (`admin.panel`, `admin.extensions`) |
+
+`docker-compose.admin.yml` is an optional example for a private compose network. It sets `CORE_LISTEN_ADDR=0.0.0.0:9001` on the core service inside the private network without publishing port `9001` on the host, sets `CORE_ADDR=<core>:9001` on admin, uses one shared uploads value for core `PUBLIC_DIR` and admin `SFTP_ROOT`, and mounts only the admin key and `known_hosts` read-only into the admin container. The admin image default stays `127.0.0.1:9001`; only the example changes core's listen address for the private sidecar network. The admin key and `known_hosts` files must be readable by UID/GID `10001` (for example `chown 10001:10001` or appropriately scoped `0444` for a test key); the key should normally be created without a passphrase (`ssh-keygen -q -t ed25519 -N "" -f admin_key`) because encrypted keys are rejected with a clear startup error. Add `admin_key.pub` to core's `authorized_keys`. Generate `known_hosts` from the core host public key as `[<core-host>]:<port> ssh-ed25519 ...`.
+
+Access and authentication are outside this service: the admin panel has no built-in login, accounts or roles. Publish it only on a private port/VPN or behind a reverse proxy with TLS and external authentication on a separate subdomain (for example `admin.example.com`); never expose the admin port directly to the internet. `ADMIN_TOKEN` is only added by the admin server when proxying to gateway and is never sent to the browser. API mutations require same-origin (`Origin` matching `ADMIN_PUBLIC_URL` or `Sec-Fetch-Site: same-origin`); security headers/CSP are always set, including `frame-src` restricted to `PREVIEW_BASE_URL`. Preview shows the saved public page from `PREVIEW_BASE_URL` (no unsaved draft preview). The admin UI is an optional client over headless SFTP/files/CLI/HTTP and `core` keeps working when the container is stopped; stopping admin does not affect core, gateway, renderer, worker or SFTP.
+
+The CI `Test` job in `.github/workflows/release.yml` and the Docs workflow build `web/admin` (`pnpm --dir web/admin install --frozen-lockfile && pnpm --dir web/admin build`) before release; the separate `docker-admin` job publishes the admin image independently of the core image job. `scripts/smoke-admin.sh [core-image] [admin-image]` exercises the sidecar end to end with temporary containers (health/features, static UI/security headers, file operations and atomic temp cleanup, upload/download, symlinks, traversal/reserved paths, SFTP/HTTP visibility, preview, extensions proxy/escaped paths, fail-closed cases without core/token/gateway, core-only feature states, non-root UID and no Node runtime).
+
 ## Admin endpoints
 
 Set `ADMIN_TOKEN` to enable the admin routes. When the variable is unset, those routes return `404`.
@@ -144,9 +186,9 @@ When owo runs behind a reverse proxy, set `PUBLIC_URL` (or `SITE_URL`) to the pu
 
 ## Smoke test and CI
 
-The repository uses GitHub Actions in `.github/workflows/release.yml`. On push to `master`, the `Test` job runs `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...` and enforces `total: (statements) 100.0%`. Semantic Release publishes a GitHub release; when a release is created, a Docker job builds multi-platform images and pushes `ghcr.io/iwwwanow/owo:<version>` and `:latest`.
+The repository uses GitHub Actions in `.github/workflows/release.yml`. On push to `master`, the `Test` job builds `web/admin` (Node/pnpm) and runs `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...` and enforces `total: (statements) 100.0%`; `docs.yml` also builds `web/admin` on PRs. Semantic Release creates a GitHub release; when a release is published, the core Docker job pushes `ghcr.io/iwwwanow/owo:<version>`/`:latest` and the independent `docker-admin` job pushes `ghcr.io/iwwwanow/owo-admin:<version>`/`:latest` (multi-platform buildx).
 
-`scripts/smoke-container.sh [image]` exercises a built image end to end (HTTP routes, `?api`, resize, admin endpoints including backup index/groups, SEO tags, SFTP uploads, symlink aliases, service restarts, fail-closed gateway without core/renderer, graceful stop and host key persistence). Container smoke checks are not run on every change. See [Infrastructure](./infrastructure.md#local-verification).
+`scripts/smoke-admin.sh [core-image] [admin-image]` exercises the optional admin sidecar and service independence with temporary containers (see above). `scripts/smoke-container.sh [image]` exercises a built image end to end (HTTP routes, `?api`, resize, admin endpoints including backup index/groups, SEO tags, SFTP uploads, symlink aliases, service restarts, fail-closed gateway without core/renderer, graceful stop and host key persistence). Container smoke checks are not run on every change. See [Infrastructure](./infrastructure.md#local-verification).
 
 ## Development
 
@@ -158,7 +200,12 @@ docker-compose up air
 ./scripts/dev.sh
 
 # Build all service binaries
-go build -o ./tmp/bin/ ./cmd/core ./cmd/gateway ./cmd/renderer ./cmd/worker ./cmd/cli
+go build -o ./tmp/bin/ ./cmd/core ./cmd/gateway ./cmd/renderer ./cmd/worker ./cmd/admin ./cmd/cli
+
+# Build the optional admin web SPA and sidecar image
+pnpm --dir web/admin install --frozen-lockfile
+pnpm --dir web/admin build
+docker build -f Dockerfile.admin -t owo-admin .
 ```
 
 To edit `uiu` styles against owo without touching the submodule, create a gitignored `docker-compose.override.yml`:
