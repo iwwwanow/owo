@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [admin, ui, spec, opencode-web, frontend, stack]
 ---
 # 2026-12-29 — спецификация интерфейса админки и данные по стэку opencode-web
@@ -173,3 +173,7 @@ topics: [admin, ui, spec, opencode-web, frontend, stack]
 - Мастер-план: `journal/plans/2026-12-19.master.owo-backlog-implementation.md` (пункт 16)
 - Backlog админки: `journal/backlog/2026-12-20_admin-panel.md`, `journal/backlog/2026-12-24_admin-panel-boundaries.md`, `journal/backlog/2026-12-24_admin-independent-core-contract.md`
 - Identity/auth: `journal/backlog/2026-12-24_identity-and-permissions.md`
+
+## Обновление 2026-12-29 — пункт 16 реализован
+
+Спецификация реализована в пункте 16 по плану `journal/plans/2026-12-29_admin-panel-sidecar.md`: админка как опциональный sidecar `cmd/admin` с SFTP-файловым менеджером, редактором, предпросмотром, UI симлинков и расширений на Vite + SolidJS + `@opencode/ui`, отдельный образ `owo-admin` и smoke; итог — `journal/backlog/2026-12-29_admin-panel-sidecar-result.md`, запуск — `journal/runs/2026-12-29_admin-panel-sidecar.md`, дневник — `journal/diary/2026-12-29_admin-panel-sidecar.md`. Пункт влит в `master` `0343b104` (тег `v2.19.0`), CI зелёный. Фразы выше о том, что реализация отложена, исторические; заметка закрыта, дальнейшие доработки (identity/вход, code-splitting бандла, браузерные UI-тесты, предпросмотр черновика) — отдельные задачи.
