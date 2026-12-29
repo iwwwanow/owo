@@ -170,7 +170,11 @@ and restore remain open
   `uploads/<path>` is a copy, not a symlink; all revisions are kept for now.
   Staging and the previous active copy live in `uploads/.owo.tmp/` (excluded
   from listing/content, `?static`/OpenUpload, backup, git scanner, sitemap and
-  the manager scan) and are cleaned/recovered on startup or the next operation.
+  the manager scan), are cleaned/recovered on startup or the next operation,
+  and the empty `.owo.tmp` root is removed after operations. `Recover` ignores
+  a non-directory `.owo.tmp` and invalid backup entries instead of failing core
+  startup; OpenSSH `internal-sftp` still exposes the directory while it exists
+  or if a client creates it (`journal/backlog/2026-12-29_service-tmp-sftp-exclusion.md`).
   The payload hash covers regular files with a normalized `config.yaml` whose
   owner fields are stripped; an update with the same hash and valid owner
   config is idempotent and creates no new revision. The 500 MiB per-instance

@@ -454,3 +454,22 @@ func TestEnsureKeyRemovesTempOnRemoveError(t *testing.T) {
 }
 
 var _ io.Reader = errReader{}
+
+func TestNewWithRelativeDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "keys")
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel, err := filepath.Rel(wd, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(rel)
+	if !filepath.IsAbs(s.Dir()) {
+		t.Fatalf("Dir() = %q, want absolute", s.Dir())
+	}
+	if _, err := s.EnsureKey("k"); err != nil {
+		t.Fatalf("EnsureKey with relative dir: %v", err)
+	}
+}

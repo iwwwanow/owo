@@ -710,3 +710,64 @@ func TestRecoverTransactionStates(t *testing.T) {
 		t.Errorf("update pre-swap staging revision not removed: %v", err)
 	}
 }
+
+func TestGetReportsMissingRequiredOwnerValue(t *testing.T) {
+	m, paths := setupManager(t)
+	dir := filepath.Join(paths.Uploads, "apps", "required")
+	writeFile(t, filepath.Join(dir, domain.ConfigFileYAML), `name: required
+type: server
+version: "1"
+apiVersion: 1
+params:
+  need:
+    type: string
+    required: true
+`)
+	writeFile(t, filepath.Join(dir, "index.lua"), "-- OWO\n")
+	status, err := m.Get("apps/required")
+	if err != nil {
+		t.Fatalf("Get error: %v", err)
+	}
+	if !strings.Contains(status.Error, "required parameter") {
+		t.Errorf("status.Error = %q, want required parameter", status.Error)
+	}
+}
+
+func TestUpdatePinMetadata(t *testing.T) {
+	m, paths := setupManager(t)
+	writeServerSource(t, paths, ".sources/demo", sourceServerConfig)
+	if _, err := m.Install(ext.InstallRequest{Path: "apps/demo", SourceKind: "local", Location: ".sources/demo", Pin: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	before := countMetaFiles(t, paths.Extensions)
+	updated, err := m.Update(ext.InstallRequest{Path: "apps/demo", SourceKind: "local", Location: ".sources/demo", Pin: "v2"})
+	if err != nil {
+		t.Fatalf("Update pin: %v", err)
+	}
+	if updated.Revision == nil || updated.Revision.Pin != "v2" {
+		t.Errorf("revision pin = %+v", updated.Revision)
+	}
+	if got := countMetaFiles(t, paths.Extensions); got != before {
+		t.Errorf("pin metadata update created revision: %d -> %d", before, got)
+	}
+}
+
+func TestRecoverIgnoresInvalidBackup(t *testing.T) {
+	m, paths := setupManager(t)
+	tx := filepath.Join(paths.Uploads, layout.ServiceTmpDir, "tx-bad-backup")
+	if err := os.MkdirAll(tx, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(tx, backupDirName)); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeState(tx, txState{Target: "apps/x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Recover(); err != nil {
+		t.Fatalf("Recover invalid backup: %v", err)
+	}
+	if _, err := os.Lstat(tx); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("invalid backup tx still exists: %v", err)
+	}
+}

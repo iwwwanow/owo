@@ -67,7 +67,7 @@ func splitJSONFlag(args []string) ([]string, bool) {
 			continue
 		}
 		clean = append(clean, token)
-		if valueFlags[token] && i+1 < len(args) {
+		if valueFlags[token] && i+1 < len(args) && args[i+1] != "--json" {
 			i++
 			clean = append(clean, args[i])
 		}

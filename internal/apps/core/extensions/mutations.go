@@ -110,6 +110,13 @@ func (m *Manager) stageRevisionLocked(req ext.InstallRequest, prepared preparedE
 	revDir, metaPath := revisionPaths(m.paths.Extensions, prepared.sourceURL, req.Path, prepared.payloadHash)
 	if meta, err := readMeta(metaPath); err == nil && meta.Status == "committed" {
 		if info, statErr := lstatFn(revDir); statErr == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
+			if meta.Pin != req.Pin || meta.Location != req.Location {
+				meta.Pin = req.Pin
+				meta.Location = req.Location
+				if err := writeMetaAtomic(metaPath, meta); err != nil {
+					return "", "", false, fmt.Errorf("update revision metadata: %w", err)
+				}
+			}
 			return revDir, metaPath, false, nil
 		}
 	}
@@ -186,6 +193,7 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 	defer func() {
 		if !keepTx {
 			_ = removeAllFn(txDir)
+			cleanupTmpRoot(m.paths.Uploads)
 		}
 	}()
 	prepared, err := m.prepareSnapshotLocked(req, nil, txDir, sourceFull)
@@ -275,6 +283,7 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 	defer func() {
 		if !keepTx {
 			_ = removeAllFn(txDir)
+			cleanupTmpRoot(m.paths.Uploads)
 		}
 	}()
 	prepared, err := m.prepareSnapshotLocked(req, &existing.Owner, txDir, sourceFull)
@@ -417,7 +426,9 @@ func (m *Manager) SetConfig(rel string, patch ext.ConfigPatch) (ext.Status, erro
 		return ext.Status{}, err
 	}
 	if err := writeTempAtomic(configPath, tmpRoot, configBytes, 0o644); err != nil {
+		cleanupTmpRoot(m.paths.Uploads)
 		return ext.Status{}, fmt.Errorf("write extension config: %w", err)
 	}
+	cleanupTmpRoot(m.paths.Uploads)
 	return m.buildStatusLocked(rel), nil
 }

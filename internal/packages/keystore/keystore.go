@@ -59,6 +59,11 @@ func New(dir string) *Store {
 
 // NewWithOptions creates a Store with injectable randomness and path strategy.
 func NewWithOptions(opts Options) *Store {
+	if opts.Dir != "" {
+		if abs, err := filepath.Abs(opts.Dir); err == nil {
+			opts.Dir = abs
+		}
+	}
 	if opts.Rand == nil {
 		opts.Rand = rand.Reader
 	}

@@ -203,6 +203,9 @@ func TestInstallErrorSeams(t *testing.T) {
 		m, paths := setupManager(t)
 		writeServerSource(t, paths, ".sources/good", sourceServerConfig)
 		tmpRoot := filepath.Join(paths.Uploads, layout.ServiceTmpDir)
+		if err := os.MkdirAll(tmpRoot, 0o700); err != nil {
+			t.Fatal(err)
+		}
 		stub(t, &readDirFn, func(path string) ([]os.DirEntry, error) {
 			if path == tmpRoot {
 				return nil, os.ErrPermission
@@ -318,6 +321,9 @@ func TestUpdateErrorSeams(t *testing.T) {
 	t.Run("recover error", func(t *testing.T) {
 		m, paths := installedManager(t)
 		tmpRoot := filepath.Join(paths.Uploads, layout.ServiceTmpDir)
+		if err := os.MkdirAll(tmpRoot, 0o700); err != nil {
+			t.Fatal(err)
+		}
 		stub(t, &readDirFn, func(path string) ([]os.DirEntry, error) {
 			if path == tmpRoot {
 				return nil, os.ErrPermission
@@ -638,4 +644,16 @@ trusted: false
 			t.Fatalf("error = %v", err)
 		}
 	})
+}
+
+func TestStageRevisionPinMetadataError(t *testing.T) {
+	m, paths := setupManager(t)
+	writeServerSource(t, paths, ".sources/demo", sourceServerConfig)
+	if _, err := m.Install(ext.InstallRequest{Path: "apps/demo", SourceKind: "local", Location: ".sources/demo", Pin: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	stub(t, &createTempFn, func(string, string) (*os.File, error) { return nil, os.ErrPermission })
+	if _, err := m.Update(ext.InstallRequest{Path: "apps/demo", SourceKind: "local", Location: ".sources/demo", Pin: "v2"}); err == nil || !strings.Contains(err.Error(), "update revision metadata") {
+		t.Fatalf("error = %v", err)
+	}
 }

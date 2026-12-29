@@ -127,13 +127,18 @@ func TestMainWiring(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(root, "uploads"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "uploads", ".owo.tmp"), []byte("x"), 0o600); err != nil {
+		tmpRoot := filepath.Join(root, "uploads", ".owo.tmp")
+		if err := os.MkdirAll(tmpRoot, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(tmpRoot, 0o000); err != nil {
 			t.Fatal(err)
 		}
 		getenv = mapGetenv(map[string]string{"OWO_ROOT": root})
 		exitCode := 0
 		exitFunc = func(code int) { exitCode = code }
 		main()
+		_ = os.Chmod(tmpRoot, 0o700)
 		if exitCode != 1 {
 			t.Fatalf("exit code = %d, want 1", exitCode)
 		}

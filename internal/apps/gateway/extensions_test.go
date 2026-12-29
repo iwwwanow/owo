@@ -580,3 +580,13 @@ func TestExtensionDTOFormatting(t *testing.T) {
 		t.Errorf("minimal dto = %+v", minimal)
 	}
 }
+
+func TestGatewayExtensionsEncodedPrefixNotContent(t *testing.T) {
+	stack := newTestStack(t, stackOptions{})
+	handler := stack.server.Handler()
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/a%64min/extensions", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("encoded reserved prefix status = %d, want 404", rec.Code)
+	}
+}

@@ -79,6 +79,10 @@ func TestHelperErrorPaths(t *testing.T) {
 	stub(t, &mkdirFn, os.Mkdir)
 
 	// recoverLocked staging and revisions errors.
+	tmpRootForError := filepath.Join(paths.Uploads, layout.ServiceTmpDir)
+	if err := os.MkdirAll(tmpRootForError, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	stub(t, &readDirFn, func(path string) ([]os.DirEntry, error) {
 		if strings.HasSuffix(path, layout.ServiceTmpDir) {
 			return nil, os.ErrPermission
@@ -132,10 +136,19 @@ func TestHelperErrorPaths(t *testing.T) {
 		t.Fatalf("depth2 recover: %v", err)
 	}
 
-	// recoverTemp lstat error.
+	// recoverTemp lstat errors on tmpRoot and on a transaction entry are skipped.
 	tmpRoot := filepath.Join(paths.Uploads, layout.ServiceTmpDir)
 	if err := os.MkdirAll(filepath.Join(tmpRoot, "tx"), 0o700); err != nil {
 		t.Fatal(err)
+	}
+	stub(t, &lstatFn, func(path string) (os.FileInfo, error) {
+		if path == tmpRoot {
+			return nil, os.ErrPermission
+		}
+		return os.Lstat(path)
+	})
+	if err := m.Recover(); err != nil {
+		t.Errorf("recoverTemp root lstat error = %v", err)
 	}
 	stub(t, &lstatFn, func(path string) (os.FileInfo, error) {
 		if strings.HasSuffix(path, string(filepath.Separator)+"tx") {
@@ -143,10 +156,36 @@ func TestHelperErrorPaths(t *testing.T) {
 		}
 		return os.Lstat(path)
 	})
-	if err := m.Recover(); err == nil || !strings.Contains(err.Error(), "recover staging") {
-		t.Errorf("recoverTemp lstat error = %v", err)
+	if err := m.Recover(); err != nil {
+		t.Errorf("recoverTemp tx lstat error = %v", err)
 	}
 	stub(t, &lstatFn, os.Lstat)
+	// Non-directory staging path is ignored instead of failing startup.
+	_ = os.RemoveAll(tmpRoot)
+	if err := os.WriteFile(tmpRoot, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Recover(); err != nil {
+		t.Errorf("recoverTemp file staging error = %v", err)
+	}
+	if err := os.Remove(tmpRoot); err != nil {
+		t.Fatal(err)
+	}
+	// readDir ErrNotExist race after lstat.
+	if err := os.MkdirAll(tmpRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stub(t, &readDirFn, func(path string) ([]os.DirEntry, error) {
+		if path == tmpRoot {
+			return nil, os.ErrNotExist
+		}
+		return os.ReadDir(path)
+	})
+	if err := m.Recover(); err != nil {
+		t.Errorf("recoverTemp readDir missing error = %v", err)
+	}
+	stub(t, &readDirFn, os.ReadDir)
+	_ = os.RemoveAll(tmpRoot)
 
 	// recoverTx ensureParentDirs error propagates.
 	tx := filepath.Join(tmpRoot, "tx-blocked")

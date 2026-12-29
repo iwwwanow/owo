@@ -160,8 +160,7 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 	hostName := r.Host
 	requestPath := strings.TrimPrefix(r.URL.Path, "/")
 
-	escapedPath := strings.TrimPrefix(r.URL.EscapedPath(), "/")
-	if escapedPath == "admin/extensions" || strings.HasPrefix(escapedPath, "admin/extensions/") {
+	if requestPath == "admin/extensions" || strings.HasPrefix(requestPath, "admin/extensions/") {
 		s.handleExtensions(w, r)
 		return
 	}

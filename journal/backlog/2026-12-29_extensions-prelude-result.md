@@ -27,12 +27,12 @@ topics: [extensions, layout, manifest, revisions, keys, features, cli]
 - `./scripts/generate-proto.sh` (protoc 37.0, временный тулчейн) и `./scripts/generate-openapi.sh` — повторная генерация без diff (`git status --porcelain` / `git diff --exit-code` пусты).
 - `pnpm docs:build` — зелёный.
 - `bash -n`/`sh -n` для изменённых shell-скриптов — зелёные.
-- `code-reviewer` по итоговому diff — см. запись запуска (замечания разобраны).
+- `code-reviewer` по итоговому diff (ветка `feat/extensions-prelude`): замечания разобраны — исправлены проверка `required`-параметров только на итоговом owner-конфиге (пакет с `required: true` без default больше не ломает `ParseConfig`/update при наличии owner value), приоритет зарезервированного префикса по декодированному пути, относительный `KEYS_DIR`, обновление pin/location в метаданных переиспользуемой ревизии, `--json` в CLI не съедается значением флага, устойчивость `Recover` к файлу/симлинку `.owo.tmp` и невалидному backup; SFTP-выдача `.owo.tmp` вынесена в открытую backlog-заметку `journal/backlog/2026-12-29_service-tmp-sftp-exclusion.md`. Полное чтение файлов в память без мягкого лимита остаётся принятым ограничением прелюда (квоты — master-режим, пункт 23).
 - Docker-стенд (`docker build`/`smoke-container.sh`) не запускался по решению владельца; контейнерный smoke не проверялся.
 
 ## Ограничения и остаток
 
 - 500 MiB per-instance квота, master-режим/k3s, `owo add instance`, envelope/master-child API ключей, `depends-on`, `/backup` по группам, worker-зеркалирование private/`.env`, политика `?static` и OpenAPI 3.1 — вне 13a (пункты 14, 23, 25 мастер-плана и backlog-заметки 2026-12-29).
-- `.owo.tmp` исключён из Go-потребителей uploads; штатный OpenSSH `internal-sftp` не умеет скрывать произвольный каталог при root-доступе — SFTP-выдача `.owo.tmp` остаётся ограничением до отдельного решения/SFTP-фильтра.
+- `.owo.tmp` исключён из Go-потребителей uploads; штатный OpenSSH `internal-sftp` не умеет скрывать произвольный каталог при root-доступе — SFTP-выдача `.owo.tmp` остаётся ограничением до отдельного решения/SFTP-фильтра (`journal/backlog/2026-12-29_service-tmp-sftp-exclusion.md`). В 13a дополнительно: `.owo.tmp` удаляется после операции, пока пуст; `Recover` не падает на файле/симлинке `.owo.tmp` и игнорирует backup не-каталог; `state.json` и backup остаются в uploads, поэтому SFTP-пользователь считается доверенным владельцем.
 - Старые раскладки не мигрируются: новые установки создают flat-раскладку, uploads переносятся вручную.
 - После merge прелюда в `master` создаются worktree `feat/server-modules`, `feat/script-library`, `feat/admin-panel` от свежего `master`; пункты 14–16 стартуют после этого.

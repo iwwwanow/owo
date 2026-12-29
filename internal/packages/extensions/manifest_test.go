@@ -177,7 +177,6 @@ func TestParseConfigErrors(t *testing.T) {
 		{"param default string", []byte(base + "params:\n  p: {type: string, default: 1}\n"), ErrInvalidManifest, "expected string"},
 		{"param default sequence", []byte(base + "params:\n  p: {type: string, default: [a]}\n"), ErrInvalidManifest, "scalar"},
 		{"param value wrong", []byte(base + "params:\n  p: {type: integer, value: x}\n"), ErrInvalidManifest, "expected integer"},
-		{"param required missing", []byte(base + "params:\n  p: {type: string, required: true}\n"), ErrInvalidOwnerConfig, "required parameter"},
 		{"scope client", []byte("name: demo\ntype: client\nversion: v1\napiVersion: 1\nscope: {children: false}\n"), ErrInvalidManifest, "only allowed for server"},
 		{"scope type", []byte(base + "scope: []\n"), ErrInvalidManifest, "expected object"},
 		{"scope unknown", []byte(base + "scope: {other: true}\n"), ErrInvalidManifest, "unknown key"},
@@ -234,6 +233,33 @@ func TestAllowlistValidation(t *testing.T) {
 	}
 	if err := ValidateAllowlist([]string{"a.com", "a.com"}); err == nil {
 		t.Error("duplicate allowlist expected error")
+	}
+}
+
+func TestParseConfigAllowsRequiredWithoutOwnerValue(t *testing.T) {
+	parsed, err := ParseConfig([]byte("name: demo\ntype: server\nversion: v1\napiVersion: 1\nparams:\n  p: {type: string, required: true}\n"))
+	if err != nil {
+		t.Fatalf("ParseConfig: %v", err)
+	}
+	if len(parsed.Manifest.Params) != 1 || !parsed.Manifest.Params["p"].Required {
+		t.Fatalf("manifest params = %+v", parsed.Manifest.Params)
+	}
+	if _, err := ValidateOwner(parsed.Manifest, parsed.Owner); !errors.Is(err, ErrInvalidOwnerConfig) {
+		t.Fatalf("ValidateOwner error = %v, want owner config error", err)
+	}
+	// Package owner value is type-checked and parsed, but MergeOwnerConfig drops it.
+	withValue, err := ParseConfig([]byte("name: demo\ntype: server\nversion: v1\napiVersion: 1\nparams:\n  p: {type: string, required: true, value: pkg}\n"))
+	if err != nil {
+		t.Fatalf("ParseConfig with value: %v", err)
+	}
+	if withValue.Owner.Params["p"] != "pkg" {
+		t.Errorf("parsed owner value = %+v", withValue.Owner.Params)
+	}
+	if _, err := MergeOwnerConfig(withValue.Manifest, &withValue.Owner); err != nil {
+		t.Fatalf("existing owner value should satisfy required: %v", err)
+	}
+	if _, err := MergeOwnerConfig(withValue.Manifest, nil); !errors.Is(err, ErrInvalidOwnerConfig) {
+		t.Fatalf("fresh install owner value should be ignored: %v", err)
 	}
 }
 

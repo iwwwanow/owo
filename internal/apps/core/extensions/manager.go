@@ -251,8 +251,23 @@ func (m *Manager) cleanRevisionDir(dir string, depth int) error {
 	return nil
 }
 
+func cleanupTmpRoot(uploadsRoot string) {
+	_ = removeFn(filepath.Join(uploadsRoot, layout.ServiceTmpDir))
+}
+
 func (m *Manager) recoverTempLocked() error {
 	tmpRoot := filepath.Join(m.paths.Uploads, layout.ServiceTmpDir)
+	info, lstatErr := lstatFn(tmpRoot)
+	if lstatErr != nil {
+		if !errors.Is(lstatErr, os.ErrNotExist) {
+			m.logger.Warn("extension staging directory unavailable", "path", tmpRoot, "error", lstatErr)
+		}
+		return nil
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		m.logger.Warn("extension staging path is not a directory", "path", tmpRoot)
+		return nil
+	}
 	entries, err := readDirFn(tmpRoot)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -264,7 +279,10 @@ func (m *Manager) recoverTempLocked() error {
 		txDir := filepath.Join(tmpRoot, entry.Name())
 		info, lstatErr := lstatFn(txDir)
 		if lstatErr != nil {
-			return lstatErr
+			if !errors.Is(lstatErr, os.ErrNotExist) {
+				m.logger.Warn("extension staging entry skipped", "path", txDir, "error", lstatErr)
+			}
+			continue
 		}
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			_ = removeAllFn(txDir)
@@ -275,6 +293,7 @@ func (m *Manager) recoverTempLocked() error {
 		}
 		_ = removeAllFn(txDir)
 	}
+	cleanupTmpRoot(m.paths.Uploads)
 	return nil
 }
 
@@ -307,6 +326,11 @@ func (m *Manager) recoverTxLocked(txDir string) error {
 	revCommitted := metaErr == nil && meta.Status == "committed"
 
 	if hasBackup {
+		backupInfo, backupErr := lstatFn(backup)
+		if backupErr != nil || backupInfo.Mode()&os.ModeSymlink != 0 || !backupInfo.IsDir() {
+			m.logger.Warn("ignoring invalid extension backup", "path", backup, "error", backupErr)
+			return nil
+		}
 		if revCommitted {
 			return nil
 		}
@@ -587,6 +611,9 @@ func (m *Manager) buildStatusLocked(rel string) ext.Status {
 	status.Params = ext.ParamStatuses(manifest, owner)
 	if err := ext.CheckExtensionMarker(m.paths.Uploads, rel, manifest.Type); err != nil {
 		status.Error = err.Error()
+	}
+	if _, ownerErr := ext.ValidateOwner(manifest, owner); ownerErr != nil {
+		status.Error = ownerErr.Error()
 	}
 	activeHash, hashErr := hashTree(targetFull, func(configRel string, data []byte) ([]byte, error) {
 		if configRel == domain.ConfigFileYAML {

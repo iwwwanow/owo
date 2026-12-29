@@ -146,8 +146,12 @@ func TestSplitJSONFlag(t *testing.T) {
 		t.Errorf("split = %v %v", clean, jsonOut)
 	}
 	clean, jsonOut = splitJSONFlag([]string{"--pin", "--json", "install"})
-	if jsonOut || len(clean) != 3 || clean[1] != "--json" {
-		t.Errorf("value json = %v %v", clean, jsonOut)
+	if !jsonOut || len(clean) != 2 || clean[0] != "--pin" || clean[1] != "install" {
+		t.Errorf("flag json = %v %v", clean, jsonOut)
+	}
+	clean, jsonOut = splitJSONFlag([]string{"--pin", "v1", "install"})
+	if jsonOut || len(clean) != 3 || clean[1] != "v1" {
+		t.Errorf("value flag = %v %v", clean, jsonOut)
 	}
 }
 

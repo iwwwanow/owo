@@ -312,9 +312,6 @@ func parseOwnerFields(entries map[string]*yaml.Node, parsed Manifest, ownerParam
 		}
 	}
 	owner.Params = ownerParams
-	if _, err := ValidateOwner(parsed, owner); err != nil {
-		return DefaultOwner(), err
-	}
 	return owner, nil
 }
 

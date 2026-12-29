@@ -351,6 +351,10 @@ func (s *Server) handleExtensions(w http.ResponseWriter, r *http.Request) {
 	}
 	escaped := strings.TrimPrefix(r.URL.EscapedPath(), "/")
 	const prefix = "admin/extensions"
+	if escaped != prefix && !strings.HasPrefix(escaped, prefix+"/") {
+		http.NotFound(w, r)
+		return
+	}
 	switch {
 	case escaped == prefix:
 		s.adminMethods(w, r, []string{http.MethodGet}, func() { s.handleExtensionList(w, r) })
