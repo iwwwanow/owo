@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [extensions, scripts, native, community, registry, cli]
 ---
 # 2026-12-29 — библиотека скриптов: native и community
@@ -18,7 +18,7 @@ topics: [extensions, scripts, native, community, registry, cli]
 8. [x] Извлечь native-скрипты из всех страниц `https://iwwwanow.ru` рекурсивно, причесать имена и оформить `extensions/*` с manifest/OWO-маркером; создать backlog-заметку на рефактор кода (не в этой итерации) — `go test -race -coverprofile=coverage.out ./internal/packages/extensions ./internal/apps/core/extensions`; приёмка: все страницы обойдены, каждый page-скрипт учтён/задедуплицирован, имена kebab-case без кривых суффиксов, каждый `extensions/*` валиден как client-расширение, логика не переписывалась, заметка на рефактор создана.
 9. [x] Обновить документацию архитектуры, конфигурации и деплоя — `pnpm docs:build`; приёмка: описаны native/community источники, каталог, env, pin/trust, CLI/HTTP, извлечённые native-скрипты; лишних документов нет.
 10. [x] Прогнать полный гейт и ревью кода, исправить принятые замечания — `gofmt -l cmd internal` (пусто), `git diff --check`, `go vet ./...`, `go build ./...`, `CGO_ENABLED=0 go build ./...`, `go test -race -coverprofile=coverage.out ./...` с фильтром `*.pb.go` → `total: (statements) 100.0%`, повторные генерации без diff; приёмка: всё зелёное, `code-reviewer` разобран.
-11. [ ] Обновить журнал и выполнить merge/push после согласования — `git status --porcelain`; приёмка: run, дневник, backlog/result, план и мастер-пункт 15 связаны, CI зелёный, merge в `master` только после пункта 14 (порядок 14 → 15 → 16). (Журнал обновлён; merge/push отложены до merge пункта 14 и OpenAPI 3.1.)
+11. [x] Обновить журнал и выполнить merge/push после согласования — `git status --porcelain`; приёмка: run, дневник, backlog/result, план и мастер-пункт 15 связаны, CI зелёный, merge в `master` только после пункта 14 (порядок 14 → 15 → 16). (Выполнено 2026-12-29: merge `c6ed38fb` в `master`, push в `origin/master`.)
 
 ## Цель и приёмка
 
@@ -158,4 +158,4 @@ topics: [extensions, scripts, native, community, registry, cli]
 
 - Реализовано и закоммичено в ветке `feat/script-library` (commits `d9c09f50`, `c71f7a8d`, `26c500d0`, `b2cab3d4`, `c263705a`, `45a39110`): фичи `core.script-library`/`gateway.script-library`, источники native/community с безопасной загрузкой и лимитами, trust/ревизии/указатель активной ревизии, RPC/HTTP/CLI каталога, 5 native-расширений из страниц iwwwanow.ru, документация и backlog-заметка на рефактор.
 - Полный гейт и `pnpm docs:build` зелёные; `total: (statements) 100.0%` после фильтра `*.pb.go`; генерации proto/OpenAPI повторно без diff; `code-reviewer` пройден, исправлен allowlist портов редиректов.
-- Блокер и точка продолжения: merge/push не выполнялись — пункт 14 ещё не влит в `origin/master` (`7c30808f`), а gateway/OpenAPI пункта 15 нужно перевести на OpenAPI 3.1 после его merge (сейчас сгенерирован Swagger 2.0 текущим генератором). Подробности — `journal/backlog/2026-12-29_script-library-result.md`; запуск — `journal/runs/2026-12-29_script-library-native-community.md`.
+- Продолжение после merge пункта 14 (`48478d41`, тег `v2.17.0`): ветка влила `origin/master` merge-коммитом `6ad6ffca` (конфликты `mutations.go`/`config.go`/`feature.go`/OpenAPI/доки разрешены с сохранением `.meta`-раскладки серверных модулей и каталога скриптов), gateway/OpenAPI переведены на декларативный OpenAPI 3.1 (`internal/packages/openapi31/spec_data.go`, `gateway.json`, `docs/public/openapi.json`), ревью после merge нашло и `f720df02` исправило восстановление backup при committed reused-revision и очистку пустого корня серверного модуля; полный гейт и `pnpm docs:build` зелёные (`total: 100.0%`), ветка влита `--no-ff` в `master` коммитом `c6ed38fb` и запушена `origin/master`. Подробности — `journal/backlog/2026-12-29_script-library-result.md`; запуски — `journal/runs/2026-12-29_script-library-native-community.md` и `journal/runs/2026-12-29_script-library-native-community-2.md`.

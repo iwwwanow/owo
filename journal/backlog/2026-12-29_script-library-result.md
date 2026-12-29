@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [extensions, scripts, native, community, cli]
 ---
 # 2026-12-29 — итог пункта 15: библиотека скриптов native и community
@@ -28,3 +28,7 @@ topics: [extensions, scripts, native, community, cli]
 - Коммиты ветки: planning `d9c09f50`, реализация `c71f7a8d`, native-скрипты `26c500d0`, заметка о рефакторе `b2cab3d4`, документация `c263705a`, фикс redirect-порта `45a39110`.
 - Точка продолжения: после merge пункта 14 в `origin/master` перейти в `~/Projects/iwwwanow_owo.worktrees/feat/script-library`, влить `origin/master` merge-ом (не rebase), перегенерировать proto/OpenAPI в формате 3.1 генератором пункта 14, поправить gateway DTO/аннотации/контрактный тест и документацию под 3.1 при необходимости, повторить полный гейт и `pnpm docs:build`, затем merge `--no-ff` в `master` и push (согласовано владельцем с условием после merge 14 и зелёного гейта/CI), после чего закрыть пункт 15 в мастер-плане и обновить статусы связанных заметок.
 - Ссылки: план `journal/plans/2026-12-29_script-library-native-community.md`, запуск `journal/runs/2026-12-29_script-library-native-community.md`, дневник `journal/diary/2026-12-29_script-library-native-community.md`, решения владельца `journal/backlog/2026-12-29_script-library-owner-resolutions.md`, рефактор `journal/backlog/2026-12-29_native-page-scripts-refactor.md`.
+
+## Обновление 2026-12-29 (после merge пункта 14)
+
+Пункт 14 влит в `master` (`48478d41`, тег `v2.17.0`); ветка `feat/script-library` влила `origin/master` merge-коммитом `6ad6ffca` с разрешением конфликтов `.meta`-раскладки серверных модулей и OpenAPI 3.1, gateway/OpenAPI переведены на декларативный OpenAPI 3.1 (`internal/packages/openapi31`) с маршрутом `/admin/extensions/catalog`. Финальное ревью исправило recovery при даунгрейде на переиспользованную committed-ревизию и очистку пустого корня серверного модуля (`f720df02`). Полный гейт и `pnpm docs:build` зелёные (`total: 100.0%`), ветка влита `--no-ff` в `master` коммитом `c6ed38fb` и запушена в `origin/master`. Запуск продолжения — `journal/runs/2026-12-29_script-library-native-community-2.md`, дневник — `journal/diary/2026-12-29_script-library-native-community-2.md`. Остаются отдельными задачами рефакторинг native-скриптов (`journal/backlog/2026-12-29_native-page-scripts-refactor.md`) и песочница community JS. CI: Docs run `52597022602` — success; Release run `52597022497` — см. запись запуска.
