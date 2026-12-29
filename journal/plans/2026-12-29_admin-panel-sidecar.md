@@ -1,12 +1,12 @@
 ---
-status: open
+status: done
 topics: [admin, sidecar, sftp, frontend, services]
 ---
 # 2026-12-29 — админка как опциональный sidecar
 
 Мастер-план: journal/plans/2026-12-19.master.owo-backlog-implementation.md (пункт 16)
 
-Статус: план согласован владельцем 2026-12-29 с рекомендациями; запуск согласован 2026-12-29 (все 10 шагов, обычный режим, лимит 14 ч до `2026-12-30T12:40:00+03:00`, Docker build/smoke и финальные merge/push после гейта/CI разрешены; запись запуска — `journal/runs/2026-12-29_admin-panel-sidecar.md`). Q1 (стек фронтенда) решён 2026-12-29: владелец выбрал `@opencode/ui` — SolidJS + Tailwind CSS + Kobalte (вариант B из `journal/backlog/2026-12-29_admin-ui-spec-and-opencode-stack.md`); фазы 5–6/CI обновлены под этот стек. Q2 решён 2026-12-29: собственного входа/аккаунтов в пункте 16 нет, доступ снаружи (reverse proxy/VPN/внешняя аутентификация), `ADMIN_TOKEN` только server-to-gateway (заметка `journal/backlog/2026-12-29_admin-access-and-auth-boundary.md`). Q3 решён: минимальный UI расширений/скриптов поверх существующих `/admin/extensions*` gateway, без backup/cache-кнопок и preview скриптов/модулей. Q4 подтверждён: отдельный `Dockerfile.admin`/`owo-admin`, только опциональный compose/документация, без изменений `install.sh`/`docker-compose.image.yml`/`iwwwanow_infrastructure`; preview — сохранённая публичная страница. Q5 решён: разрешены docker build core/admin и контейнерные smoke.
+Статус: план согласован владельцем 2026-12-29 с рекомендациями; запуск согласован 2026-12-29 (все 10 шагов, обычный режим, лимит 14 ч до `2026-12-30T12:40:00+03:00`, Docker build/smoke и финальные merge/push после гейта/CI разрешены; запись запуска — `journal/runs/2026-12-29_admin-panel-sidecar.md`). Q1 (стек фронтенда) решён 2026-12-29: владелец выбрал `@opencode/ui` — SolidJS + Tailwind CSS + Kobalte (вариант B из `journal/backlog/2026-12-29_admin-ui-spec-and-opencode-stack.md`); фазы 5–6/CI обновлены под этот стек. Q2 решён 2026-12-29: собственного входа/аккаунтов в пункте 16 нет, доступ снаружи (reverse proxy/VPN/внешняя аутентификация), `ADMIN_TOKEN` только server-to-gateway (заметка `journal/backlog/2026-12-29_admin-access-and-auth-boundary.md`). Q3 решён: минимальный UI расширений/скриптов поверх существующих `/admin/extensions*` gateway, без backup/cache-кнопок и preview скриптов/модулей. Q4 подтверждён: отдельный `Dockerfile.admin`/`owo-admin`, только опциональный compose/документация, без изменений `install.sh`/`docker-compose.image.yml`/`iwwwanow_infrastructure`; preview — сохранённая публичная страница. Q5 решён: разрешены docker build core/admin и контейнерные smoke. Завершён 2026-12-29: merge `0343b104` в `master`, тег `v2.19.0`, CI Release `52605063909`/Docs `52605063716` зелёные, образ `ghcr.io/iwwwanow/owo-admin` опубликован; итог `journal/backlog/2026-12-29_admin-panel-sidecar-result.md`.
 
 ## Порядок работ
 
@@ -19,7 +19,7 @@ topics: [admin, sidecar, sftp, frontend, services]
 7. [x] Добавить smoke-проверки админки и независимости сервисов — `scripts/smoke-admin.sh`; приёмка: админка читает/пишет/создаёт алиас/показывает превью поверх core, остановка админки не ломает core/gateway/SFTP, без core регистрации нет, без gateway активна только `admin.panel`.
 8. [x] Обновить архитектурную и эксплуатационную документацию — `pnpm docs:build`; приёмка: `docs/architecture/services.md`, `extensions.md`, `guide/{deployment,configuration,infrastructure,content}.md` соответствуют фактическим фичам, env, субдомену и ограничениям.
 9. [x] Обновить журнал, пройти `code-reviewer` и полный гейт — `gofmt -l cmd internal && go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: 100% statement после фильтра `*.pb.go`, фронтенд- и docker-сборки зелёные, замечания ревью разобраны.
-10. [ ] Влить ветку в `master` merge-коммитом в основном checkout после merge 14/15, запушить и дождаться зелёного CI — `git merge --no-ff feat/admin-panel`; приёмка: CI зелёный, образ админки публикуется, пункт 16 и дочерний план закрыты со ссылками на запуск/итог.
+10. [x] Влить ветку в `master` merge-коммитом в основном checkout после merge 14/15, запушить и дождаться зелёного CI — `git merge --no-ff feat/admin-panel`; приёмка: CI зелёный, образ админки публикуется, пункт 16 и дочерний план закрыты со ссылками на запуск/итог.
 
 ## Цель и приёмка
 
@@ -188,3 +188,9 @@ topics: [admin, sidecar, sftp, frontend, services]
 - major — `SetReadDeadline`/`SetWriteDeadline` для upload/download/прокси ставились один раз на 10 минут; исправлено: `deadlineReader` продлевает read deadline на каждом чтении upload, `deadlineResponseWriter` продлевает write deadline на каждой записи download/прокси; тест медленного upload дольше таймаута сервера (50 ms против паузы 120 ms) проходит.
 - minor — добавлен лимит потокового upload `ADMIN_MAX_UPLOAD_BYTES` (default 1 GiB, 413 и тесты/доки), удалён мёртвый `json_eval` в smoke, переименован временный каталог smoke; CSP `style-src 'unsafe-inline'`/`style-src-attr 'unsafe-inline'` оставлен осознанно для инъектируемых стилей CodeMirror/`@opencode/ui` (проверено: `script-src 'self'`, без `unsafe-eval`, итоговый `dist/index.html` без inline-скриптов).
 - После исправлений повторно пройдены полный Go гейт (100.0%), сборка `web/admin`, `pnpm docs:build`, сборка образов и оба smoke-скрипта.
+
+## Завершение 2026-12-29
+
+- Ветка `feat/admin-panel` (planning `e6c168f5`, merge `origin/master` `d0b6be4a`, реализация `9a1a21e7`) влита `--no-ff` в `master` коммитом `0343b104` в основном checkout и запушена в `origin/master`.
+- CI на `0343b104`: Release run `52605063909` — success (Test с `web/admin` и 100.0% coverage, Release, Build and Push Docker Image, Build and Push Admin Docker Image), Docs run `52605063716` — success (сборка `web/admin` и docs, deploy); semantic-release создал тег `v2.19.0`; образ `ghcr.io/iwwwanow/owo-admin` опубликован.
+- Итог: `journal/backlog/2026-12-29_admin-panel-sidecar-result.md`; запуск: `journal/runs/2026-12-29_admin-panel-sidecar.md`; дневник: `journal/diary/2026-12-29_admin-panel-sidecar.md`; мастер-план пункт 16 закрыт.

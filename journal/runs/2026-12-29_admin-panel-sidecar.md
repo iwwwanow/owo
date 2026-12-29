@@ -1,9 +1,10 @@
 ---
 topics: [admin, sidecar, sftp, frontend, services, run]
-status: running
+status: done
 mode: default
 started_at: 2026-12-29T22:45:00+03:00
 deadline: 2026-12-30T12:40:00+03:00
+finished_at: 2026-12-29T23:25:00+03:00
 ---
 # 2026-12-29 — запуск пункта 16: админка как опциональный sidecar
 
@@ -46,3 +47,9 @@ deadline: 2026-12-30T12:40:00+03:00
 - 2026-12-29T23:12+03:00 — документация обновлена (`services.md`, `extensions.md`, `deployment.md`, `configuration.md`, `infrastructure.md`, `content.md`, `README.md`, `CLAUDE.md`), `pnpm docs:build` зелёный. Полный Go гейт (`gofmt`, `git diff --check`, `go vet/build/CGO_ENABLED=0`, `go test -race`, coverage 100.0% после фильтра `*.pb.go`) и `pnpm --dir web/admin install --frozen-lockfile && build` зелёные. Запущено ревью `code-reviewer`; следующий шаг — разобрать замечания, финализировать журнал, merge/push/CI.
 - 2026-12-29T23:20+03:00 — `code-reviewer` завершён; blocker по target симлинка (фронтенд теперь отправляет uploads-relative target, backend строит relative-симлинк; добавлен nested-alias smoke), major по дедлайнам upload/download/прокси (продление на каждое чтение/запись через `deadlineReader`/`deadlineResponseWriter`), minor: лимит `ADMIN_MAX_UPLOAD_BYTES`/413, удалён `json_eval`, переименован temp-каталог smoke; CSP `style-src 'unsafe-inline'` оставлен под CodeMirror/`@opencode/ui` (без `unsafe-eval`). Все исправления покрыты тестами.
 - 2026-12-29T23:25+03:00 — после исправлений повторный полный гейт зелёный: `go test -race` + `total: 100.0%`, `pnpm --dir web/admin install --frozen-lockfile && build`, `pnpm docs:build`, `docker build -f Dockerfile.admin`, `docker build -t owo .`, `scripts/smoke-admin.sh` и `scripts/smoke-container.sh` пройдены. Журнал: итог `journal/backlog/2026-12-29_admin-panel-sidecar-result.md`, дневник `journal/diary/2026-12-29_admin-panel-sidecar.md`; следующий шаг — коммит ветки, merge в `master` в основном checkout, push и ожидание CI/публикации admin-образа.
+- 2026-12-29T23:23+03:00 — ветка `feat/admin-panel` влита `--no-ff` в `master` в основном checkout коммитом `0343b104` и запушена в `origin/master`; CI Release run `52605063909` (Test с `web/admin`, 100.0% coverage, Release, core Docker, admin Docker) и Docs run `52605063716` — success; semantic-release создал тег `v2.19.0`; образ `ghcr.io/iwwwanow/owo-admin` опубликован. Журнал закрыт в `master`; причина остановки — успех.
+
+## Итог
+
+- Результат: `journal/backlog/2026-12-29_admin-panel-sidecar-result.md`; дневник: `journal/diary/2026-12-29_admin-panel-sidecar.md`; план: `journal/plans/2026-12-29_admin-panel-sidecar.md` (`status: done`, 10/10); мастер-план пункт 16 `[x]`.
+- Затрачено: ~40 минут активной работы (старт 22:45 MSK, завершение 23:25 MSK, лимит 14 ч до 2026-12-30T12:40+03:00).

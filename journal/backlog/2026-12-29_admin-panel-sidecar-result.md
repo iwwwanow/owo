@@ -36,3 +36,7 @@ topics: [admin, sidecar, sftp, frontend, services, result]
 ## Ссылки
 
 План `journal/plans/2026-12-29_admin-panel-sidecar.md`, запуск `journal/runs/2026-12-29_admin-panel-sidecar.md`, дневник `journal/diary/2026-12-29_admin-panel-sidecar.md`, спецификация UI `journal/backlog/2026-12-29_admin-ui-spec-and-opencode-stack.md`, граница доступа `journal/backlog/2026-12-29_admin-access-and-auth-boundary.md`.
+
+## Обновление 2026-12-29 (после merge)
+
+Ветка `feat/admin-panel` влита `--no-ff` в `master` коммитом `0343b104` и запушена в `origin/master`. CI на `0343b104`: Release run `52605063909` — success (Test с `web/admin` и 100.0% coverage, Release, Build and Push Docker Image, Build and Push Admin Docker Image), Docs run `52605063716` — success (Deploy to GitHub Pages); semantic-release создал тег `v2.19.0`; образ `ghcr.io/iwwwanow/owo-admin` опубликован. Пункт 16 мастер-плана и дочерний план закрыты.
