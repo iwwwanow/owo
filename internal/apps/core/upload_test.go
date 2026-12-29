@@ -402,3 +402,13 @@ func TestUploadContentType(t *testing.T) {
 		t.Errorf("gif resize fallback = %q, want %q", got, want)
 	}
 }
+
+func TestSafeStaticPathRejectsServiceTmp(t *testing.T) {
+	srv, _, _ := setupCore(t)
+	if _, ok := srv.safeStaticPath(srv.store.Root(), ".owo.tmp/secret"); ok {
+		t.Error("safeStaticPath accepted service tmp path")
+	}
+	if _, ok := srv.safeStaticPath(srv.store.Root(), "/.owo.tmp/secret"); ok {
+		t.Error("safeStaticPath accepted leading-slash service tmp path")
+	}
+}

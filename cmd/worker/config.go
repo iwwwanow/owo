@@ -2,16 +2,16 @@ package main
 
 import (
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/layout"
 )
 
 const (
 	DefaultCacheCleanupInterval = 120 * time.Hour
-	DefaultPublicDir            = "/var/www/owo/uploads"
-	DefaultWorkerDBPath         = "/var/www/owo/owo.data/worker.db"
 	DefaultScanInterval         = 15 * time.Minute
 	DefaultGitPullTimeout       = 2 * time.Minute
 	DefaultGitWatchDebounce     = time.Second
@@ -69,13 +69,11 @@ func LoadWorker(getenv func(string) string) (WorkerConfig, error) {
 	if backoffMax < backoffMin {
 		return WorkerConfig{}, fmt.Errorf("GIT_PULL_BACKOFF_MAX must be >= GIT_PULL_BACKOFF_MIN")
 	}
-	publicDir := getenv("PUBLIC_DIR")
-	if publicDir == "" {
-		publicDir = DefaultPublicDir
-	}
+	layoutPaths := layout.FromEnv(getenv)
+	publicDir := layoutPaths.Uploads
 	dbPath := getenv("WORKER_DB_PATH")
 	if dbPath == "" {
-		dbPath = DefaultWorkerDBPath
+		dbPath = filepath.Join(layoutPaths.Data, "worker.db")
 	}
 	disabled, err := config.ParseDisabledFeatures(domain.ServiceWorker, getenv(config.EnvDisabledFeatures))
 	if err != nil {

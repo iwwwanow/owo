@@ -4,8 +4,15 @@ import "slices"
 
 const (
 	MetaDirName      = ".meta"
+	ServiceTmpDir    = ".owo.tmp"
 	PreviewMaxLength = 50
 )
+
+// IsServiceTmpPath reports whether a slash-separated path is the reserved
+// service staging directory or lies below it.
+func IsServiceTmpPath(rel string) bool {
+	return rel == ServiceTmpDir || len(rel) > len(ServiceTmpDir) && rel[:len(ServiceTmpDir)+1] == ServiceTmpDir+"/"
+}
 
 const (
 	StaticHtmlName  = "index.html"

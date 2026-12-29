@@ -6,11 +6,10 @@ import (
 
 	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/layout"
 )
 
 const (
-	DefaultPublicDir      = "/var/www/owo/uploads"
-	DefaultCacheDir       = "/var/www/owo/cache"
 	DefaultBackupMaxBytes = 1073741824
 	DefaultBackupMaxFiles = 10000
 	DefaultGitPullTTL     = 5 * time.Minute
@@ -21,8 +20,7 @@ const (
 // CoreConfig is the runtime configuration of the core service.
 type CoreConfig struct {
 	ListenAddr       string
-	PublicDir        string
-	CacheDir         string
+	Layout           layout.Paths
 	BackupMaxBytes   int64
 	BackupMaxFiles   int64
 	FeatureLeaseTTL  time.Duration
@@ -68,8 +66,7 @@ func LoadCore(getenv func(string) string) (CoreConfig, error) {
 	}
 	return CoreConfig{
 		ListenAddr:       config.ValueOrDefault(getenv("CORE_LISTEN_ADDR"), config.DefaultCoreAddr),
-		PublicDir:        config.ValueOrDefault(getenv("PUBLIC_DIR"), DefaultPublicDir),
-		CacheDir:         config.ValueOrDefault(getenv("CACHE_DIR"), DefaultCacheDir),
+		Layout:           layout.FromEnv(getenv),
 		BackupMaxBytes:   maxBytes,
 		BackupMaxFiles:   maxFiles,
 		FeatureLeaseTTL:  leaseTTL,

@@ -30,6 +30,9 @@ var openUploadFile = func(path string) (uploadFile, error) {
 }
 
 func (s *Server) safeStaticPath(staticDir, requestPath string) (string, bool) {
+	if domain.IsServiceTmpPath(strings.TrimPrefix(requestPath, "/")) {
+		return "", false
+	}
 	fullPath, err := content.SafeJoin(staticDir, requestPath)
 	if err != nil {
 		return "", false

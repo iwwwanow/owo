@@ -79,7 +79,7 @@ owo.route{
   to core and includes `owo.keys/` as a streaming archive —
   `journal/backlog/2026-12-25_backup-core-streaming-keys.md`). Encryption keys
   are auto-generated and live in `owo.keys/`; key scope remains open. Only the
-  worker DB (`owo.data/worker.db`) is fixed so
+  worker DB (`data/worker.db`) is fixed so
   far; module DB file name, other instance DBs, tables and services remain open
   (`journal/backlog/2026-12-25_worker-service-boundaries.md`,
   `journal/backlog/2026-12-24_extension-security-and-limits.md`). See the

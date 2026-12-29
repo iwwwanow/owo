@@ -7,10 +7,12 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/iwwwanow/owo/internal/packages/config"
+	"github.com/iwwwanow/owo/internal/packages/layout"
 	"google.golang.org/grpc"
 )
 
@@ -24,7 +26,10 @@ func saveGlobals(t *testing.T) {
 	oldNew := newGRPCServer
 	oldTimeout := shutdownTimeout
 	oldGraceful := gracefulStop
+	oldEnsureLayout := ensureLayout
+	ensureLayout = func(layout.Paths) error { return nil }
 	t.Cleanup(func() {
+		ensureLayout = oldEnsureLayout
 		getenv = oldGetenv
 		logger = oldLogger
 		exitFunc = oldExit
@@ -117,6 +122,40 @@ func TestMainWiring(t *testing.T) {
 		}
 	})
 
+	t.Run("extension recover error", func(t *testing.T) {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, "uploads"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		tmpRoot := filepath.Join(root, "uploads", ".owo.tmp")
+		if err := os.MkdirAll(tmpRoot, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(tmpRoot, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		getenv = mapGetenv(map[string]string{"OWO_ROOT": root})
+		exitCode := 0
+		exitFunc = func(code int) { exitCode = code }
+		main()
+		_ = os.Chmod(tmpRoot, 0o700)
+		if exitCode != 1 {
+			t.Fatalf("exit code = %d, want 1", exitCode)
+		}
+		getenv = mapGetenv(nil)
+	})
+
+	t.Run("layout error", func(t *testing.T) {
+		ensureLayout = func(layout.Paths) error { return errors.New("layout failed") }
+		exitCode := 0
+		exitFunc = func(code int) { exitCode = code }
+		main()
+		if exitCode != 1 {
+			t.Fatalf("exit code = %d, want 1", exitCode)
+		}
+		ensureLayout = func(layout.Paths) error { return nil }
+	})
+
 	t.Run("listen error", func(t *testing.T) {
 		getenv = mapGetenv(map[string]string{})
 		listen = func(string, string) (net.Listener, error) {
@@ -129,6 +168,14 @@ func TestMainWiring(t *testing.T) {
 			t.Fatalf("exit code = %d, want 1", exitCode)
 		}
 	})
+}
+
+func TestEnsureLayoutDefault(t *testing.T) {
+	root := t.TempDir()
+	paths := layout.FromEnv(mapGetenv(map[string]string{"OWO_ROOT": root}))
+	if err := ensureLayout(paths); err != nil {
+		t.Fatalf("ensureLayout: %v", err)
+	}
 }
 
 func TestServe(t *testing.T) {

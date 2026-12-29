@@ -3,8 +3,12 @@ services:
     image: owo:latest
     volumes:
       - ./owo/uploads:/var/www/owo/uploads
+      - ./owo/data:/var/www/owo/data
+      - ./owo/keys:/var/www/owo/keys
+      - ./owo/extensions:/var/www/owo/extensions
+      - ./owo/logs:/var/www/owo/logs
       - ./owo/cache:/var/www/owo/cache
-      - ./owo/owo.data:/var/www/owo/owo.data
+      - ./owo/private:/var/www/owo/private
       - ./owo/authorized_keys:/root/.ssh/authorized_keys
       - ./owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
       - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
@@ -14,4 +18,5 @@ services:
     environment:
       - PORT=8080
       - TZ=Europe/Moscow
+      - OWO_ROOT=/var/www/owo
       - SSH_PORT=${SSH_PORT:-22}

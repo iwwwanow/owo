@@ -50,6 +50,22 @@ func TestParseDisabledFeatures(t *testing.T) {
 		t.Errorf("disabled = %v, want %v", disabled, want)
 	}
 
+	disabled, err = ParseDisabledFeatures(domain.ServiceCore, "core.server-modules, core.events, admin.panel")
+	if err != nil {
+		t.Fatalf("ParseDisabledFeatures reserved/foreign error: %v", err)
+	}
+	wantReserved := map[string]bool{domain.FeatureCoreServerModules: true, domain.FeatureCoreEvents: true}
+	if !reflect.DeepEqual(disabled, wantReserved) {
+		t.Errorf("reserved disabled = %v, want %v", disabled, wantReserved)
+	}
+	disabled, err = ParseDisabledFeatures(domain.ServiceAdmin, "admin.panel")
+	if err != nil {
+		t.Fatalf("ParseDisabledFeatures admin error: %v", err)
+	}
+	if !disabled[domain.FeatureAdminPanel] {
+		t.Errorf("admin disabled = %v", disabled)
+	}
+
 	if _, err := ParseDisabledFeatures(domain.ServiceCore, "core.missing"); err == nil {
 		t.Error("ParseDisabledFeatures unknown id expected error")
 	}

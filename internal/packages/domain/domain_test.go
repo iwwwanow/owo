@@ -75,3 +75,22 @@ func TestConfigFileNamesAndIsConfigFile(t *testing.T) {
 		t.Error(`IsConfigFile("config.toml") = true, want false`)
 	}
 }
+
+func TestIsServiceTmpPath(t *testing.T) {
+	cases := []struct {
+		path string
+		want bool
+	}{
+		{".owo.tmp", true},
+		{".owo.tmp/x", true},
+		{".owo.tmp/x/y", true},
+		{".owo.tmpx", false},
+		{"x/.owo.tmp", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := IsServiceTmpPath(tc.path); got != tc.want {
+			t.Errorf("IsServiceTmpPath(%q) = %v, want %v", tc.path, got, tc.want)
+		}
+	}
+}

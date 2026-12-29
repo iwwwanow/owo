@@ -282,3 +282,20 @@ func TestChildrenSkipsGitDirectory(t *testing.T) {
 		t.Fatalf("repo children = %+v, want only file.txt", got)
 	}
 }
+
+func TestStoreSkipsServiceTmp(t *testing.T) {
+	store, root := setupStore(t)
+	writeTestFile(t, filepath.Join(root, ".owo.tmp", "secret.txt"), "secret")
+	writeTestFile(t, filepath.Join(root, "visible.txt"), "visible")
+
+	if got := store.Resource(".owo.tmp/secret.txt"); got.Path != "" || got.Name != "" {
+		t.Errorf("service tmp resource should be hidden: %+v", got)
+	}
+	if got := store.Resource(".owo.tmp"); got.Path != "" || got.Name != "" {
+		t.Errorf("service tmp dir resource should be hidden: %+v", got)
+	}
+	children := store.Children(store.Resource(""))
+	if len(children) != 1 || children[0].Name != "visible.txt" {
+		t.Errorf("children = %+v, want only visible.txt", children)
+	}
+}

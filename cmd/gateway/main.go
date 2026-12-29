@@ -106,6 +106,7 @@ func run() error {
 		Features:   coreClient,
 		Core:       coreClient,
 		Renderer:   rendererClient,
+		Extensions: coreClient,
 		StaticDir:  cfg.StaticDir,
 		PublicURL:  cfg.PublicURL,
 		AdminToken: cfg.AdminToken,

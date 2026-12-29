@@ -26,11 +26,17 @@ implementation and deployment questions stay in the linked backlog notes.
 - **gateway** — thin HTTP facade: public HTTP contract and its own OpenAPI
   (static `swag` part), auth, HTTP-level routing/validation, translation to
   core gRPC calls, streaming responses. It holds no business logic, state or
-  database.
+  database. Admin extension management routes live under the reserved
+  `/admin/extensions` prefix (`GET /admin/extensions`,
+  `GET|PATCH /admin/extensions/item/{path}`, `POST /admin/extensions/install`,
+  `POST /admin/extensions/update`) and reuse Bearer `ADMIN_TOKEN`; install,
+  update and status extend the write deadline through
+  `http.NewResponseController` (the response writer wrapper supports `Unwrap`).
 - **renderer** — HTML presentation: templates, markdown, SEO/head, client
   scripts and optional rendering of features. It has no durable state.
 - **worker** — background work: periodic uploads scanner and git status/pull
-  queue, future `.env` encryption. It owns `owo.data/worker.db` and does not
+  queue, future `.env` encryption. It owns `data/worker.db`
+  (`OWO_ROOT/data/worker.db`) and does not
   serve public HTTP or own the content model. The git worker initializes
   declared repositories from ready remotes, reconciles stat snapshots
   `(mtime_ns, ctime_ns, size, inode, mode)` in SQLite, uses `fsnotify` only as
@@ -47,6 +53,20 @@ implementation and deployment questions stay in the linked backlog notes.
   `journal/backlog/2026-12-28_git-untrusted-uploads-open-question.md`,
   `journal/backlog/2026-12-28_git-defaults-open-question.md`).
 - `domain` is not a service.
+- **CLI (`cmd/cli`, binary `owo`)** — gRPC client for core operations:
+  `owo extensions [--json] list|status|install|update|enable|disable|set`
+  (feature-gated by `core.extensions`, `CORE_ADDR` default
+  `127.0.0.1:9001`).
+- **Extension manager (core)** — owns the extension contract: strict
+  `config.yaml` manifest/owner config, `OWO` marker, local source validation,
+  revision store under `extensions/` (schema A), staging/backup in
+  `uploads/.owo.tmp`, generic `KeyStore` under `keys/`, and the gRPC
+  `ExtensionManager` service. Shared contracts live in
+  `internal/packages/layout` and `internal/packages/extensions`; key handling is
+  in `internal/packages/keystore`. Features `core.extensions` and
+  `gateway.extensions` are active; `core.server-modules`, `core.events`,
+  `core.script-library`, `gateway.server-modules` and `admin.panel` are reserved
+  disabled (`admin.panel` is published only when service `admin` registers).
 
 ## Dependencies and ownership
 

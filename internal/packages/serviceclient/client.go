@@ -22,19 +22,21 @@ func Dial(addr string) (*grpc.ClientConn, error) {
 
 // Client groups the registry, core and renderer gRPC clients.
 type Client struct {
-	conn     *grpc.ClientConn
-	Registry contracts.ServiceRegistryClient
-	Core     contracts.CoreClient
-	Renderer contracts.RendererClient
+	conn       *grpc.ClientConn
+	Registry   contracts.ServiceRegistryClient
+	Core       contracts.CoreClient
+	Renderer   contracts.RendererClient
+	Extensions contracts.ExtensionManagerClient
 }
 
 // New wraps an existing connection.
 func New(conn *grpc.ClientConn) *Client {
 	return &Client{
-		conn:     conn,
-		Registry: contracts.NewServiceRegistryClient(conn),
-		Core:     contracts.NewCoreClient(conn),
-		Renderer: contracts.NewRendererClient(conn),
+		conn:       conn,
+		Registry:   contracts.NewServiceRegistryClient(conn),
+		Core:       contracts.NewCoreClient(conn),
+		Renderer:   contracts.NewRendererClient(conn),
+		Extensions: contracts.NewExtensionManagerClient(conn),
 	}
 }
 

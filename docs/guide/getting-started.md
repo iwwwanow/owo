@@ -22,7 +22,12 @@ owo runs as a single Docker container with the HTTP gateway, core, renderer and 
      -p 2222:22 \
      -e PORT=8080 \
      -v "$PWD/owo/uploads:/var/www/owo/uploads" \
+     -v "$PWD/owo/data:/var/www/owo/data" \
+     -v "$PWD/owo/keys:/var/www/owo/keys" \
+     -v "$PWD/owo/extensions:/var/www/owo/extensions" \
+     -v "$PWD/owo/logs:/var/www/owo/logs" \
      -v "$PWD/owo/cache:/var/www/owo/cache" \
+     -v "$PWD/owo/private:/var/www/owo/private" \
      -v "$PWD/owo/authorized_keys:/root/.ssh/authorized_keys" \
      -v "$PWD/owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key" \
      -v "$PWD/owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub" \

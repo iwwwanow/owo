@@ -262,3 +262,25 @@ func TestWriteBackupEntryErrors(t *testing.T) {
 		_ = zw.Close()
 	})
 }
+
+func TestBackupSkipsServiceTmp(t *testing.T) {
+	srv, uploads, _ := setupCore(t)
+	writeTestFile(t, filepath.Join(uploads, ".owo.tmp", "secret.txt"), "secret")
+	writeTestFile(t, filepath.Join(uploads, "visible.txt"), "visible")
+	entries, err := srv.collectBackupEntries(uploads)
+	if err != nil {
+		t.Fatalf("collectBackupEntries: %v", err)
+	}
+	visible := false
+	for _, entry := range entries {
+		if strings.HasPrefix(filepath.ToSlash(entry.relPath), ".owo.tmp") {
+			t.Errorf("backup included service tmp entry: %+v", entry)
+		}
+		if entry.relPath == "visible.txt" {
+			visible = true
+		}
+	}
+	if !visible {
+		t.Error("backup entries missing visible.txt")
+	}
+}

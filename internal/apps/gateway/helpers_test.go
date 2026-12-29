@@ -15,11 +15,13 @@ import (
 	"github.com/disintegration/imaging"
 	core "github.com/iwwwanow/owo/internal/apps/core"
 	"github.com/iwwwanow/owo/internal/apps/core/content"
+	extmgr "github.com/iwwwanow/owo/internal/apps/core/extensions"
 	"github.com/iwwwanow/owo/internal/apps/core/imagecache"
 	"github.com/iwwwanow/owo/internal/apps/core/registry"
 	"github.com/iwwwanow/owo/internal/apps/renderer"
 	"github.com/iwwwanow/owo/internal/packages/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/layout"
 	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -85,6 +87,7 @@ type testStack struct {
 	uploads  string
 	static   string
 	cache    string
+	layouts  layout.Paths
 	registry *registry.Registry
 	client   *serviceclient.Client
 	conn     *grpc.ClientConn
@@ -103,6 +106,14 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatalf("mkdir %s: %v", dir, err)
 		}
+	}
+	layoutPaths := layout.Paths{
+		Root: root, Uploads: uploads, Data: filepath.Join(root, "data"),
+		Keys: filepath.Join(root, "keys"), Extensions: filepath.Join(root, "extensions"),
+		Logs: filepath.Join(root, "logs"), Cache: cacheDir, Private: filepath.Join(root, "private"),
+	}
+	if err := layoutPaths.Ensure(); err != nil {
+		t.Fatalf("layout Ensure: %v", err)
 	}
 
 	templatesDir := opts.templatesDir
@@ -147,6 +158,7 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 	if err != nil {
 		t.Fatalf("net.Listen: %v", err)
 	}
+	extManager := extmgr.New(extmgr.Options{Paths: layoutPaths, Logger: logger})
 	grpcServer := grpc.NewServer()
 	contracts.RegisterServiceRegistryServer(grpcServer, registry.NewGRPCServer(reg))
 	contracts.RegisterCoreServer(grpcServer, core.NewGRPCServer(core.Options{
@@ -157,6 +169,7 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 		BackupMaxFiles: backupMaxFiles,
 		Logger:         logger,
 	}))
+	contracts.RegisterExtensionManagerServer(grpcServer, extmgr.NewGRPCServer(extmgr.GRPCServerOptions{Manager: extManager, Registry: reg}))
 	contracts.RegisterRendererServer(grpcServer, renderer.NewGRPCServer(htmlRenderer, featureSourceFunc(func(id string) (domain.FeatureStatus, bool, error) {
 		st, ok := reg.Status(id)
 		return st, ok, nil
@@ -178,6 +191,7 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 		Features:   client,
 		Core:       client,
 		Renderer:   client,
+		Extensions: client,
 		StaticDir:  static,
 		PublicURL:  opts.publicURL,
 		AdminToken: adminToken,
@@ -188,6 +202,7 @@ func newTestStack(t *testing.T, opts stackOptions) *testStack {
 		uploads:  uploads,
 		static:   static,
 		cache:    cacheDir,
+		layouts:  layoutPaths,
 		registry: reg,
 		client:   client,
 		conn:     conn,

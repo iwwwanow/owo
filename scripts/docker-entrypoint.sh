@@ -4,9 +4,12 @@ set -eu
 SSHD_SOURCE_CONFIG="${SSHD_SOURCE_CONFIG:-/etc/ssh/sshd_config}"
 SSHD_RUNTIME_CONFIG="${SSHD_RUNTIME_CONFIG:-/tmp/owo_sshd_config}"
 PUBLIC_DIR="${PUBLIC_DIR:-/var/www/owo/uploads}"
+OWO_ROOT="${OWO_ROOT:-/var/www/owo}"
 
 mkdir -p /root/.ssh
 chmod 700 /root/.ssh
+mkdir -p "$OWO_ROOT/uploads" "$OWO_ROOT/data" "$OWO_ROOT/keys" "$OWO_ROOT/extensions" "$OWO_ROOT/logs" "$OWO_ROOT/cache" "$OWO_ROOT/private"
+chmod 700 "$OWO_ROOT/keys" "$OWO_ROOT/private"
 
 # TODO: erro if not exist
 if [ -f /root/.ssh/authorized_keys ]; then

@@ -13,6 +13,7 @@ func printUsage(out io.Writer) {
 	fmt.Fprintln(out, "Commands:")
 	fmt.Fprintln(out, "  help       Show this help")
 	fmt.Fprintln(out, "  version    Print version")
+	fmt.Fprintln(out, "  extensions Manage extensions (see 'owo extensions --help')")
 }
 
 func run(args []string, out io.Writer) int {
@@ -27,6 +28,8 @@ func run(args []string, out io.Writer) int {
 	case "version", "-v", "--version":
 		fmt.Fprintln(out, version)
 		return 0
+	case "extensions":
+		return runExtensions(args[1:], out)
 	default:
 		fmt.Fprintf(out, "unknown command: %s\n", args[0])
 		printUsage(out)
