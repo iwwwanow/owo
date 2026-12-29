@@ -75,8 +75,8 @@ func TestGRPCServiceRegistry(t *testing.T) {
 		t.Errorf("lease_ttl = %v, want 1m", got)
 	}
 	statuses := registerResp.GetFeatures()
-	if len(statuses) != 9 {
-		t.Fatalf("register response feature count = %d, want 9", len(statuses))
+	if len(statuses) != 13 {
+		t.Fatalf("register response feature count = %d, want 13", len(statuses))
 	}
 	pages := protoStatusByID(t, statuses, domain.FeatureRendererPages)
 	if pages.GetState() != contracts.FeatureState_FEATURE_STATE_ACTIVE || pages.GetReason() != "" || pages.GetService() != domain.ServiceRenderer {
@@ -107,8 +107,8 @@ func TestGRPCServiceRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListFeatures error: %v", err)
 	}
-	if len(listResp.GetFeatures()) != 9 {
-		t.Fatalf("ListFeatures count = %d, want 9", len(listResp.GetFeatures()))
+	if len(listResp.GetFeatures()) != 13 {
+		t.Fatalf("ListFeatures count = %d, want 13", len(listResp.GetFeatures()))
 	}
 
 	_, err = client.RegisterService(ctx, &contracts.RegisterServiceRequest{

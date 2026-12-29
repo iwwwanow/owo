@@ -12,6 +12,7 @@ const (
 	ServiceRenderer = "renderer"
 	ServiceGateway  = "gateway"
 	ServiceWorker   = "worker"
+	ServiceAdmin    = "admin"
 )
 
 // Feature identifiers from the initial catalog.
@@ -24,21 +25,30 @@ const (
 	FeatureCoreSitemap = "core.sitemap"
 	FeatureCoreGit     = "core.git"
 
+	FeatureCoreExtensions    = "core.extensions"
+	FeatureCoreServerModules = "core.server-modules"
+	FeatureCoreEvents        = "core.events"
+	FeatureCoreScriptLibrary = "core.script-library"
+
 	FeatureRendererPages   = "renderer.pages"
 	FeatureRendererRobots  = "renderer.robots"
 	FeatureRendererSitemap = "renderer.sitemap"
 
-	FeatureGatewayAssets  = "gateway.assets"
-	FeatureGatewayPages   = "gateway.pages"
-	FeatureGatewayAPI     = "gateway.api"
-	FeatureGatewayFiles   = "gateway.files"
-	FeatureGatewayBackup  = "gateway.backup"
-	FeatureGatewayCache   = "gateway.cache"
-	FeatureGatewayRobots  = "gateway.robots"
-	FeatureGatewaySitemap = "gateway.sitemap"
+	FeatureGatewayAssets        = "gateway.assets"
+	FeatureGatewayPages         = "gateway.pages"
+	FeatureGatewayAPI           = "gateway.api"
+	FeatureGatewayFiles         = "gateway.files"
+	FeatureGatewayBackup        = "gateway.backup"
+	FeatureGatewayCache         = "gateway.cache"
+	FeatureGatewayRobots        = "gateway.robots"
+	FeatureGatewaySitemap       = "gateway.sitemap"
+	FeatureGatewayExtensions    = "gateway.extensions"
+	FeatureGatewayServerModules = "gateway.server-modules"
 
 	FeatureWorkerCacheCleanup = "worker.cache-cleanup"
 	FeatureWorkerGit          = "worker.git"
+
+	FeatureAdminPanel = "admin.panel"
 )
 
 // FeatureState is the runtime availability of a feature.
@@ -105,6 +115,12 @@ func feature(id string, deps ...string) Feature {
 	}
 }
 
+func reservedFeature(id string, deps ...string) Feature {
+	f := feature(id, deps...)
+	f.Enabled = false
+	return f
+}
+
 var featureCatalog = map[string][]Feature{
 	ServiceCore: {
 		feature(FeatureCoreContent),
@@ -114,6 +130,10 @@ var featureCatalog = map[string][]Feature{
 		feature(FeatureCoreBackup, FeatureCoreContent),
 		feature(FeatureCoreSitemap, FeatureCoreContent),
 		feature(FeatureCoreGit, FeatureCoreContent),
+		feature(FeatureCoreExtensions, FeatureCoreContent),
+		reservedFeature(FeatureCoreServerModules, FeatureCoreExtensions),
+		reservedFeature(FeatureCoreEvents, FeatureCoreContent),
+		reservedFeature(FeatureCoreScriptLibrary, FeatureCoreExtensions),
 	},
 	ServiceRenderer: {
 		feature(FeatureRendererPages, FeatureCorePages),
@@ -129,10 +149,15 @@ var featureCatalog = map[string][]Feature{
 		feature(FeatureGatewayCache, FeatureCoreCache),
 		feature(FeatureGatewayRobots, FeatureRendererRobots),
 		feature(FeatureGatewaySitemap, FeatureRendererSitemap),
+		feature(FeatureGatewayExtensions, FeatureCoreExtensions),
+		reservedFeature(FeatureGatewayServerModules, FeatureCoreServerModules),
 	},
 	ServiceWorker: {
 		feature(FeatureWorkerCacheCleanup, FeatureCoreCache),
 		feature(FeatureWorkerGit, FeatureCoreGit),
+	},
+	ServiceAdmin: {
+		reservedFeature(FeatureAdminPanel, FeatureCoreExtensions),
 	},
 }
 

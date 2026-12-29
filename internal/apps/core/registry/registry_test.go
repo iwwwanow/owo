@@ -68,23 +68,48 @@ func TestInitialCoreFeaturesActive(t *testing.T) {
 
 	statuses := reg.ListFeatures()
 	var ids []string
+	active := 0
 	for _, status := range statuses {
 		ids = append(ids, status.ID)
 		if status.Service != domain.ServiceCore {
 			t.Errorf("feature %q service = %q, want core", status.ID, status.Service)
 		}
+		if !status.Enabled {
+			if status.State != domain.FeatureStateInactive || status.Reason != domain.FeatureReasonDisabled {
+				t.Errorf("reserved feature %q status = %+v, want inactive disabled", status.ID, status)
+			}
+			continue
+		}
+		active++
 		if status.State != domain.FeatureStateActive || status.Reason != "" {
 			t.Errorf("feature %q status = %+v, want active without reason", status.ID, status)
 		}
-		if !status.Enabled || status.ContractVersion != domain.FeatureContractVersion {
+		if status.ContractVersion != domain.FeatureContractVersion {
 			t.Errorf("feature %q declaration = %+v", status.ID, status)
 		}
 	}
 	if !slices.IsSorted(ids) {
 		t.Errorf("status ids are not sorted: %v", ids)
 	}
-	if len(statuses) != 7 {
-		t.Fatalf("core feature count = %d, want 7", len(statuses))
+	if len(statuses) != 11 || active != 8 {
+		t.Fatalf("core feature count = %d (active %d), want 11 (active 8)", len(statuses), active)
+	}
+	for _, reserved := range []string{
+		domain.FeatureCoreServerModules, domain.FeatureCoreEvents, domain.FeatureCoreScriptLibrary,
+	} {
+		if !hasFeature(statuses, reserved) {
+			t.Errorf("reserved feature %q missing from core list", reserved)
+		}
+	}
+	if hasFeature(statuses, domain.FeatureAdminPanel) {
+		t.Error("admin.panel must not be listed before the admin service registers")
+	}
+	if hasFeature(statuses, domain.FeatureGatewayExtensions) || hasFeature(statuses, domain.FeatureGatewayServerModules) {
+		t.Error("gateway features must not be listed before gateway registers")
+	}
+	ext := findStatus(t, statuses, domain.FeatureCoreExtensions)
+	if ext.State != domain.FeatureStateActive || !ext.Enabled {
+		t.Errorf("core.extensions = %+v, want active", ext)
 	}
 
 	status, ok := reg.Status(domain.FeatureCorePages)

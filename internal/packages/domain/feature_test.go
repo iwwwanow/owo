@@ -19,6 +19,10 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 			{ID: FeatureCoreBackup, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
 			{ID: FeatureCoreSitemap, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
 			{ID: FeatureCoreGit, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
+			{ID: FeatureCoreExtensions, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
+			{ID: FeatureCoreServerModules, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: false},
+			{ID: FeatureCoreEvents, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: false},
+			{ID: FeatureCoreScriptLibrary, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: false},
 		},
 		ServiceRenderer: {
 			{ID: FeatureRendererPages, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCorePages, 1)}, Enabled: true},
@@ -34,10 +38,15 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 			{ID: FeatureGatewayCache, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreCache, 1)}, Enabled: true},
 			{ID: FeatureGatewayRobots, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureRendererRobots, 1)}, Enabled: true},
 			{ID: FeatureGatewaySitemap, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureRendererSitemap, 1)}, Enabled: true},
+			{ID: FeatureGatewayExtensions, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: true},
+			{ID: FeatureGatewayServerModules, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreServerModules, 1)}, Enabled: false},
 		},
 		ServiceWorker: {
 			{ID: FeatureWorkerCacheCleanup, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreCache, 1)}, Enabled: true},
 			{ID: FeatureWorkerGit, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreGit, 1)}, Enabled: true},
+		},
+		ServiceAdmin: {
+			{ID: FeatureAdminPanel, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: false},
 		},
 	}
 
@@ -66,7 +75,7 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 }
 
 func TestKnownFeature(t *testing.T) {
-	for _, service := range []string{ServiceCore, ServiceRenderer, ServiceGateway, ServiceWorker} {
+	for _, service := range []string{ServiceCore, ServiceRenderer, ServiceGateway, ServiceWorker, ServiceAdmin} {
 		for _, f := range Catalog(service) {
 			if !KnownFeature(f.ID) {
 				t.Errorf("KnownFeature(%q) = false, want true", f.ID)
