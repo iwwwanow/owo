@@ -53,6 +53,27 @@ func NewHTTPCatalogFetcher(timeout time.Duration, allowedHosts []string) *HTTPCa
 	return &HTTPCatalogFetcher{Timeout: timeout, AllowedHosts: append([]string{}, allowedHosts...)}
 }
 
+func catalogHostAllowed(rawHost, rawPort string, allowedHosts []string) bool {
+	host := strings.ToLower(rawHost)
+	hostPort := host
+	if rawPort != "" {
+		hostPort = host + ":" + rawPort
+	}
+	for _, allowed := range allowedHosts {
+		entry := strings.ToLower(strings.TrimSpace(allowed))
+		if strings.Contains(entry, ":") {
+			if entry == hostPort {
+				return true
+			}
+			continue
+		}
+		if entry == host && (rawPort == "" || rawPort == "443") {
+			return true
+		}
+	}
+	return false
+}
+
 func (f *HTTPCatalogFetcher) client() *http.Client {
 	timeout := f.Timeout
 	if timeout <= 0 {
@@ -68,13 +89,10 @@ func (f *HTTPCatalogFetcher) client() *http.Client {
 			if req.URL == nil || req.URL.Scheme != "https" || req.URL.User != nil {
 				return fmt.Errorf("redirect must be https without credentials")
 			}
-			host := strings.ToLower(req.URL.Hostname())
-			for _, allowed := range f.AllowedHosts {
-				if strings.ToLower(allowed) == host {
-					return nil
-				}
+			if !catalogHostAllowed(req.URL.Hostname(), req.URL.Port(), f.AllowedHosts) {
+				return fmt.Errorf("redirect host %q is not allowed", req.URL.Host)
 			}
-			return fmt.Errorf("redirect host %q is not allowed", host)
+			return nil
 		},
 	}
 }
@@ -84,13 +102,10 @@ func (f *HTTPCatalogFetcher) checkInitialURL(raw string) error {
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Hostname() == "" {
 		return fmt.Errorf("%w: invalid catalog archive URL", ext.ErrInvalidArgument)
 	}
-	host := strings.ToLower(u.Hostname())
-	for _, allowed := range f.AllowedHosts {
-		if strings.ToLower(allowed) == host {
-			return nil
-		}
+	if !catalogHostAllowed(u.Hostname(), u.Port(), f.AllowedHosts) {
+		return fmt.Errorf("%w: catalog archive host %q is not allowed", ext.ErrInvalidArgument, u.Host)
 	}
-	return fmt.Errorf("%w: catalog archive host %q is not allowed", ext.ErrInvalidArgument, host)
+	return nil
 }
 
 // Fetch downloads the archive for sourceKind/repoURL at pin.

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -190,7 +191,11 @@ func TestHTTPCatalogFetcher(t *testing.T) {
 	})
 	srv := httptest.NewTLSServer(mux)
 	defer srv.Close()
-	fetcher := NewHTTPCatalogFetcher(time.Second, []string{"127.0.0.1"})
+	parsedSrv, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fetcher := NewHTTPCatalogFetcher(time.Second, []string{parsedSrv.Host})
 	fetcher.Transport = srv.Client().Transport
 	fetcher.ResolveURL = func(repoURL, pin string) (string, error) {
 		if pin == "resolve-error" {
@@ -278,8 +283,22 @@ func TestHTTPCatalogFetcher(t *testing.T) {
 	if err := check(otherReq, nil); err == nil {
 		t.Error("foreign redirect expected error")
 	}
+	portReq, _ := http.NewRequest(http.MethodGet, "https://github.com:8443/x", nil)
+	if err := check(portReq, nil); err == nil {
+		t.Error("redirect with unexpected port expected error")
+	}
+	defaultPortReq, _ := http.NewRequest(http.MethodGet, "https://github.com:443/x", nil)
+	if err := check(defaultPortReq, nil); err != nil {
+		t.Errorf("default https port redirect err = %v", err)
+	}
 	if err := check(req, nil); err != nil {
 		t.Errorf("allowed redirect err = %v", err)
+	}
+	if !catalogHostAllowed("127.0.0.1", "1234", []string{"127.0.0.1:1234"}) {
+		t.Error("host with allowed port should match")
+	}
+	if catalogHostAllowed("127.0.0.1", "1235", []string{"127.0.0.1:1234"}) {
+		t.Error("host with different port should not match")
 	}
 }
 
