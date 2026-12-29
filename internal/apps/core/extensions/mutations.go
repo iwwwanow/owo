@@ -281,12 +281,16 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 		return ext.Status{}, fmt.Errorf("%w: catalog source supports only client extensions, got %q", ext.ErrInvalidArgument, parsedSource.Manifest.Type)
 	}
 	moduleRel := req.Path
+	rootCreated := false
 	var targetFull string
 	if parsedSource.Manifest.Type == ext.TypeServer {
 		moduleRel = req.Path + "/.meta"
 		rootFull, resolveErr := resolveNoSymlink(m.paths.Uploads, req.Path)
 		if resolveErr != nil && !errors.Is(resolveErr, os.ErrNotExist) {
 			return ext.Status{}, fmt.Errorf("stat extension target %q: %w", req.Path, resolveErr)
+		}
+		if resolveErr != nil {
+			rootCreated = true
 		}
 		if resolveErr == nil {
 			info, statErr := lstatFn(rootFull)
@@ -355,6 +359,7 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 			if removeErr := removeAllFn(targetFull); removeErr != nil {
 				keepTx = true
 			}
+			cleanupFailedInstallRoot(targetFull, rootCreated)
 			removeRevision(metaPath)
 			return ext.Status{}, fmt.Errorf("commit extension %q: %w", req.Path, err)
 		}
@@ -362,6 +367,7 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 		if removeErr := removeAllFn(targetFull); removeErr != nil {
 			keepTx = true
 		}
+		cleanupFailedInstallRoot(targetFull, rootCreated)
 		return ext.Status{}, fmt.Errorf("update revision metadata for %q: %w", req.Path, err)
 	}
 	if err := writeActiveRevisionFromMeta(m.paths.Extensions, req.Path, metaPath); err != nil {
@@ -369,11 +375,18 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 		if rollbackErr != nil {
 			keepTx = true
 		} else {
+			cleanupFailedInstallRoot(targetFull, rootCreated)
 			removeRevision(metaPath)
 		}
 		return ext.Status{}, fmt.Errorf("record active revision for %q: %w", req.Path, err)
 	}
 	return m.buildStatusLocked(req.Path), nil
+}
+
+func cleanupFailedInstallRoot(targetFull string, rootCreated bool) {
+	if rootCreated {
+		_ = removeFn(filepath.Dir(targetFull))
+	}
 }
 
 // Update replaces an existing extension active copy from a source while

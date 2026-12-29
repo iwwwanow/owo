@@ -336,6 +336,94 @@ func TestLatestRevisionFallbackBranches(t *testing.T) {
 	}
 }
 
+func TestRecoverCommittedReusedRevisionWithMissingActiveRestoresBackup(t *testing.T) {
+	m, paths := setupManager(t)
+	target := filepath.Join(paths.Uploads, "apps", "downgrade")
+	txDir := filepath.Join(paths.Uploads, layout.ServiceTmpDir, "tx-downgrade")
+	backupDir := filepath.Join(txDir, backupDirName)
+	writeFile(t, filepath.Join(backupDir, "old.txt"), "old")
+	if err := os.MkdirAll(txDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	metaPath := filepath.Join(paths.Extensions, "src", "mod", "hash.meta.json")
+	if err := os.MkdirAll(filepath.Dir(metaPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	meta := revisionMeta{Schema: revisionSchema, SourceKind: ext.SourceNative, Source: "https://github.com/iwwwanow/owo", Location: "extensions/downgrade", Pin: "v1", ModulePath: "apps/downgrade", ContentHash: "hash", Status: "committed"}
+	if err := writeMetaAtomic(metaPath, meta); err != nil {
+		t.Fatal(err)
+	}
+	stateData, _ := json.Marshal(txState{Target: "apps/downgrade", RevisionDir: filepath.Dir(metaPath), RevisionMeta: metaPath, RevisionCreated: false, TargetExisted: true})
+	if err := os.WriteFile(filepath.Join(txDir, stateFileName), stateData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.recoverTxLocked(txDir); err != nil {
+		t.Fatalf("recoverTxLocked: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(target, "old.txt")); err != nil {
+		t.Fatalf("active copy was not restored from backup: %v", err)
+	}
+	if _, err := os.Stat(backupDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("backup should be moved back to active: %v", err)
+	}
+}
+
+func TestRecoverCommittedRestoreBranches(t *testing.T) {
+	t.Run("rename error", func(t *testing.T) {
+		m, paths := setupManager(t)
+		txDir := filepath.Join(paths.Uploads, layout.ServiceTmpDir, "tx-restore-err")
+		writeFile(t, filepath.Join(txDir, backupDirName, "old.txt"), "old")
+		metaPath := filepath.Join(paths.Extensions, "src", "mod", "hash.meta.json")
+		writeFile(t, metaPath, `{"schema":1,"sourceKind":"native","source":"https://github.com/iwwwanow/owo","location":"extensions/downgrade","pin":"v1","modulePath":"apps/downgrade","contentHash":"hash","status":"committed"}`)
+		stateData, _ := json.Marshal(txState{Target: "apps/downgrade", RevisionDir: filepath.Dir(metaPath), RevisionMeta: metaPath, RevisionCreated: false, TargetExisted: true})
+		if err := os.WriteFile(filepath.Join(txDir, stateFileName), stateData, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stub(t, &renameFn, func(oldpath, newpath string) error { return os.ErrPermission })
+		if err := m.recoverTxLocked(txDir); err == nil {
+			t.Fatal("rename restore error expected")
+		}
+	})
+	t.Run("created revision removed on restore", func(t *testing.T) {
+		m, paths := setupManager(t)
+		txDir := filepath.Join(paths.Uploads, layout.ServiceTmpDir, "tx-restore-created")
+		writeFile(t, filepath.Join(txDir, backupDirName, "old.txt"), "old")
+		metaPath := filepath.Join(paths.Extensions, "src", "mod", "hash.meta.json")
+		writeFile(t, metaPath, `{"schema":1,"sourceKind":"native","source":"https://github.com/iwwwanow/owo","location":"extensions/downgrade","pin":"v1","modulePath":"apps/downgrade","contentHash":"hash","status":"committed"}`)
+		writeFile(t, filepath.Join(metaPayloadDir(metaPath), "x.txt"), "x")
+		stateData, _ := json.Marshal(txState{Target: "apps/downgrade", RevisionDir: metaPayloadDir(metaPath), RevisionMeta: metaPath, RevisionCreated: true, TargetExisted: true})
+		if err := os.WriteFile(filepath.Join(txDir, stateFileName), stateData, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.recoverTxLocked(txDir); err != nil {
+			t.Fatalf("recoverTxLocked: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(paths.Uploads, "apps", "downgrade", "old.txt")); err != nil {
+			t.Fatalf("backup not restored: %v", err)
+		}
+		if _, err := os.Stat(metaPath); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("created revision should be removed: %v", err)
+		}
+	})
+}
+
+func TestInstallServerFailureRemovesCreatedRoot(t *testing.T) {
+	m, paths := setupManager(t)
+	writeServerSource(t, paths, ".sources/serverfail", sourceServerConfig)
+	stub(t, &createTempFn, func(dir, pattern string) (*os.File, error) {
+		if pattern == ".active-*" {
+			return nil, os.ErrPermission
+		}
+		return os.CreateTemp(dir, pattern)
+	})
+	if _, err := m.Install(ext.InstallRequest{Path: "newserver", SourceKind: ext.SourceLocal, Location: ".sources/serverfail"}); err == nil || !strings.Contains(err.Error(), "record active revision") {
+		t.Fatalf("install error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.Uploads, "newserver")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("created root should be removed: %v", err)
+	}
+}
+
 func TestPrepareSnapshotRejectsRemoteServerType(t *testing.T) {
 	m, _ := setupManager(t)
 	sourceDir := t.TempDir()

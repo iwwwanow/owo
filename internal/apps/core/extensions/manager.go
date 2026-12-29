@@ -400,6 +400,15 @@ func (m *Manager) recoverTxLocked(txDir string) error {
 			return nil
 		}
 		if revCommitted {
+			if !hasActive {
+				if err := renameFn(backup, targetFull); err != nil {
+					return err
+				}
+				if state.RevisionCreated {
+					removeRevision(state.RevisionMeta)
+				}
+				return nil
+			}
 			if err := writeActiveRevisionFromMeta(m.paths.Extensions, state.Target, state.RevisionMeta); err != nil {
 				return err
 			}
