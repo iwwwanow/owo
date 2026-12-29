@@ -16,7 +16,8 @@ RUN apk add --no-cache \
 	git \
 	openssh \
 	tini \
-	&& mkdir -p /var/run/sshd \
+	&& mkdir -p /var/run/sshd /var/www/owo/uploads /var/www/owo/data /var/www/owo/keys /var/www/owo/extensions /var/www/owo/logs /var/www/owo/cache /var/www/owo/private \
+	&& chmod 700 /var/www/owo/keys /var/www/owo/private \
 	&& mkdir -p /root/.ssh \
 	&& chmod 700 /root/.ssh
 
@@ -45,10 +46,11 @@ EXPOSE 22 8080
 
 ENV PORT=8080 \
 	TZ=Europe/Moscow \
+	OWO_ROOT=/var/www/owo \
 	PUBLIC_DIR=/var/www/owo/uploads \
 	STATIC_DIR=/var/www/owo/static \
 	CACHE_DIR=/var/www/owo/cache \
-	WORKER_DB_PATH=/var/www/owo/owo.data/worker.db \
+	WORKER_DB_PATH=/var/www/owo/data/worker.db \
 	TEMPLATES_DIR=/var/www/owo/templates \
 	CORE_LISTEN_ADDR=127.0.0.1:9001 \
 	RENDERER_LISTEN_ADDR=127.0.0.1:9002 \

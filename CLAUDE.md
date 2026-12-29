@@ -41,7 +41,7 @@ docker-compose -f docker-compose.image.yml up
 ```bash
 curl -sSL https://raw.githubusercontent.com/iwwwanow/owo/master/scripts/install.sh | sh -s -- 'YOUR_SSH_PUBLIC_KEY'
 ```
-Creates `./owo/{uploads,cache,owo.data,authorized_keys,ssh_keys}` and a managed `./docker-compose.yml`; rerun or pass `update` to pull and recreate without touching data or host keys (`OWO_VERSION`/`--version` pins the image).
+Creates `./owo/{uploads,data,keys,extensions,logs,cache,private,authorized_keys,ssh_keys}` and a managed `./docker-compose.yml`; rerun or pass `update` to pull and recreate without touching data or host keys (`OWO_VERSION`/`--version` pins the image).
 
 ## Documentation
 
@@ -55,14 +55,15 @@ User documentation lives in `docs/` (VitePress, English) and is published at htt
 
 The system runs as four services plus a shared client package:
 
-- **core** (`cmd/core`, `internal/apps/core`) — platform engine and state owner: file `Store` (`internal/apps/core/content`), page model (`internal/apps/core/site`), image cache (`internal/apps/core/imagecache`), in-memory feature registry and lease/TTL (`internal/apps/core/registry`), in-memory git projections/pull queue (`internal/apps/core/gitstate`) and minimal event log (`internal/apps/core/events`), gRPC `Core` and `ServiceRegistry`; owns `PUBLIC_DIR`, `CACHE_DIR`, backup limits, `FEATURE_LEASE_TTL`, `GIT_PULL_TTL`/`GIT_PULL_BACKOFF_MIN`/`GIT_PULL_BACKOFF_MAX` and core features (`core.git`)
+- **core** (`cmd/core`, `internal/apps/core`) — platform engine and state owner: file `Store` (`internal/apps/core/content`), page model (`internal/apps/core/site`), image cache (`internal/apps/core/imagecache`), in-memory feature registry and lease/TTL (`internal/apps/core/registry`), in-memory git projections/pull queue (`internal/apps/core/gitstate`), minimal event log (`internal/apps/core/events`), extension manager/revision store (`internal/apps/core/extensions`), shared layout/manifest/key store (`internal/packages/{layout,extensions,keystore}`), gRPC `Core`, `ServiceRegistry` and `ExtensionManager`; owns `OWO_ROOT` layout groups, backup limits, `FEATURE_LEASE_TTL`, `GIT_PULL_TTL`/`GIT_PULL_BACKOFF_MIN`/`GIT_PULL_BACKOFF_MAX` and core features (`core.git`, `core.extensions`, reserved disabled `core.server-modules`/`core.events`/`core.script-library`)
 - **renderer** (`cmd/renderer`, `internal/apps/renderer`) — parses templates once from `TEMPLATES_DIR`, renders HTML/error/sitemap/robots, builds SEO (`title/description`, canonical, OG/Twitter, JSON-LD, `noindex` on errors); gRPC `Renderer`, no durable state, no filesystem reads
 - **gateway** (`cmd/gateway`, `internal/apps/gateway`) — thin HTTP facade: routing, handlers, Bearer admin auth, recovery, feature gate via core `ListFeatures` (fail-closed 404), HTTP contract and swag/OpenAPI annotations; maps gRPC/stream errors; serves `/assets` from `STATIC_DIR`; uploads via `http.ServeContent` adapter; `?static` wins over `?api`, resize symlinks rejected outside uploads; backup skips invalid/external symlinks and directory symlinks; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore/isGit/gitFailed`, page fields `title/description/cover/isGit/gitFailed`, 404 JSON); `robots.txt`/`sitemap.xml` routes; base URL from `PUBLIC_URL`/`SITE_URL` or request `Host` + `X-Forwarded-Proto`/TLS
-- **worker** (`cmd/worker`, `internal/apps/worker`) — background tasks: periodic cache cleanup through core `ClearCache` (`worker.cache-cleanup`, `CACHE_CLEANUP_INTERVAL`), and git scanner/queue (`worker.git`, requires `core.git`): initializes declared repos from ready remotes, reconciles stat snapshots `(mtime_ns, ctime_ns, size, inode, mode)` in SQLite `WORKER_DB_PATH` (`owo.data/worker.db`), uses fsnotify only as a debounced hint with full rescan on errors/overflow, claims `git pull --ff-only` commands from core (TTL/backoff/singleflight), reports `resource.changed` events with `source: "git"` and `path`; skipped with a log when its feature is inactive
+- **worker** (`cmd/worker`, `internal/apps/worker`) — background tasks: periodic cache cleanup through core `ClearCache` (`worker.cache-cleanup`, `CACHE_CLEANUP_INTERVAL`), and git scanner/queue (`worker.git`, requires `core.git`): initializes declared repos from ready remotes, reconciles stat snapshots `(mtime_ns, ctime_ns, size, inode, mode)` in SQLite `WORKER_DB_PATH` (`data/worker.db` under `OWO_ROOT`), uses fsnotify only as a debounced hint with full rescan on errors/overflow, claims `git pull --ff-only` commands from core (TTL/backoff/singleflight), reports `resource.changed` events with `source: "git"` and `path`; skipped with a log when its feature is inactive
 - **domain** (`internal/packages/domain`) — pure models and rules without I/O; **text** (`internal/packages/text`) — transliteration; **contracts** (`internal/packages/contracts`) — generated protobuf/gRPC from `proto/owo/v1`
 - **serviceclient** (`internal/packages/serviceclient`) — shared gRPC clients/converters and `Registrar` registration/heartbeat/re-registration with lease TTL from core
 - **config** (`internal/packages/config`, per-service `cmd/<service>/config.go`) — shared parsing helpers and feature flag primitives; per-service loaders `LoadCore`/`LoadGateway`/`LoadRenderer`/`LoadWorker` in `cmd/<service>`; each service reads only its variables and validates `OWO_DISABLED_FEATURES` for its own feature ids
-- **cmd/cli** — minimal `owo` CLI (`help`/`version`)
+- **cmd/cli** — `owo` CLI (`help`/`version`, `extensions list|status|install|update|enable|disable|set` gRPC client, `CORE_ADDR`, `--json`)
+- **gateway** admin extension routes — `/admin/extensions` (list), `/admin/extensions/item/{path}` (GET/PATCH), `/admin/extensions/install` and `/admin/extensions/update` (POST), Bearer `ADMIN_TOKEN`, feature `gateway.extensions` (requires `core.extensions`); OpenAPI remains Swagger 2.0 in the prelude, 3.1 moves to the server-modules iteration
 
 ### Data flow
 
@@ -104,8 +105,14 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `CORE_ADDR` | gateway, renderer, worker | `127.0.0.1:9001` | Core gRPC address |
 | `RENDERER_ADDR` | gateway | `127.0.0.1:9002` | Renderer gRPC address |
 | `CORE_LISTEN_ADDR` | core | `127.0.0.1:9001` | Core gRPC listen address |
-| `PUBLIC_DIR` | core, worker | `/var/www/owo/uploads` | Path to uploads directory |
-| `CACHE_DIR` | core | `/var/www/owo/cache` | Path to image resize cache |
+| `OWO_ROOT` | core, worker | `/var/www/owo` | Flat instance layout root (`uploads,data,keys,extensions,logs,cache,private`) |
+| `PUBLIC_DIR` | core, worker | `$OWO_ROOT/uploads` | Path to uploads directory |
+| `DATA_DIR` | core | `$OWO_ROOT/data` | Instance/module data directory |
+| `KEYS_DIR` | core | `$OWO_ROOT/keys` | Key store directory |
+| `EXTENSIONS_DIR` | core | `$OWO_ROOT/extensions` | Installed extension revisions |
+| `LOGS_DIR` | core | `$OWO_ROOT/logs` | Diagnostics logs directory |
+| `CACHE_DIR` | core | `$OWO_ROOT/cache` | Path to image resize cache |
+| `PRIVATE_DIR` | core | `$OWO_ROOT/private` | Private instance files directory |
 | `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed uploads size for `/backup` (`413` above) |
 | `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup` (`413` above) |
 | `FEATURE_LEASE_TTL` | core | `30s` | Feature registration lease TTL (clients take it from the registration response) |
@@ -114,7 +121,7 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `RENDERER_LISTEN_ADDR` | renderer | `127.0.0.1:9002` | Renderer gRPC listen address |
 | `TEMPLATES_DIR` | renderer | `/var/www/owo/templates` | Path to page templates |
 | `CACHE_CLEANUP_INTERVAL` | worker | `120h` | Interval for periodic cache cleanup via core |
-| `WORKER_DB_PATH` | worker | `/var/www/owo/owo.data/worker.db` | Worker SQLite snapshot database |
+| `WORKER_DB_PATH` | worker | `$OWO_ROOT/data/worker.db` | Worker SQLite snapshot database |
 | `SCAN_INTERVAL` | worker | `15m` | Periodic full stat walk of declared git repositories |
 | `GIT_PULL_TIMEOUT` | worker | `2m` | Timeout for one git operation/pull |
 | `GIT_WATCH_DEBOUNCE` | worker | `1s` | fsnotify dirty debounce |
@@ -122,7 +129,7 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `OWO_DISABLED_FEATURES` | all | — | Comma-separated feature ids disabled for this service; ids of other services are ignored, unknown ids fail startup |
 | `TZ` | all | `Europe/Moscow` | Timezone |
 
-The Docker entrypoint also reads `SSH_PORT` (runtime `Port` in `/tmp/owo_sshd_config`; default from `/etc/ssh/sshd_config`, `22`) and `PUBLIC_DIR` (rendered into `ForceCommand internal-sftp -d`). It starts `sshd -f /tmp/owo_sshd_config`, leaving `/etc/ssh/sshd_config` untouched; the entrypoint generates RSA host keys if missing and preserves mounted host keys. Compose and the installer use bind mounts for `./owo/uploads`, `./owo/cache`, `./owo/owo.data`, `./owo/authorized_keys` and `./owo/ssh_keys/ssh_host_rsa_key[.pub]`; dev Air mounts `./tmp/owo.data` with `WORKER_DB_PATH=/var/www/owo/owo.data/worker.db` (and `scripts/dev.sh` uses `tmp/owo.data/worker.db`).
+The Docker entrypoint also reads `SSH_PORT` (runtime `Port` in `/tmp/owo_sshd_config`; default from `/etc/ssh/sshd_config`, `22`) and `PUBLIC_DIR` (rendered into `ForceCommand internal-sftp -d`). It starts `sshd -f /tmp/owo_sshd_config`, leaving `/etc/ssh/sshd_config` untouched; the entrypoint generates RSA host keys if missing and preserves mounted host keys. Compose and the installer use bind mounts for `./owo/{uploads,data,keys,extensions,logs,cache,private}`, `./owo/authorized_keys` and `./owo/ssh_keys/ssh_host_rsa_key[.pub]`; dev Air mounts `./tmp/owo/{data,keys,extensions,logs,cache,private}` with `OWO_ROOT=/var/www/owo` and `WORKER_DB_PATH=/var/www/owo/data/worker.db` (`scripts/dev.sh` uses `OWO_ROOT=tmp/owo`, `PUBLIC_DIR=test/uploads`, `WORKER_DB_PATH=$OWO_ROOT/data/worker.db`). Legacy `./owo/owo.data` layouts are not migrated automatically; move uploads and rerun the installer.
 
 ### Deployment
 

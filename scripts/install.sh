@@ -16,9 +16,9 @@ usage() {
 Usage: install.sh [update] [--version TAG] [SSH_PUBLIC_KEY | KEY_FILE ...]
 
 Installs or updates owo in the current directory using Docker Compose.
-Creates ./owo/{uploads,cache,owo.data,authorized_keys,ssh_keys} and ./docker-compose.yml,
-pulls the image and starts the service. Running it again updates the container
-without touching uploads, authorized_keys or host keys.
+Creates ./owo/{uploads,data,keys,extensions,logs,cache,private,authorized_keys,ssh_keys}
+and ./docker-compose.yml, pulls the image and starts the service. Running it again
+updates the container without touching uploads, keys or host keys.
 
 Options:
   update                  Update an existing installation (same as a rerun)
@@ -219,8 +219,8 @@ if [ -f "$COMPOSE_FILE" ] && ! head -n 1 "$COMPOSE_FILE" | grep -qF '# Managed b
     die "$COMPOSE_FILE exists and is not managed by owo installer; run in a clean directory"
 fi
 
-mkdir -p "$OWO_DIR/uploads" "$OWO_DIR/cache" "$OWO_DIR/owo.data" "$SSH_KEYS_DIR"
-chmod 700 "$SSH_KEYS_DIR"
+mkdir -p "$OWO_DIR/uploads" "$OWO_DIR/cache" "$OWO_DIR/data" "$OWO_DIR/keys" "$OWO_DIR/extensions" "$OWO_DIR/logs" "$OWO_DIR/private" "$SSH_KEYS_DIR"
+chmod 700 "$SSH_KEYS_DIR" "$OWO_DIR/keys" "$OWO_DIR/private"
 
 if [ -f "$AUTH_KEYS" ] && { [ ! -r "$AUTH_KEYS" ] || [ ! -w "$AUTH_KEYS" ]; }; then
     die "$AUTH_KEYS is not readable/writable by the current user; run with sudo or fix its ownership"
@@ -286,8 +286,12 @@ services:
     restart: unless-stopped
     volumes:
       - ./owo/uploads:/var/www/owo/uploads
+      - ./owo/data:/var/www/owo/data
+      - ./owo/keys:/var/www/owo/keys
+      - ./owo/extensions:/var/www/owo/extensions
+      - ./owo/logs:/var/www/owo/logs
       - ./owo/cache:/var/www/owo/cache
-      - ./owo/owo.data:/var/www/owo/owo.data
+      - ./owo/private:/var/www/owo/private
       - ./owo/authorized_keys:/root/.ssh/authorized_keys
       - ./owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
       - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
@@ -297,7 +301,8 @@ services:
     environment:
       - PORT=8080
       - TZ=Europe/Moscow
-      - WORKER_DB_PATH=/var/www/owo/owo.data/worker.db
+      - OWO_ROOT=/var/www/owo
+      - WORKER_DB_PATH=/var/www/owo/data/worker.db
       - SSH_PORT=\${SSH_PORT:-22}
 EOF
 mv "$tmp_compose" "$COMPOSE_FILE"

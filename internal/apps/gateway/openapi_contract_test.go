@@ -89,6 +89,49 @@ var contractRoutes = []contractRoute{
 		method:    http.MethodGet,
 		responses: []string{"200", "405"},
 	},
+	{
+		path:      "/admin/extensions",
+		method:    http.MethodGet,
+		responses: []string{"200", "401", "404", "405", "500"},
+		secured:   true,
+	},
+	{
+		path:   "/admin/extensions/install",
+		method: http.MethodPost,
+		params: []contractParam{
+			{name: "request", in: "body", typ: ""},
+		},
+		responses: []string{"200", "400", "401", "404", "405", "409", "413", "500"},
+		secured:   true,
+	},
+	{
+		path:   "/admin/extensions/update",
+		method: http.MethodPost,
+		params: []contractParam{
+			{name: "request", in: "body", typ: ""},
+		},
+		responses: []string{"200", "400", "401", "404", "405", "413", "500"},
+		secured:   true,
+	},
+	{
+		path:   "/admin/extensions/item/{path}",
+		method: http.MethodGet,
+		params: []contractParam{
+			{name: "path", in: "path", typ: "string"},
+		},
+		responses: []string{"200", "400", "401", "404", "405", "500"},
+		secured:   true,
+	},
+	{
+		path:   "/admin/extensions/item/{path}",
+		method: http.MethodPatch,
+		params: []contractParam{
+			{name: "path", in: "path", typ: "string"},
+			{name: "request", in: "body", typ: ""},
+		},
+		responses: []string{"200", "400", "401", "404", "405", "500"},
+		secured:   true,
+	},
 }
 
 func loadContractSpec(t *testing.T) (*loads.Document, *loads.Document) {
@@ -209,25 +252,39 @@ func TestOpenAPIContractRoutesAndParameters(t *testing.T) {
 		}
 	}
 
+	expectedMethods := make(map[string]map[string]bool, len(contractRoutes))
 	for _, route := range contractRoutes {
-		item, ok := swagger.Paths.Paths[route.path]
+		if expectedMethods[route.path] == nil {
+			expectedMethods[route.path] = make(map[string]bool)
+		}
+		expectedMethods[route.path][route.method] = true
+	}
+	for path, methods := range expectedMethods {
+		item, ok := swagger.Paths.Paths[path]
 		if !ok {
-			t.Errorf("spec is missing path %q", route.path)
+			t.Errorf("spec is missing path %q", path)
 			continue
 		}
 		ops := contractOperations(item)
-		if len(ops) != 1 {
-			t.Errorf("path %q has %d operations, contract expects only %s", route.path, len(ops), route.method)
+		if len(ops) != len(methods) {
+			t.Errorf("path %q has %d operations, contract expects %d", path, len(ops), len(methods))
 		}
+		for method := range ops {
+			if !methods[method] {
+				t.Errorf("spec has unexpected %s %s", method, path)
+			}
+		}
+	}
+	for _, route := range contractRoutes {
+		item, ok := swagger.Paths.Paths[route.path]
+		if !ok {
+			continue
+		}
+		ops := contractOperations(item)
 		op := ops[route.method]
 		if op == nil {
 			t.Errorf("spec is missing %s %s", route.method, route.path)
 			continue
-		}
-		for method := range ops {
-			if method != route.method {
-				t.Errorf("spec has unexpected %s %s", method, route.path)
-			}
 		}
 
 		wantParams := append([]contractParam{}, route.params...)
@@ -301,12 +358,16 @@ func parseStatusCode(t *testing.T, status string) int {
 		return http.StatusOK
 	case "204":
 		return http.StatusNoContent
+	case "400":
+		return http.StatusBadRequest
 	case "401":
 		return http.StatusUnauthorized
 	case "404":
 		return http.StatusNotFound
 	case "405":
 		return http.StatusMethodNotAllowed
+	case "409":
+		return http.StatusConflict
 	case "413":
 		return http.StatusRequestEntityTooLarge
 	case "429":
@@ -555,4 +616,66 @@ func TestOpenAPIContractAdminRoutes(t *testing.T) {
 			t.Fatalf("POST /cache/clear with unset token status = %d, want 404", rec.Code)
 		}
 	})
+}
+
+func TestOpenAPIContractExtensionSchemas(t *testing.T) {
+	_, expanded := loadContractSpec(t)
+	for _, name := range []string{
+		"gateway.extensionStatus", "gateway.extensionParamStatus", "gateway.extensionRevision",
+		"gateway.extensionScope", "gateway.extensionInstallRequest", "gateway.extensionConfigPatch",
+	} {
+		if _, ok := expanded.Spec().Definitions[name]; !ok {
+			t.Errorf("expanded spec is missing definition %q", name)
+		}
+	}
+	installSchema, ok := expanded.Spec().Definitions["gateway.extensionInstallRequest"]
+	if !ok {
+		t.Fatal("missing install schema")
+	}
+	validateJSONAgainstSchema(t, "install request", &installSchema, []byte(`{"path":"apps/demo","sourceKind":"local","location":".sources/demo","pin":"v1"}`))
+	patchSchema, ok := expanded.Spec().Definitions["gateway.extensionConfigPatch"]
+	if !ok {
+		t.Fatal("missing patch schema")
+	}
+	validateJSONAgainstSchema(t, "config patch", &patchSchema, []byte(`{"enabled":true,"trusted":false,"allowlist":["a.com"],"params":{"p":1}}`))
+
+	stack := newTestStack(t, stackOptions{})
+	writeGatewayExtensionSource(t, stack.uploads, ".sources/demo", gatewayExtensionConfig, "-- OWO\n")
+	handler := stack.server.Handler()
+	installRec := httptest.NewRecorder()
+	handler.ServeHTTP(installRec, authedJSONRequest(http.MethodPost, "/admin/extensions/install",
+		`{"path":"apps/demo","sourceKind":"local","location":".sources/demo"}`))
+	if installRec.Code != http.StatusOK {
+		t.Fatalf("install status = %d: %s", installRec.Code, installRec.Body.String())
+	}
+	validateJSONAgainstSchema(t, "install response", responseSchema(t, expanded, "/admin/extensions/install", http.MethodPost, "200"), installRec.Body.Bytes())
+
+	listRec := httptest.NewRecorder()
+	handler.ServeHTTP(listRec, authorizedRequest(http.MethodGet, "/admin/extensions"))
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("list status = %d", listRec.Code)
+	}
+	validateJSONAgainstSchema(t, "list response", responseSchema(t, expanded, "/admin/extensions", http.MethodGet, "200"), listRec.Body.Bytes())
+
+	getRec := httptest.NewRecorder()
+	handler.ServeHTTP(getRec, authorizedRequest(http.MethodGet, "/admin/extensions/item/apps/demo"))
+	if getRec.Code != http.StatusOK {
+		t.Fatalf("get status = %d", getRec.Code)
+	}
+	validateJSONAgainstSchema(t, "get response", responseSchema(t, expanded, "/admin/extensions/item/{path}", http.MethodGet, "200"), getRec.Body.Bytes())
+
+	patchRec := httptest.NewRecorder()
+	handler.ServeHTTP(patchRec, authedJSONRequest(http.MethodPatch, "/admin/extensions/item/apps/demo", `{"trusted":true}`))
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("patch status = %d", patchRec.Code)
+	}
+	validateJSONAgainstSchema(t, "patch response", responseSchema(t, expanded, "/admin/extensions/item/{path}", http.MethodPatch, "200"), patchRec.Body.Bytes())
+
+	updateRec := httptest.NewRecorder()
+	handler.ServeHTTP(updateRec, authedJSONRequest(http.MethodPost, "/admin/extensions/update",
+		`{"path":"apps/demo","sourceKind":"local","location":".sources/demo"}`))
+	if updateRec.Code != http.StatusOK {
+		t.Fatalf("update status = %d", updateRec.Code)
+	}
+	validateJSONAgainstSchema(t, "update response", responseSchema(t, expanded, "/admin/extensions/update", http.MethodPost, "200"), updateRec.Body.Bytes())
 }

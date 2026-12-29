@@ -15,6 +15,7 @@ The image sets default environment values:
 | Variable | Image default |
 |---|---|
 | `PORT` | `8080` |
+| `OWO_ROOT` | `/var/www/owo` (flat groups `uploads,data,keys,extensions,logs,cache,private`) |
 | `PUBLIC_DIR` | `/var/www/owo/uploads` |
 | `STATIC_DIR` | `/var/www/owo/static` |
 | `CACHE_DIR` | `/var/www/owo/cache` |
@@ -23,7 +24,7 @@ The image sets default environment values:
 | `RENDERER_LISTEN_ADDR` | `127.0.0.1:9002` |
 | `CORE_ADDR` | `127.0.0.1:9001` |
 | `RENDERER_ADDR` | `127.0.0.1:9002` |
-| `WORKER_DB_PATH` | `/var/www/owo/owo.data/worker.db` |
+| `WORKER_DB_PATH` | `/var/www/owo/data/worker.db` |
 | `TZ` | `Europe/Moscow` |
 
 `OWO_DISABLED_FEATURES` disables comma-separated feature ids for one service; when a route's feature is inactive or a dependency service is unavailable, the gateway fails closed with `404`. `FEATURE_LEASE_TTL` is read only by core; clients use the TTL returned on registration.
@@ -47,7 +48,7 @@ The container exposes ports `8080` (HTTP) and `22` (SSH). Styles come from the [
 curl -sSL https://raw.githubusercontent.com/iwwwanow/owo/master/scripts/install.sh | sh -s -- 'YOUR_SSH_PUBLIC_KEY'
 ```
 
-It creates `./owo/uploads`, `./owo/cache`, `./owo/owo.data`, `./owo/authorized_keys`, `./owo/ssh_keys/ssh_host_rsa_key[.pub]` and a managed `./docker-compose.yml`, then runs `docker compose pull` and `docker compose up -d`. `./owo/owo.data` holds the worker SQLite database (`worker.db`, `WORKER_DB_PATH`). `./owo/authorized_keys` is appended with deduplication (existing keys are kept); keys are taken from positional arguments (key strings or files), `SSH_PUBLIC_KEY`/`SSH_PUBLIC_KEY_FILE`, an existing `./owo/authorized_keys`, `/root/.ssh/authorized_keys` of the host, `~/.ssh/*.pub` or a `/dev/tty` prompt. The RSA host key is generated once (4096 bits) and kept on update.
+It creates `./owo/{uploads,data,keys,extensions,logs,cache,private}`, `./owo/authorized_keys`, `./owo/ssh_keys/ssh_host_rsa_key[.pub]` and a managed `./docker-compose.yml`, then runs `docker compose pull` and `docker compose up -d`. `./owo/data` holds the worker SQLite database (`worker.db`, `WORKER_DB_PATH=/var/www/owo/data/worker.db`); `keys` and `private` are created `0700`. `./owo/authorized_keys` is appended with deduplication (existing keys are kept); keys are taken from positional arguments (key strings or files), `SSH_PUBLIC_KEY`/`SSH_PUBLIC_KEY_FILE`, an existing `./owo/authorized_keys`, `/root/.ssh/authorized_keys` of the host, `~/.ssh/*.pub` or a `/dev/tty` prompt. The RSA host key is generated once (4096 bits) and kept on update. Existing installations with the old `./owo/owo.data` layout are not migrated: move `uploads` and rerun `update` to create the flat layout; core creates `OWO_ROOT` groups with `0700` for `keys`/`private` when missing (bind-mount ownership remains that of the installer/root).
 
 Options and environment:
 
@@ -68,8 +69,12 @@ services:
     image: owo:latest
     volumes:
       - ./owo/uploads:/var/www/owo/uploads
+      - ./owo/data:/var/www/owo/data
+      - ./owo/keys:/var/www/owo/keys
+      - ./owo/extensions:/var/www/owo/extensions
+      - ./owo/logs:/var/www/owo/logs
       - ./owo/cache:/var/www/owo/cache
-      - ./owo/owo.data:/var/www/owo/owo.data
+      - ./owo/private:/var/www/owo/private
       - ./owo/authorized_keys:/root/.ssh/authorized_keys
       - ./owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
       - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
@@ -82,7 +87,7 @@ services:
       - SSH_PORT=${SSH_PORT:-22}
 ```
 
-The script `scripts/docker-compose-image.sh` starts it. The compose file uses bind mounts (`./owo/uploads`, `./owo/cache`, `./owo/owo.data`, `./owo/ssh_keys`), so `docker compose down` without `-v` keeps uploads, authorized keys and host keys. Dev Air mounts `./tmp/owo.data` instead, with `WORKER_DB_PATH=/var/www/owo/owo.data/worker.db`. Host keys are mounted from `./owo/ssh_keys/` so the SSH fingerprint stays stable across container recreation; if no host keys are mounted, the entrypoint generates them on startup.
+The script `scripts/docker-compose-image.sh` starts it. The compose file uses bind mounts (`./owo/{uploads,data,keys,extensions,logs,cache,private}`, `./owo/ssh_keys`), so `docker compose down` without `-v` keeps uploads, keys, extensions, worker DB and host keys. Dev Air mounts `./tmp/owo/{data,keys,extensions,logs,cache,private}` and sets `OWO_ROOT=/var/www/owo` and `WORKER_DB_PATH=/var/www/owo/data/worker.db`. Host keys are mounted from `./owo/ssh_keys/` so the SSH fingerprint stays stable across container recreation; if no host keys are mounted, the entrypoint generates them on startup. Migration from the legacy `./owo/owo.data` layout is manual (move uploads and rerun the installer/update).
 
 ## Admin endpoints
 
@@ -90,14 +95,30 @@ Set `ADMIN_TOKEN` to enable the admin routes. When the variable is unset, both r
 
 | Route | Method | Description |
 |---|---|---|
-| `/backup` | `GET` | Download a zip archive of all uploads. Only one backup runs at a time; a concurrent request returns `429`. Skips invalid/external symlinks and directory symlinks. The response uses `Content-Disposition: attachment; filename="owo-backup-YYYYMMDD-HHMMSS.zip"`. |
+| `/backup` | `GET` | Download a zip archive of all uploads (without `.owo.tmp`). Only one backup runs at a time; a concurrent request returns `429`. Skips invalid/external symlinks and directory symlinks. |
 | `/cache/clear` | `POST` | Clear and recreate the image resize cache; returns `204 No Content`. |
+| `/admin/extensions` | `GET` | List extensions discovered in uploads with status, params and revision |
+| `/admin/extensions/item/{path}` | `GET`, `PATCH` | Get status or patch owner config (`enabled`, `trusted`, `allowlist`, `params`; missing fields unchanged, `params.<name>: null` resets to default) |
+| `/admin/extensions/install` | `POST` | Install a local uploads-relative source (`{"path","sourceKind":"local","location","pin"}`); existing target returns `409` |
+| `/admin/extensions/update` | `POST` | Update an existing extension from a local source while preserving owner config |
 
-Both require `Authorization: Bearer <ADMIN_TOKEN>`. A missing or invalid token returns `401` with `WWW-Authenticate: Bearer`; a wrong HTTP method returns `405` with `Allow`. Exceeding `BACKUP_MAX_BYTES` or `BACKUP_MAX_FILES` returns `413`; a backup filesystem failure returns `500`.
+All admin routes require `Authorization: Bearer <ADMIN_TOKEN>`. When the token is unset they return `404`; `gateway.extensions` inactive also returns `404` (checked before method/auth). A missing or invalid token returns `401` with `WWW-Authenticate: Bearer`; a wrong HTTP method returns `405` with `Allow`. Extension routes map invalid/manifest errors to `400`, conflicts to `409`, not found to `404`, limit to `413`, internal errors to `500`; install/update/status extend the write deadline beyond the default `30s`. Exceeding `BACKUP_MAX_BYTES` or `BACKUP_MAX_FILES` returns `413`; a backup filesystem failure returns `500`.
 
 ```sh
 curl -H "Authorization: Bearer $ADMIN_TOKEN" -o backup.zip http://localhost:8080/backup
 curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/cache/clear
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/admin/extensions
+```
+
+CLI equivalents (gRPC to core, `CORE_ADDR` default `127.0.0.1:9001`):
+
+```sh
+owo extensions list [--json]
+owo extensions status <path>
+owo extensions install <path> <location> [--pin PIN]
+owo extensions update <path> <location> [--pin PIN]
+owo extensions enable|disable <path>
+owo extensions set <path> --enabled bool --trusted bool --allowlist host1,host2 --param name=value --reset-param name
 ```
 
 ## Image cache

@@ -7,6 +7,7 @@ import (
 
 	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/layout"
 )
 
 func envMap(values map[string]string) func(string) string {
@@ -22,8 +23,7 @@ func TestLoadCoreDefaults(t *testing.T) {
 	}
 	want := CoreConfig{
 		ListenAddr:       config.DefaultCoreAddr,
-		PublicDir:        DefaultPublicDir,
-		CacheDir:         DefaultCacheDir,
+		Layout:           layout.FromEnv(envMap(nil)),
 		BackupMaxBytes:   DefaultBackupMaxBytes,
 		BackupMaxFiles:   DefaultBackupMaxFiles,
 		FeatureLeaseTTL:  config.DefaultFeatureLeaseTTL,
@@ -55,8 +55,7 @@ func TestLoadCoreOverrides(t *testing.T) {
 	}
 	want := CoreConfig{
 		ListenAddr:       "0.0.0.0:9101",
-		PublicDir:        "/srv/uploads",
-		CacheDir:         "/srv/cache",
+		Layout:           layout.FromEnv(envMap(map[string]string{"PUBLIC_DIR": "/srv/uploads", "CACHE_DIR": "/srv/cache"})),
 		BackupMaxBytes:   1048576,
 		BackupMaxFiles:   42,
 		FeatureLeaseTTL:  45 * time.Second,
@@ -89,6 +88,19 @@ func TestLoadCoreValidation(t *testing.T) {
 				t.Fatalf("LoadCore(%v) expected error", tc.env)
 			}
 		})
+	}
+}
+
+func TestLoadCoreRootLayout(t *testing.T) {
+	cfg, err := LoadCore(envMap(map[string]string{"OWO_ROOT": "/srv/owo"}))
+	if err != nil {
+		t.Fatalf("LoadCore root error: %v", err)
+	}
+	if cfg.Layout.Uploads != "/srv/owo/uploads" || cfg.Layout.Cache != "/srv/owo/cache" ||
+		cfg.Layout.Data != "/srv/owo/data" || cfg.Layout.Keys != "/srv/owo/keys" ||
+		cfg.Layout.Extensions != "/srv/owo/extensions" || cfg.Layout.Logs != "/srv/owo/logs" ||
+		cfg.Layout.Private != "/srv/owo/private" {
+		t.Errorf("layout = %+v", cfg.Layout)
 	}
 }
 

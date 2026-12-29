@@ -82,7 +82,7 @@ type ParamSpec struct {
 
 // Scope configures extension scope flags.
 type Scope struct {
-	Children bool
+	Children bool `json:"children"`
 }
 
 // Manifest is the package-owned part of config.yaml.
@@ -800,6 +800,16 @@ func MarshalConfig(manifest Manifest, owner OwnerConfig) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return marshalManifestNode(manifest, &owner), nil
+}
+
+// MarshalManifest renders the package manifest without owner fields. It is
+// used for the normalized payload hash and immutable revision copies.
+func MarshalManifest(manifest Manifest) []byte {
+	return marshalManifestNode(manifest, nil)
+}
+
+func marshalManifestNode(manifest Manifest, owner *OwnerConfig) []byte {
 	root := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	addScalar := func(m *yaml.Node, key, tag, value string) {
 		valueNode := &yaml.Node{Kind: yaml.ScalarNode, Tag: tag, Value: value}
@@ -847,8 +857,10 @@ func MarshalConfig(manifest Manifest, owner OwnerConfig) ([]byte, error) {
 			if spec.Description != "" {
 				addScalar(paramNode, "description", "!!str", spec.Description)
 			}
-			if value, ok := owner.Params[name]; ok {
-				addNode(paramNode, "value", valueNode(spec.Type, value))
+			if owner != nil {
+				if value, ok := owner.Params[name]; ok {
+					addNode(paramNode, "value", valueNode(spec.Type, value))
+				}
 			}
 			addNode(paramsNode, name, paramNode)
 		}
@@ -863,6 +875,9 @@ func MarshalConfig(manifest Manifest, owner OwnerConfig) ([]byte, error) {
 		addScalar(scopeNode, "children", "!!bool", children)
 		addNode(root, "scope", scopeNode)
 	}
+	if owner == nil {
+		return encodeYAML(root)
+	}
 	addScalar(root, "enabled", "!!bool", strconv.FormatBool(owner.Enabled))
 	addScalar(root, "trusted", "!!bool", strconv.FormatBool(owner.Trusted))
 	if len(owner.HTTP.Allowlist) > 0 {
@@ -870,13 +885,17 @@ func MarshalConfig(manifest Manifest, owner OwnerConfig) ([]byte, error) {
 		addNode(httpNode, "allowlist", stringSequence(owner.HTTP.Allowlist))
 		addNode(root, "http", httpNode)
 	}
+	return encodeYAML(root)
+}
+
+func encodeYAML(root *yaml.Node) []byte {
 	doc := &yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{root}}
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	_ = enc.Encode(doc)
 	_ = enc.Close()
-	return buf.Bytes(), nil
+	return buf.Bytes()
 }
 
 func stringSequence(values []string) *yaml.Node {

@@ -36,6 +36,9 @@ func (s *Store) SetLogger(logger *slog.Logger) {
 
 func (s *Store) resolvePath(resourcePath string) (resolvedPath, bool) {
 	fullPath := filepath.Join(s.root, resourcePath)
+	if domain.IsServiceTmpPath(resourcePath) {
+		return resolvedPath{fullPath: fullPath}, false
+	}
 	if _, err := os.Lstat(fullPath); err != nil {
 		return resolvedPath{fullPath: fullPath}, false
 	}
@@ -96,7 +99,7 @@ func (s *Store) Children(resource Resource) []Resource {
 
 	var children []Resource
 	for _, entry := range entries {
-		if entry.Name() == ".git" {
+		if entry.Name() == ".git" || entry.Name() == domain.ServiceTmpDir {
 			continue
 		}
 		if resource.Path == "" && domain.IsConfigFile(entry.Name()) {

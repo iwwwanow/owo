@@ -25,27 +25,33 @@ Instance files are split into namespaced groups by owner:
 - `owo.<group>` — owo-owned system and service data;
 - `<instance>.<group>` — domain/user data of the instance (for example
   `iwwwanow.uploads`, `iwwwanow.data`), so owo-owned and domain-owned groups can
-  coexist (`owo.data` and `iwwwanow.data`).
+  coexist (`owo.data` and `iwwwanow.data` on the host; inside an instance they
+  map to flat `data/`, `uploads/`, etc.).
 
-Target layout under `<install>/`:
+Normal instances use a flat layout under `OWO_ROOT` (default `/var/www/owo`):
 
-- `<instance>.uploads/` — user content root (currently `uploads/`);
-- `<instance>.data/` — extension/module and other domain-owned data, namespaced
-  by module directory path (`<instance>.data/<module-path>/`);
-- `owo.cache/` — image resize cache (rebuildable, excluded from backup);
-- `owo.keys/` — SSH host/auth keys and instance encryption keys (exact subpaths
-  open);
-- `owo.data/` — owo/service state; worker operational DB is
-  `owo.data/worker.db`, other DB files and tables remain open;
-- `owo.extensions/` — installed extension revisions (500 MB cap);
-- `owo.logs/` — per-path diagnostics logs.
+- `uploads/` — user content root (`PUBLIC_DIR`);
+- `data/` — extension/module data, namespaced by module path
+  (`data/<module-path>/`); worker operations DB is `data/worker.db`;
+- `keys/` — instance/extension encryption keys (owned by `KeyStore`);
+- `extensions/` — installed extension revisions;
+- `logs/` — per-path diagnostics logs;
+- `cache/` — image resize cache (rebuildable, excluded from backup);
+- `private/` — private instance files (reserved group in the prelude).
 
-The current installer layout (`./owo/{uploads,cache,authorized_keys,ssh_keys}`)
-is not migrated yet; migration to the namespaced layout is open. Backup belongs
-to core and includes `owo.keys/` (without keys encrypted data cannot be
-restored); it stays a streaming archive without separate backup storage.
-Remaining backup scope, consistent SQLite copies, archive protection and
-restore remain open
+Host mapping for master mode (`~/.owo/owo.<scope>` and
+`~/.owo/<instance>.<scope>` mounted into `/var/www/owo/<scope>`) is a later
+iteration (`journal/backlog/2026-12-29_master-mode-instances-and-k3s.md`).
+
+Environment overrides for dev/tests: `OWO_ROOT`, `PUBLIC_DIR`, `DATA_DIR`,
+`KEYS_DIR`, `EXTENSIONS_DIR`, `LOGS_DIR`, `CACHE_DIR`, `PRIVATE_DIR`;
+`WORKER_DB_PATH` overrides the worker DB path. New installs create the flat
+target layout directly; old layouts are not migrated (uploads are moved
+manually, `journal/backlog/2026-12-29_install-modes-and-layout-reset.md`).
+Backup belongs to core and includes `keys/` (without keys encrypted data
+cannot be restored); it stays a streaming archive without separate backup
+storage. Remaining backup scope, consistent SQLite copies, archive protection
+and restore remain open
 (`journal/backlog/2026-12-25_backup-core-streaming-keys.md`).
 
 ## Extension kinds
@@ -64,7 +70,7 @@ restore remain open
 ## Location and naming
 
 - An extension is placed in the instance uploads (target group
-  `<instance>.uploads/`) at its directory path, for example
+  `uploads/`) at its directory path, for example
   `<instance-host>/<dir>/index.js` for a client extension or
   `<instance-host>/<dir>/index.lua` for a server module. The path defines its
   public identity.
@@ -79,18 +85,41 @@ restore remain open
 
 ## Marker and manifest
 
-- The top comment of an extension file carries the reserved marker `OWO`
-  (`// OWO` in JS-like files, `-- OWO` in Lua). Files with this marker are owo
-  extensions and are picked up by the community catalog/scanner.
-- A strict YAML sidecar manifest `config.yaml` sits next to the entry file
-  (`index.js` / `index.lua`) inside the module directory; unknown keys are
-  rejected. Version 1 fields:
-  - `name`, `description`;
-  - `type` (`client` or `server`; `prerender` reserved);
-  - `version` (extension version) and `apiVersion` (host contract version, integer `1`);
-  - `permissions`;
-  - `params` (schema and defaults);
-  - `events` (server): list of subscribed event names.
+- Entry file: `index.js` for `client`, `index.lua` for `server`. It must be a
+  regular file with no symlink component under uploads. After an optional UTF-8
+  BOM, the first line must match `^// OWO(?:[ \t].*)?\r?$` (JS) or
+  `^-- OWO(?:[ \t].*)?\r?$` (Lua); CRLF is allowed. Leading blank lines,
+  shebangs, block comments, `// OWOfoo`, `//  OWO` and invalid UTF-8 fail.
+- A strict YAML sidecar manifest `config.yaml` sits next to the entry file;
+  unknown keys, wrong types, duplicate keys, multiple documents (including a
+  trailing `---`), empty files, invalid UTF-8, anchors and merge keys (`<<`) are
+  rejected; a UTF-8 BOM is accepted. Package fields:
+  - `name` (non-empty single-line string without control characters);
+  - `description` (string);
+  - `type` (`client` or `server`; `prerender` is reserved and rejected);
+  - `version` (non-empty string without whitespace/control characters);
+  - `apiVersion` (integer `1`);
+  - `permissions` (unique identifiers `^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*$`);
+  - `events` (unique dotted names `^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$`; only for
+    `server`, empty for `client`);
+  - `params` (`name` matching `^[a-z][a-z0-9-]*$` to an object with required
+    `type` `string`/`integer`/`number`/`boolean`, optional `required` boolean
+    default `false`, `default`, `description`; `default` must match `type` and a
+    required parameter needs a default or owner value in the final config);
+  - `scope` (server only: `{children: bool}`, default `false`).
+- Owner fields live in the same `config.yaml` and are validated by type but
+  ignored when they arrive inside a downloaded package: `enabled` (bool, default
+  `true`), `trusted` (bool, default `false`), `http.allowlist` (unique explicit
+  `host` / `host:port`, no scheme/path/userinfo/wildcards; lowercase hostname or
+  IP literal, port 1..65535) and `params.<name>.value` (owner value checked
+  against `type`). Installs use owner defaults; updates preserve existing owner
+  fields and reject incompatible parameter/allowlist changes before touching
+  the active copy. Writes use `.owo.tmp` and atomic replace.
+- `GET /admin/extensions` and `GET /admin/extensions/item/{path}` return each
+  parameter's `name`, `type`, `required`, `default`, `description`, owner
+  `value` and effective value, plus revision metadata and an extension `error`
+  field; a broken extension (manifest/marker) is reported in its `error` field
+  without blocking the rest of the list.
 - Routes of server modules are not in the manifest: they are declared inline in
   Lua code (`owo.route{...}`), together with their JSON Schema subsets. The host
   registers the routes on module load, validates input/output against the
@@ -134,12 +163,20 @@ restore remain open
   runtime dependency.
 - An instance stores an installed copy pinned by version/commit/hash, so runtime
   works offline and reproducibly, and backup and git integration capture the
-  state. Installed revisions: the active copy in uploads is a copy (not a
-  symlink, in `<instance>.uploads/`), all revisions are kept for now, and a
-  temporary 500 MB cap applies to `owo.extensions/` with logging; the
-  hash/path scheme, directory sub-layout and timestamp/content-hash question
-  remain open
-  (`journal/backlog/2026-12-25_extension-versioned-install-dirs.md`).
+  state. Installed revisions live under `extensions/` using schema A:
+  `<sha256(sourceURL)>/<sha256(modulePath)>/<sha256(payload)>`, with metadata
+  (`source`, `location`, `pin`, `contentHash`, `installedAt`, `committedAt`,
+  staged/committed status) in a sibling `.meta.json`. The active copy in
+  `uploads/<path>` is a copy, not a symlink; all revisions are kept for now.
+  Staging and the previous active copy live in `uploads/.owo.tmp/` (excluded
+  from listing/content, `?static`/OpenUpload, backup, git scanner, sitemap and
+  the manager scan) and are cleaned/recovered on startup or the next operation.
+  The payload hash covers regular files with a normalized `config.yaml` whose
+  owner fields are stripped; an update with the same hash and valid owner
+  config is idempotent and creates no new revision. The 500 MiB per-instance
+  limit belongs to master mode and is not enforced in the ordinary prelude
+  iteration (`journal/backlog/2026-12-29_extension-revision-layout-and-limit.md`,
+  `journal/backlog/2026-12-29_instance-disk-quota-scope.md`).
 - Local and community extensions are untrusted by default and run in a sandbox.
   Trust is configured by the instance owner in `config.yaml` inside the module
   directory (`<dir>/config.yaml`). Trust from downloaded files/archives is
@@ -165,25 +202,66 @@ restore remain open
 - Core owns storage and backup. Extension data is stored in the domain data
   group `<instance>.data/` (for example `iwwwanow.data/`), outside public
   uploads. There is no separate extension id: the namespace mirrors the module
-  directory path (for example module `<instance>.uploads/somedir/` stores data
-  in `<instance>.data/somedir/`). Storage selected: a separate SQLite file per
-  module under `<instance>.data/<module-path>/`; the file name is open (only
-  `owo.data/worker.db` is fixed so far). Backup belongs to core (api keeps
+  directory path (for example module `uploads/somedir/` stores data
+  in `data/somedir/`). Storage selected: a separate SQLite file per
+  module under `data/<module-path>/`; the file name is open (only
+  `data/worker.db` is fixed so far). Backup belongs to core (api keeps
   only the HTTP route) and is a streaming archive without separate backup
-  storage; `owo.keys/` is included, otherwise encrypted data cannot be restored
+  storage; `keys/` is included, otherwise encrypted data cannot be restored
   (`journal/backlog/2026-12-25_backup-core-streaming-keys.md`). The current
   `/backup` endpoint still archives uploads only; exact group scope, consistent
   SQLite copies, archive protection and restore remain open. Data remains
   encrypted at rest and in backup. Encryption keys are auto-generated and live
-  in `owo.keys/`; key scope (one key per instance vs per-module key) remains
+  in `keys/`; key scope (one key per instance vs per-module key) remains
   open (`journal/backlog/2026-12-24_extension-security-and-limits.md`). The
   `.env.encrypted` idea for module/webhook secrets is open
   (`journal/backlog/2026-12-25_secrets-env-encrypted.md`). Worker operational
-  data lives in `owo.data/worker.db`: the current SQLite schema stores git
+  data lives in `data/worker.db`: the current SQLite schema stores git
   repository stat snapshots (path signature, derived parent `max_mtime_ns`,
   changed-file `sha256`) and baseline markers; other DB names and tables remain
   open (see [Services and boundaries](./services.md) for service ownership).
   (`journal/backlog/2026-12-25_worker-service-boundaries.md`).
+
+## Key store
+
+- `internal/packages/keystore` provides a minimal generic `KeyStore`:
+  `EnsureKey(keyID)` / `KeyPath(keyID)` with injectable randomness and path
+  strategy, `crypto/rand` generation of 32 bytes, atomic temp+rename writes,
+  `0600` files in `0700` directories under `keys/`, validation of relative key
+  IDs without path traversal, rejection of symlinks, existing keys with wider
+  permissions or invalid length/zero content, and no key material in errors or
+  logs. Envelope wrapping, master/child distribution and data encryption are
+  outside the prelude (`journal/backlog/2026-12-29_keys-and-secret-levels.md`).
+
+## Management contract (prelude)
+
+- gRPC `owo.v1.ExtensionManager` (core): `ListExtensions`, `GetExtension`,
+  `InstallExtension`, `UpdateExtension`, `SetExtensionConfig`; unavailable
+  `core.extensions` returns `FailedPrecondition` with `FeatureUnavailable`.
+- Gateway HTTP routes under reserved prefix `/admin/extensions` (checked before
+  `?static`/`?api`/content routes): `GET /admin/extensions`,
+  `GET|PATCH /admin/extensions/item/{path}`,
+  `POST /admin/extensions/install`, `POST /admin/extensions/update`. Auth uses
+  the same Bearer `ADMIN_TOKEN` as `/backup` and `/cache/clear`; order is
+  feature check (404), unset token (404), method check (405 with `Allow`), token
+  check (401). `{path}` segments are URL-escaped from `EscapedPath`, unescaped
+  per segment and reject `.`/`..`/empty/backslash/NUL/broken escapes/escapes
+  outside uploads. Status codes: invalid/manifest 400, not found 404, conflict
+  409, limit 413, internal 500. PATCH semantics: missing fields stay unchanged;
+  `allowlist: []` clears; `params.<name>: null` resets to the default (or drops
+  the owner value); `params: null` and `allowlist: null` are 400. Install/update
+  support local uploads-relative sources only in the prelude; native/community
+  resolvers are the script library iteration.
+- CLI `owo extensions [--json] list|status|install|update|enable|disable|set`
+  calls core gRPC (`CORE_ADDR`, default `127.0.0.1:9001`), prints human-readable
+  output or JSON and exits nonzero on errors.
+- Features: `core.extensions` and `gateway.extensions` are active in the
+  prelude; `core.server-modules`, `core.events`, `core.script-library`,
+  `gateway.server-modules` and `admin.panel` are reserved with `enabled: false`
+  and can be named in `OWO_DISABLED_FEATURES`; `admin.panel` is not published
+  in `ListFeatures` until a service `admin` registers in the admin-panel
+  iteration. OpenAPI remains Swagger 2.0 in the prelude; OpenAPI 3.1 is the
+  server-modules iteration.
 
 ## HTTP access
 
@@ -194,7 +272,7 @@ restore remain open
 
 ## Diagnostics
 
-- Per-path diagnostics logs (one `.jsonl` file per path) live in `owo.logs/` and
+- Per-path diagnostics logs (one `.jsonl` file per path) live in `logs/` and
   are proposed in `journal/backlog/2026-12-25_per-path-diagnostics-logs.md`.
 
 ## Compatibility and platform

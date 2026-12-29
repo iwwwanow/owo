@@ -410,7 +410,8 @@ docker rm "$C_C" >/dev/null
 ok "container C stopped gracefully"
 
 # Compose bind-mount persistence: docker compose down (without -v) keeps data.
-mkdir -p "$COMPOSE_DIR/owo/uploads" "$COMPOSE_DIR/owo/cache" "$COMPOSE_DIR/owo/ssh_keys"
+mkdir -p "$COMPOSE_DIR/owo/uploads" "$COMPOSE_DIR/owo/data" "$COMPOSE_DIR/owo/keys" "$COMPOSE_DIR/owo/extensions" "$COMPOSE_DIR/owo/logs" "$COMPOSE_DIR/owo/cache" "$COMPOSE_DIR/owo/private" "$COMPOSE_DIR/owo/ssh_keys"
+chmod 700 "$COMPOSE_DIR/owo/keys" "$COMPOSE_DIR/owo/private"
 cp "$WORK/client_key.pub" "$COMPOSE_DIR/owo/authorized_keys"
 chmod 600 "$COMPOSE_DIR/owo/authorized_keys"
 ssh-keygen -q -t rsa -b 4096 -N "" -f "$COMPOSE_DIR/owo/ssh_keys/ssh_host_rsa_key"
@@ -422,7 +423,12 @@ services:
     image: "$IMAGE"
     volumes:
       - ./owo/uploads:/var/www/owo/uploads
+      - ./owo/data:/var/www/owo/data
+      - ./owo/keys:/var/www/owo/keys
+      - ./owo/extensions:/var/www/owo/extensions
+      - ./owo/logs:/var/www/owo/logs
       - ./owo/cache:/var/www/owo/cache
+      - ./owo/private:/var/www/owo/private
       - ./owo/authorized_keys:/root/.ssh/authorized_keys
       - ./owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
       - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub

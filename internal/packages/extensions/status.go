@@ -4,16 +4,16 @@ import "sort"
 
 // ParamStatus is the effective state of one manifest parameter.
 type ParamStatus struct {
-	Name         string
-	Type         ParamType
-	Required     bool
-	HasDefault   bool
-	Default      any
-	Description  string
-	HasValue     bool
-	Value        any
-	HasEffective bool
-	Effective    any
+	Name         string    `json:"name"`
+	Type         ParamType `json:"type"`
+	Required     bool      `json:"required"`
+	HasDefault   bool      `json:"hasDefault"`
+	Default      any       `json:"default"`
+	Description  string    `json:"description"`
+	HasValue     bool      `json:"hasValue"`
+	Value        any       `json:"value"`
+	HasEffective bool      `json:"hasEffective"`
+	Effective    any       `json:"effective"`
 }
 
 // ParamStatuses returns parameter statuses sorted by name.

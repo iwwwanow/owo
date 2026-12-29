@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package owo.v1;
+
+option go_package = "github.com/iwwwanow/owo/internal/packages/contracts;contracts";
+
+import "google/protobuf/timestamp.proto";
+
+// ExtensionManager is the headless extension management contract owned by
+// core. Gateway exposes it over HTTP and the CLI calls it over gRPC.
+service ExtensionManager {
+  rpc ListExtensions(ListExtensionsRequest) returns (ListExtensionsResponse);
+  rpc GetExtension(GetExtensionRequest) returns (GetExtensionResponse);
+  rpc InstallExtension(InstallExtensionRequest) returns (ExtensionStatusResponse);
+  rpc UpdateExtension(UpdateExtensionRequest) returns (ExtensionStatusResponse);
+  rpc SetExtensionConfig(SetExtensionConfigRequest) returns (ExtensionStatusResponse);
+}
+
+message ListExtensionsRequest {}
+
+message ListExtensionsResponse {
+  repeated ExtensionStatus extensions = 1;
+}
+
+message GetExtensionRequest {
+  string path = 1;
+}
+
+message GetExtensionResponse {
+  ExtensionStatus extension = 1;
+}
+
+message InstallExtensionRequest {
+  string path = 1;
+  string source_kind = 2;
+  string location = 3;
+  string pin = 4;
+}
+
+message UpdateExtensionRequest {
+  string path = 1;
+  string source_kind = 2;
+  string location = 3;
+  string pin = 4;
+}
+
+message ExtensionStatusResponse {
+  ExtensionStatus extension = 1;
+}
+
+// Value is one scalar parameter value.
+message Value {
+  oneof kind {
+    string string_value = 1;
+    int64 integer_value = 2;
+    double number_value = 3;
+    bool boolean_value = 4;
+  }
+}
+
+message RevisionInfo {
+  string source_kind = 1;
+  string source = 2;
+  string location = 3;
+  string pin = 4;
+  string content_hash = 5;
+  google.protobuf.Timestamp installed_at = 6;
+  google.protobuf.Timestamp committed_at = 7;
+}
+
+message ParamStatus {
+  string name = 1;
+  string type = 2;
+  bool required = 3;
+  bool has_default = 4;
+  Value default_value = 5;
+  string description = 6;
+  bool has_value = 7;
+  Value value = 8;
+  bool has_effective = 9;
+  Value effective = 10;
+}
+
+message ExtensionStatus {
+  string path = 1;
+  string name = 2;
+  string description = 3;
+  string type = 4;
+  string version = 5;
+  int32 api_version = 6;
+  repeated string permissions = 7;
+  repeated string events = 8;
+  bool scope_children = 9;
+  bool enabled = 10;
+  bool trusted = 11;
+  repeated string http_allowlist = 12;
+  repeated ParamStatus params = 13;
+  RevisionInfo revision = 14;
+  string error = 15;
+}
+
+message AllowlistPatch {
+  repeated string entries = 1;
+}
+
+// ParamPatch sets a value when value is present, otherwise resets the owner
+// value to the manifest default.
+message ParamPatch {
+  Value value = 1;
+}
+
+message ExtensionConfigPatch {
+  optional bool enabled = 1;
+  optional bool trusted = 2;
+  AllowlistPatch allowlist = 3;
+  map<string, ParamPatch> params = 4;
+}
+
+message SetExtensionConfigRequest {
+  string path = 1;
+  ExtensionConfigPatch patch = 2;
+}

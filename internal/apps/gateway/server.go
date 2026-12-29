@@ -40,6 +40,7 @@ type Options struct {
 	Features   FeatureSource
 	Core       CoreClient
 	Renderer   RendererClient
+	Extensions ExtensionClient
 	StaticDir  string
 	PublicURL  string
 	AdminToken string
@@ -51,6 +52,7 @@ type Server struct {
 	features   FeatureSource
 	core       CoreClient
 	renderer   RendererClient
+	extensions ExtensionClient
 	staticDir  string
 	publicURL  string
 	adminToken string
@@ -66,6 +68,7 @@ func New(opts Options) *Server {
 		features:   opts.Features,
 		core:       opts.Core,
 		renderer:   opts.Renderer,
+		extensions: opts.Extensions,
 		staticDir:  opts.StaticDir,
 		publicURL:  opts.PublicURL,
 		adminToken: opts.AdminToken,
@@ -94,6 +97,10 @@ func (w *trackingResponseWriter) WriteHeader(statusCode int) {
 func (w *trackingResponseWriter) Write(p []byte) (int, error) {
 	w.wroteBody = true
 	return w.ResponseWriter.Write(p)
+}
+
+func (w *trackingResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 func (s *Server) recoveryMiddleware(next http.HandlerFunc) http.HandlerFunc {
@@ -152,6 +159,12 @@ func (s *Server) requireFeature(w http.ResponseWriter, r *http.Request, featureI
 func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 	hostName := r.Host
 	requestPath := strings.TrimPrefix(r.URL.Path, "/")
+
+	escapedPath := strings.TrimPrefix(r.URL.EscapedPath(), "/")
+	if escapedPath == "admin/extensions" || strings.HasPrefix(escapedPath, "admin/extensions/") {
+		s.handleExtensions(w, r)
+		return
+	}
 
 	switch requestPath {
 	case "robots.txt":

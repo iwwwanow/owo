@@ -15,8 +15,14 @@ Environment variables are read once at service startup. Each service reads only 
 | `CORE_ADDR` | gateway, renderer, worker | `127.0.0.1:9001` | Core gRPC address |
 | `RENDERER_ADDR` | gateway | `127.0.0.1:9002` | Renderer gRPC address |
 | `CORE_LISTEN_ADDR` | core | `127.0.0.1:9001` | Core gRPC listen address |
-| `PUBLIC_DIR` | core, worker | `/var/www/owo/uploads` | Path to the uploads directory |
-| `CACHE_DIR` | core | `/var/www/owo/cache` | Path to the image resize cache |
+| `OWO_ROOT` | core, worker | `/var/www/owo` | Flat instance layout root; groups default to `$OWO_ROOT/{uploads,data,keys,extensions,logs,cache,private}` |
+| `PUBLIC_DIR` | core, worker | `$OWO_ROOT/uploads` | Path to the uploads directory |
+| `DATA_DIR` | core | `$OWO_ROOT/data` | Instance/module data directory |
+| `KEYS_DIR` | core | `$OWO_ROOT/keys` | Key store directory (`0700` dir, `0600` key files) |
+| `EXTENSIONS_DIR` | core | `$OWO_ROOT/extensions` | Installed extension revisions |
+| `LOGS_DIR` | core | `$OWO_ROOT/logs` | Diagnostics logs directory |
+| `CACHE_DIR` | core | `$OWO_ROOT/cache` | Path to the image resize cache |
+| `PRIVATE_DIR` | core | `$OWO_ROOT/private` | Private instance files directory |
 | `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed uploads size for `/backup`; larger returns `413` |
 | `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup`; more returns `413` |
 | `FEATURE_LEASE_TTL` | core | `30s` | Feature registration lease TTL; clients take the TTL from the registration response |
@@ -26,7 +32,7 @@ Environment variables are read once at service startup. Each service reads only 
 | `GIT_PULL_TTL` | core | `5m` | TTL for a queued git pull result in core (Go duration) |
 | `GIT_PULL_BACKOFF_MIN` | core, worker | `5m` | Minimum backoff between git pull/init retries (Go duration); maximum must be at least the minimum |
 | `GIT_PULL_BACKOFF_MAX` | core, worker | `1h` | Maximum backoff between git pull/init retries (Go duration); maximum must be at least the minimum |
-| `WORKER_DB_PATH` | worker | `/var/www/owo/owo.data/worker.db` | Path to the worker SQLite database (stat snapshot) |
+| `WORKER_DB_PATH` | worker | `$OWO_ROOT/data/worker.db` | Path to the worker SQLite database (stat snapshot) |
 | `SCAN_INTERVAL` | worker | `15m` | Interval of the periodic full stat walk of declared git repositories (Go duration) |
 | `GIT_PULL_TIMEOUT` | worker | `2m` | Timeout for one `git pull` run (Go duration) |
 | `GIT_WATCH_DEBOUNCE` | worker | `1s` | Debounce for fsnotify-driven rescans (Go duration) |
@@ -34,6 +40,8 @@ Environment variables are read once at service startup. Each service reads only 
 | `TZ` | all | `Europe/Moscow` | Timezone |
 
 `PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES` and `BACKUP_MAX_FILES` must be positive integers. All git-pull/scan durations above must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
+
+`OWO_ROOT` defaults to `/var/www/owo`; per-group override variables win over the root-derived defaults (used for dev/tests). Existing installations with the legacy `owo.data`/`owo.keys` names are not migrated automatically: move uploads and recreate the layout with `scripts/install.sh update`. `scripts/dev.sh` uses `OWO_ROOT=$ROOT/tmp/owo` with `PUBLIC_DIR=test/uploads` and `WORKER_DB_PATH=$OWO_ROOT/data/worker.db`.
 
 The Docker entrypoint additionally reads `SSH_PORT` (port `sshd` listens on inside the container; default from `/etc/ssh/sshd_config`, `22`) and uses `PUBLIC_DIR` to render `ForceCommand internal-sftp -d "$PUBLIC_DIR"` into `/tmp/owo_sshd_config`. The source `/etc/ssh/sshd_config` is never modified. The installer's compose template uses `HTTP_HOST_PORT` (default `8080`) and `SSH_HOST_PORT` (default `2222`) for published ports; see [Deployment](./deployment.md).
 

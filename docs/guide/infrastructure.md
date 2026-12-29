@@ -21,7 +21,12 @@ It creates the following layout and a managed `./docker-compose.yml`:
 ```text
 owo/
 ├── uploads/              # uploads root (PUBLIC_DIR)
+├── data/                 # module/instance data, worker.db
+├── keys/                 # encryption keys (0700)
+├── extensions/           # installed extension revisions
+├── logs/                 # diagnostics logs
 ├── cache/                # image resize cache
+├── private/              # private instance files (0700)
 ├── authorized_keys       # mounted to /root/.ssh/authorized_keys
 └── ssh_keys/
     └── ssh_host_rsa_key  # 4096-bit RSA host key (+ .pub)

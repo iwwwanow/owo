@@ -399,6 +399,21 @@ func TestMarshalConfigRoundTrip(t *testing.T) {
 	if _, err := MarshalConfig(parsed.Manifest, OwnerConfig{Enabled: true, Params: map[string]any{"threshold": "bad"}}); err == nil {
 		t.Error("MarshalConfig invalid owner expected error")
 	}
+	manifestOut := MarshalManifest(parsed.Manifest)
+	if strings.Contains(string(manifestOut), "enabled:") || strings.Contains(string(manifestOut), "value:") {
+		t.Errorf("manifest-only output contains owner fields:\n%s", manifestOut)
+	}
+	clientManifestOut := MarshalManifest(client.Manifest)
+	if strings.Contains(string(clientManifestOut), "enabled:") || strings.Contains(string(clientManifestOut), "scope:") {
+		t.Errorf("client manifest-only output:\n%s", clientManifestOut)
+	}
+	manifestParsed, err := ParseConfig(clientManifestOut)
+	if err != nil {
+		t.Fatalf("manifest-only roundtrip: %v\n%s", err, clientManifestOut)
+	}
+	if !reflect.DeepEqual(manifestParsed.Manifest, client.Manifest) {
+		t.Errorf("manifest-only roundtrip manifest mismatch")
+	}
 }
 
 func TestParamStatuses(t *testing.T) {

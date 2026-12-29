@@ -20,6 +20,7 @@ import (
 	"github.com/iwwwanow/owo/internal/apps/core/site"
 	"github.com/iwwwanow/owo/internal/packages/contracts"
 	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/keystore"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -37,6 +38,7 @@ type Options struct {
 	Registry       FeatureRegistry
 	Git            *gitstate.Store
 	Events         *events.Log
+	Keys           *keystore.Store
 	BackupMaxBytes int64
 	BackupMaxFiles int64
 	Logger         *slog.Logger
@@ -51,6 +53,7 @@ type Server struct {
 	registry       FeatureRegistry
 	git            *gitstate.Store
 	events         *events.Log
+	keys           *keystore.Store
 	backupMaxBytes int64
 	backupMaxFiles int64
 	backupActive   atomic.Bool
@@ -80,6 +83,7 @@ func NewGRPCServer(opts Options) *Server {
 		registry:       opts.Registry,
 		git:            gitStore,
 		events:         eventLog,
+		keys:           opts.Keys,
 		backupMaxBytes: opts.BackupMaxBytes,
 		backupMaxFiles: opts.BackupMaxFiles,
 		logger:         opts.Logger,

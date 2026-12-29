@@ -102,6 +102,9 @@ func (s *Server) collectBackupEntries(publicDir string) ([]backupEntry, error) {
 			return err
 		}
 		if info.IsDir() {
+			if path == filepath.Join(publicDir, domain.ServiceTmpDir) {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		absPath := path

@@ -1,12 +1,14 @@
 package main
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/domain"
+	"github.com/iwwwanow/owo/internal/packages/layout"
 )
 
 func envMap(values map[string]string) func(string) string {
@@ -23,8 +25,8 @@ func TestLoadWorkerDefaults(t *testing.T) {
 	want := WorkerConfig{
 		CoreAddr:             config.DefaultCoreAddr,
 		CacheCleanupInterval: DefaultCacheCleanupInterval,
-		PublicDir:            DefaultPublicDir,
-		WorkerDBPath:         DefaultWorkerDBPath,
+		PublicDir:            layout.FromEnv(envMap(nil)).Uploads,
+		WorkerDBPath:         filepath.Join(layout.FromEnv(envMap(nil)).Data, "worker.db"),
 		ScanInterval:         DefaultScanInterval,
 		GitPullTimeout:       DefaultGitPullTimeout,
 		GitWatchDebounce:     DefaultGitWatchDebounce,
@@ -70,6 +72,25 @@ func TestLoadWorkerOverrides(t *testing.T) {
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("LoadWorker overrides = %+v, want %+v", cfg, want)
+	}
+}
+
+func TestLoadWorkerRootLayout(t *testing.T) {
+	cfg, err := LoadWorker(envMap(map[string]string{"OWO_ROOT": "/srv/owo"}))
+	if err != nil {
+		t.Fatalf("LoadWorker root error: %v", err)
+	}
+	if cfg.PublicDir != "/srv/owo/uploads" || cfg.WorkerDBPath != "/srv/owo/data/worker.db" {
+		t.Errorf("worker layout paths = %q, %q", cfg.PublicDir, cfg.WorkerDBPath)
+	}
+	cfg, err = LoadWorker(envMap(map[string]string{
+		"OWO_ROOT": "/srv/owo", "PUBLIC_DIR": "/custom/uploads", "WORKER_DB_PATH": "/custom/db.sqlite",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PublicDir != "/custom/uploads" || cfg.WorkerDBPath != "/custom/db.sqlite" {
+		t.Errorf("worker overrides = %q, %q", cfg.PublicDir, cfg.WorkerDBPath)
 	}
 }
 
