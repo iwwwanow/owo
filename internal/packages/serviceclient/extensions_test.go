@@ -22,6 +22,7 @@ type extensionTestServer struct {
 	install func(context.Context, *contracts.InstallExtensionRequest) (*contracts.ExtensionStatusResponse, error)
 	update  func(context.Context, *contracts.UpdateExtensionRequest) (*contracts.ExtensionStatusResponse, error)
 	set     func(context.Context, *contracts.SetExtensionConfigRequest) (*contracts.ExtensionStatusResponse, error)
+	catalog func(context.Context, *contracts.ListCatalogExtensionsRequest) (*contracts.ListCatalogExtensionsResponse, error)
 }
 
 func (s *extensionTestServer) ListExtensions(ctx context.Context, req *contracts.ListExtensionsRequest) (*contracts.ListExtensionsResponse, error) {
@@ -51,6 +52,12 @@ func (s *extensionTestServer) UpdateExtension(ctx context.Context, req *contract
 func (s *extensionTestServer) SetExtensionConfig(ctx context.Context, req *contracts.SetExtensionConfigRequest) (*contracts.ExtensionStatusResponse, error) {
 	if s.set != nil {
 		return s.set(ctx, req)
+	}
+	return nil, status.Error(codes.Unimplemented, "test")
+}
+func (s *extensionTestServer) ListCatalogExtensions(ctx context.Context, req *contracts.ListCatalogExtensionsRequest) (*contracts.ListCatalogExtensionsResponse, error) {
+	if s.catalog != nil {
+		return s.catalog(ctx, req)
 	}
 	return nil, status.Error(codes.Unimplemented, "test")
 }
@@ -198,6 +205,14 @@ func TestClientExtensionMethods(t *testing.T) {
 			}
 			return &contracts.ExtensionStatusResponse{Extension: statusProto}, nil
 		},
+		catalog: func(_ context.Context, req *contracts.ListCatalogExtensionsRequest) (*contracts.ListCatalogExtensionsResponse, error) {
+			if req.GetSourceKind() != "native" || req.GetPin() != "v1" {
+				t.Errorf("catalog request = %+v", req)
+			}
+			return &contracts.ListCatalogExtensionsResponse{Entries: []*contracts.CatalogEntry{{
+				Path: "demo", Name: "demo", Description: "desc", Type: "client", Version: "1.0.0", ApiVersion: 1, Error: "",
+			}}}, nil
+		},
 	}
 	client := startExtensionClient(t, server)
 	list, err := client.ListExtensions(ctx)
@@ -217,6 +232,11 @@ func TestClientExtensionMethods(t *testing.T) {
 	disabled := false
 	if _, err := client.SetExtensionConfig(ctx, "apps/demo", ext.ConfigPatch{Enabled: &disabled}); err != nil {
 		t.Fatalf("SetExtensionConfig: %v", err)
+	}
+	catalogEntries, err := client.ListCatalogExtensions(ctx, "native", "v1")
+	if err != nil || len(catalogEntries) != 1 || catalogEntries[0].Path != "demo" ||
+		catalogEntries[0].Type != ext.TypeClient || catalogEntries[0].APIVersion != 1 {
+		t.Fatalf("ListCatalogExtensions = %+v, %v", catalogEntries, err)
 	}
 
 	// Error paths from each method.
@@ -239,6 +259,9 @@ func TestClientExtensionMethods(t *testing.T) {
 		set: func(context.Context, *contracts.SetExtensionConfigRequest) (*contracts.ExtensionStatusResponse, error) {
 			return nil, status.Error(codes.Internal, "fail")
 		},
+		catalog: func(context.Context, *contracts.ListCatalogExtensionsRequest) (*contracts.ListCatalogExtensionsResponse, error) {
+			return nil, status.Error(codes.Internal, "fail")
+		},
 	}
 	failing := startExtensionClient(t, fail)
 	if _, err := failing.ListExtensions(ctx); err == nil {
@@ -255,5 +278,8 @@ func TestClientExtensionMethods(t *testing.T) {
 	}
 	if _, err := failing.SetExtensionConfig(ctx, "x", ext.ConfigPatch{}); err == nil {
 		t.Error("SetExtensionConfig error expected")
+	}
+	if _, err := failing.ListCatalogExtensions(ctx, "native", "v1"); err == nil {
+		t.Error("ListCatalogExtensions error expected")
 	}
 }

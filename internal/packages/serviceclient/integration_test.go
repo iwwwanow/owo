@@ -204,7 +204,7 @@ func TestCoreRendererGRPCIntegration(t *testing.T) {
 	}
 	foundPlain := false
 	for _, f := range zr.File {
-		if f.Name == "plain.txt" {
+		if f.Name == "uploads/plain.txt" {
 			foundPlain = true
 		}
 	}

@@ -91,20 +91,20 @@ func TestInitialCoreFeaturesActive(t *testing.T) {
 	if !slices.IsSorted(ids) {
 		t.Errorf("status ids are not sorted: %v", ids)
 	}
-	if len(statuses) != 11 || active != 8 {
-		t.Fatalf("core feature count = %d (active %d), want 11 (active 8)", len(statuses), active)
+	if len(statuses) != 11 || active != 11 {
+		t.Fatalf("core feature count = %d (active %d), want 11 (active 11)", len(statuses), active)
 	}
-	for _, reserved := range []string{
+	for _, activeFeature := range []string{
 		domain.FeatureCoreServerModules, domain.FeatureCoreEvents, domain.FeatureCoreScriptLibrary,
 	} {
-		if !hasFeature(statuses, reserved) {
-			t.Errorf("reserved feature %q missing from core list", reserved)
+		if status := findStatus(t, statuses, activeFeature); !status.Enabled || status.State != domain.FeatureStateActive {
+			t.Errorf("active feature %q status = %+v", activeFeature, status)
 		}
 	}
 	if hasFeature(statuses, domain.FeatureAdminPanel) {
 		t.Error("admin.panel must not be listed before the admin service registers")
 	}
-	if hasFeature(statuses, domain.FeatureGatewayExtensions) || hasFeature(statuses, domain.FeatureGatewayServerModules) {
+	if hasFeature(statuses, domain.FeatureGatewayExtensions) || hasFeature(statuses, domain.FeatureGatewayScriptLibrary) || hasFeature(statuses, domain.FeatureGatewayServerModules) {
 		t.Error("gateway features must not be listed before gateway registers")
 	}
 	ext := findStatus(t, statuses, domain.FeatureCoreExtensions)
@@ -667,9 +667,9 @@ func TestAdminPanelReservedUntilAdminRegisters(t *testing.T) {
 	if status.State != domain.FeatureStateInactive || status.Enabled || status.Reason != domain.FeatureReasonDisabled {
 		t.Errorf("admin.panel = %+v, want reserved disabled", status)
 	}
-	// Registering admin does not activate reserved core server modules.
+	// Registering admin does not change core server modules activation.
 	got := findStatus(t, statuses, domain.FeatureCoreServerModules)
-	if got.State != domain.FeatureStateInactive || got.Enabled {
-		t.Errorf("core.server-modules = %+v, want reserved disabled", got)
+	if got.State != domain.FeatureStateActive || !got.Enabled {
+		t.Errorf("core.server-modules = %+v, want active", got)
 	}
 }

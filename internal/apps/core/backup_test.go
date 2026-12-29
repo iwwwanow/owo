@@ -92,16 +92,16 @@ func TestBackup(t *testing.T) {
 		}
 		files[f.Name] = string(content)
 	}
-	if files["plain.txt"] != "plain" || files["page/child.txt"] != "child" || files["alias.txt"] != "target" {
+	if files["uploads/plain.txt"] != "plain" || files["uploads/page/child.txt"] != "child" || files["uploads/alias.txt"] != "target" {
 		t.Errorf("backup files = %+v", files)
 	}
-	for _, name := range []string{"external-backup.txt", "broken-backup.txt", "loop-backup"} {
+	for _, name := range []string{"uploads/external-backup.txt", "uploads/broken-backup.txt", "uploads/loop-backup"} {
 		if _, ok := files[name]; ok {
 			t.Errorf("backup should skip %s", name)
 		}
 	}
 	for name := range files {
-		if strings.HasPrefix(name, "loop-backup/") {
+		if strings.HasPrefix(name, "uploads/loop-backup/") {
 			t.Errorf("backup recursed into directory symlink: %s", name)
 		}
 	}
@@ -195,8 +195,8 @@ func TestBackupErrors(t *testing.T) {
 
 	t.Run("data send error", func(t *testing.T) {
 		stream := &fakeBackupStream{failAt: 2}
-		if err := srv.Backup(&contracts.BackupRequest{}, stream); err != nil {
-			t.Fatalf("Backup after metadata with send error = %v, want nil", err)
+		if err := srv.Backup(&contracts.BackupRequest{}, stream); err == nil {
+			t.Fatal("Backup after metadata with send error = nil, want error")
 		}
 		if srv.backupActive.Load() {
 			t.Error("backup flag not released after data error")
@@ -208,11 +208,11 @@ func TestBackupErrors(t *testing.T) {
 		openBackupFile = func(string) (*os.File, error) { return nil, errors.New("open failed") }
 		defer func() { openBackupFile = oldOpen }()
 		stream := &fakeBackupStream{}
-		if err := srv.Backup(&contracts.BackupRequest{}, stream); err != nil {
-			t.Fatalf("Backup with open error = %v, want nil", err)
+		if err := srv.Backup(&contracts.BackupRequest{}, stream); err == nil {
+			t.Fatal("Backup with open error = nil, want error")
 		}
 		if _, data := backupResult(t, stream); len(data) == 0 {
-			t.Error("backup archive should contain metadata/closing bytes")
+			t.Error("backup archive should contain metadata bytes")
 		}
 		if srv.backupActive.Load() {
 			t.Error("backup flag not released after open error")
@@ -267,20 +267,20 @@ func TestBackupSkipsServiceTmp(t *testing.T) {
 	srv, uploads, _ := setupCore(t)
 	writeTestFile(t, filepath.Join(uploads, ".owo.tmp", "secret.txt"), "secret")
 	writeTestFile(t, filepath.Join(uploads, "visible.txt"), "visible")
-	entries, err := srv.collectBackupEntries(uploads)
+	entries, err := srv.collectBackupGroup("uploads", t.TempDir())
 	if err != nil {
-		t.Fatalf("collectBackupEntries: %v", err)
+		t.Fatalf("collectBackupGroup: %v", err)
 	}
 	visible := false
 	for _, entry := range entries {
-		if strings.HasPrefix(filepath.ToSlash(entry.relPath), ".owo.tmp") {
+		if strings.HasPrefix(filepath.ToSlash(entry.relPath), "uploads/.owo.tmp") {
 			t.Errorf("backup included service tmp entry: %+v", entry)
 		}
-		if entry.relPath == "visible.txt" {
+		if entry.relPath == "uploads/visible.txt" {
 			visible = true
 		}
 	}
 	if !visible {
-		t.Error("backup entries missing visible.txt")
+		t.Error("backup entries missing uploads/visible.txt")
 	}
 }

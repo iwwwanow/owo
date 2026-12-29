@@ -377,7 +377,7 @@ func TestUpdateErrorSeams(t *testing.T) {
 	})
 	t.Run("config read error", func(t *testing.T) {
 		m, paths := installedManager(t)
-		cfg := filepath.Join(paths.Uploads, "apps", "demo", domain.ConfigFileYAML)
+		cfg := filepath.Join(paths.Uploads, "apps", "demo", ".meta", domain.ConfigFileYAML)
 		if err := os.Remove(cfg); err != nil {
 			t.Fatal(err)
 		}
@@ -390,7 +390,7 @@ func TestUpdateErrorSeams(t *testing.T) {
 	})
 	t.Run("parse existing config error", func(t *testing.T) {
 		m, paths := installedManager(t)
-		writeFile(t, filepath.Join(paths.Uploads, "apps", "demo", domain.ConfigFileYAML), "bad: true\n")
+		writeFile(t, filepath.Join(paths.Uploads, "apps", "demo", ".meta", domain.ConfigFileYAML), "bad: true\n")
 		if _, err := m.Update(ext.InstallRequest{Path: "apps/demo", SourceKind: "local", Location: ".sources/good"}); !errors.Is(err, ext.ErrInvalidArgument) {
 			t.Fatalf("error = %v", err)
 		}
@@ -477,7 +477,7 @@ func TestUpdateErrorSeams(t *testing.T) {
 		if _, err := m.Update(ext.InstallRequest{Path: "apps/demo", SourceKind: "local", Location: ".sources/good"}); err == nil || !strings.Contains(err.Error(), "activate extension") {
 			t.Fatalf("error = %v", err)
 		}
-		if _, err := os.Stat(filepath.Join(paths.Uploads, "apps", "demo", domain.ConfigFileYAML)); err != nil {
+		if _, err := os.Stat(filepath.Join(paths.Uploads, "apps", "demo", ".meta", domain.ConfigFileYAML)); err != nil {
 			t.Fatalf("active not restored: %v", err)
 		}
 	})
@@ -509,7 +509,7 @@ func TestUpdateErrorSeams(t *testing.T) {
 			t.Fatalf("error = %v", err)
 		}
 		stub(t, &renameFn, os.Rename)
-		if _, err := os.Stat(filepath.Join(paths.Uploads, "apps", "demo", domain.ConfigFileYAML)); err != nil {
+		if _, err := os.Stat(filepath.Join(paths.Uploads, "apps", "demo", ".meta", domain.ConfigFileYAML)); err != nil {
 			t.Fatalf("old active not restored: %v", err)
 		}
 	})
@@ -590,7 +590,7 @@ func TestSetConfigErrorSeams(t *testing.T) {
 	})
 	t.Run("config read error", func(t *testing.T) {
 		m, paths := installedManager(t)
-		cfg := filepath.Join(paths.Uploads, "apps", "demo", domain.ConfigFileYAML)
+		cfg := filepath.Join(paths.Uploads, "apps", "demo", ".meta", domain.ConfigFileYAML)
 		if err := os.Remove(cfg); err != nil {
 			t.Fatal(err)
 		}
@@ -603,7 +603,7 @@ func TestSetConfigErrorSeams(t *testing.T) {
 	})
 	t.Run("validate owner error", func(t *testing.T) {
 		m, paths := setupManager(t)
-		dir := filepath.Join(paths.Uploads, "apps", "need")
+		dir := filepath.Join(paths.Uploads, "apps", "need", ".meta")
 		writeFile(t, filepath.Join(dir, domain.ConfigFileYAML), `name: need
 type: server
 version: "1"

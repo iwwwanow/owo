@@ -13,6 +13,24 @@ var (
 	ErrLimitExceeded   = errors.New("limit exceeded")
 )
 
+// Extension source kinds supported by the manager.
+const (
+	SourceLocal     = "local"
+	SourceNative    = "native"
+	SourceCommunity = "community"
+)
+
+// CatalogEntry is one extension entry discovered in a remote catalog.
+type CatalogEntry struct {
+	Path        string       `json:"path"`
+	Name        string       `json:"name"`
+	Description string       `json:"description"`
+	Type        ManifestType `json:"type"`
+	Version     string       `json:"version"`
+	APIVersion  int          `json:"apiVersion"`
+	Error       string       `json:"error"`
+}
+
 // InstallRequest describes installing or updating an extension from a source.
 type InstallRequest struct {
 	Path       string

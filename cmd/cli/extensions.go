@@ -20,6 +20,7 @@ type extensionClient interface {
 	InstallExtension(ctx context.Context, req ext.InstallRequest) (ext.Status, error)
 	UpdateExtension(ctx context.Context, req ext.InstallRequest) (ext.Status, error)
 	SetExtensionConfig(ctx context.Context, path string, patch ext.ConfigPatch) (ext.Status, error)
+	ListCatalogExtensions(ctx context.Context, sourceKind, pin string) ([]ext.CatalogEntry, error)
 }
 
 var (
@@ -42,8 +43,12 @@ func printExtensionsUsage(out io.Writer) {
 	fmt.Fprintln(out, "Commands:")
 	fmt.Fprintln(out, "  list                                   List extensions")
 	fmt.Fprintln(out, "  status <path>                          Show extension status")
-	fmt.Fprintln(out, "  install <path> <location> [--pin PIN]  Install local extension")
-	fmt.Fprintln(out, "  update <path> <location> [--pin PIN]   Update local extension")
+	fmt.Fprintln(out, "  install <path> <location> [--source local|native|community] [--pin PIN]")
+	fmt.Fprintln(out, "                                         Install local or catalog extension")
+	fmt.Fprintln(out, "  update <path> <location> [--source local|native|community] [--pin PIN]")
+	fmt.Fprintln(out, "                                         Update local or catalog extension")
+	fmt.Fprintln(out, "  catalog --source native|community --pin PIN")
+	fmt.Fprintln(out, "                                         List available catalog extensions")
 	fmt.Fprintln(out, "  enable <path>                          Enable extension")
 	fmt.Fprintln(out, "  disable <path>                         Disable extension")
 	fmt.Fprintln(out, "  set <path> [--enabled BOOL] [--trusted BOOL] [--allowlist LIST]")
@@ -53,7 +58,7 @@ func printExtensionsUsage(out io.Writer) {
 }
 
 var valueFlags = map[string]bool{
-	"--pin": true, "--enabled": true, "--trusted": true, "--allowlist": true,
+	"--pin": true, "--source": true, "--enabled": true, "--trusted": true, "--allowlist": true,
 	"--param": true, "--reset-param": true,
 }
 
@@ -163,6 +168,8 @@ func runExtensions(raw []string, out io.Writer) int {
 		return runExtensionsInstall(args[1:], out, jsonOut, false)
 	case "update":
 		return runExtensionsInstall(args[1:], out, jsonOut, true)
+	case "catalog":
+		return runExtensionsCatalog(args[1:], out, jsonOut)
 	case "enable":
 		return runExtensionsToggle(args[1:], out, jsonOut, true)
 	case "disable":
@@ -219,13 +226,13 @@ func runExtensionsStatus(args []string, out io.Writer, jsonOut bool) int {
 }
 
 func runExtensionsInstall(args []string, out io.Writer, jsonOut bool, update bool) int {
-	path, location, pin, err := parseInstallArgs(args)
+	path, location, source, pin, err := parseInstallArgs(args)
 	if err != nil {
 		return writeExtensionsUsageError(out, err.Error())
 	}
 	var status ext.Status
 	callErr := withExtensionClient(func(client extensionClient) error {
-		req := ext.InstallRequest{Path: path, SourceKind: "local", Location: location, Pin: pin}
+		req := ext.InstallRequest{Path: path, SourceKind: source, Location: location, Pin: pin}
 		var err error
 		if update {
 			status, err = client.UpdateExtension(cliContext(), req)
@@ -240,27 +247,103 @@ func runExtensionsInstall(args []string, out io.Writer, jsonOut bool, update boo
 	return outputStatus(out, status, jsonOut, false)
 }
 
-func parseInstallArgs(args []string) (path, location, pin string, err error) {
+func parseInstallArgs(args []string) (path, location, source, pin string, err error) {
+	source = ext.SourceLocal
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		token := args[i]
 		switch {
 		case token == "--pin":
 			if i+1 >= len(args) {
-				return "", "", "", fmt.Errorf("missing value for --pin")
+				return "", "", "", "", fmt.Errorf("missing value for --pin")
 			}
 			i++
 			pin = args[i]
+		case token == "--source":
+			if i+1 >= len(args) {
+				return "", "", "", "", fmt.Errorf("missing value for --source")
+			}
+			i++
+			source = args[i]
+			if source != ext.SourceLocal && source != ext.SourceNative && source != ext.SourceCommunity {
+				return "", "", "", "", fmt.Errorf("invalid source %q", source)
+			}
 		case strings.HasPrefix(token, "--"):
-			return "", "", "", fmt.Errorf("unknown option %s", token)
+			return "", "", "", "", fmt.Errorf("unknown option %s", token)
 		default:
 			positional = append(positional, token)
 		}
 	}
 	if len(positional) != 2 {
-		return "", "", "", fmt.Errorf("expected <path> <location>")
+		return "", "", "", "", fmt.Errorf("expected <path> <location>")
 	}
-	return positional[0], positional[1], pin, nil
+	return positional[0], positional[1], source, pin, nil
+}
+
+func parseCatalogArgs(args []string) (source, pin string, err error) {
+	for i := 0; i < len(args); i++ {
+		token := args[i]
+		switch token {
+		case "--source":
+			if i+1 >= len(args) {
+				return "", "", fmt.Errorf("missing value for --source")
+			}
+			i++
+			source = args[i]
+		case "--pin":
+			if i+1 >= len(args) {
+				return "", "", fmt.Errorf("missing value for --pin")
+			}
+			i++
+			pin = args[i]
+		default:
+			return "", "", fmt.Errorf("unknown option %s", token)
+		}
+	}
+	if source != ext.SourceNative && source != ext.SourceCommunity {
+		return "", "", fmt.Errorf("catalog requires --source native|community")
+	}
+	if pin == "" {
+		return "", "", fmt.Errorf("catalog requires --pin")
+	}
+	return source, pin, nil
+}
+
+func writeCatalogHuman(out io.Writer, entries []ext.CatalogEntry) {
+	for _, entry := range entries {
+		if entry.Error != "" {
+			fmt.Fprintf(out, "%s\t%s\t%s\terror=%s\n", entry.Path, entry.Name, entry.Version, entry.Error)
+			continue
+		}
+		fmt.Fprintf(out, "%s\t%s\t%s\ttype=%s\tapiVersion=%d\n", entry.Path, entry.Name, entry.Version, entry.Type, entry.APIVersion)
+	}
+}
+
+func runExtensionsCatalog(args []string, out io.Writer, jsonOut bool) int {
+	source, pin, err := parseCatalogArgs(args)
+	if err != nil {
+		return writeExtensionsUsageError(out, err.Error())
+	}
+	var entries []ext.CatalogEntry
+	callErr := withExtensionClient(func(client extensionClient) error {
+		var err error
+		entries, err = client.ListCatalogExtensions(cliContext(), source, pin)
+		return err
+	})
+	if callErr != nil {
+		return writeCommandError(out, callErr)
+	}
+	if jsonOut {
+		if entries == nil {
+			entries = []ext.CatalogEntry{}
+		}
+		if err := writeJSONStatus(out, entries); err != nil {
+			return writeCommandError(out, err)
+		}
+		return 0
+	}
+	writeCatalogHuman(out, entries)
+	return 0
 }
 
 func runExtensionsToggle(args []string, out io.Writer, jsonOut bool, enabled bool) int {

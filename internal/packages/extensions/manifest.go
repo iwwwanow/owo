@@ -121,7 +121,7 @@ type ParsedConfig struct {
 var (
 	identPattern    = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*$`)
 	eventPattern    = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$`)
-	paramNameRegex  = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	paramNameRegex  = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 	hostnamePattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`)
 )
 

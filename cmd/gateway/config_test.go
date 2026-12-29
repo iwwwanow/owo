@@ -20,11 +20,12 @@ func TestLoadGatewayDefaults(t *testing.T) {
 		t.Fatalf("LoadGateway defaults error: %v", err)
 	}
 	want := GatewayConfig{
-		Port:             DefaultPort,
-		StaticDir:        DefaultStaticDir,
-		CoreAddr:         config.DefaultCoreAddr,
-		RendererAddr:     config.DefaultRendererAddr,
-		DisabledFeatures: map[string]bool{},
+		Port:                  DefaultPort,
+		StaticDir:             DefaultStaticDir,
+		CoreAddr:              config.DefaultCoreAddr,
+		RendererAddr:          config.DefaultRendererAddr,
+		ModuleMaxRequestBytes: DefaultModuleMaxRequestBytes,
+		DisabledFeatures:      map[string]bool{},
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("LoadGateway defaults = %+v, want %+v", cfg, want)
@@ -33,25 +34,27 @@ func TestLoadGatewayDefaults(t *testing.T) {
 
 func TestLoadGatewayOverrides(t *testing.T) {
 	cfg, err := LoadGateway(envMap(map[string]string{
-		"PORT":                  "8080",
-		"STATIC_DIR":            "/srv/static",
-		"PUBLIC_URL":            "https://iwwwanow.ru",
-		"ADMIN_TOKEN":           "secret-token",
-		"CORE_ADDR":             "127.0.0.1:9101",
-		"RENDERER_ADDR":         "127.0.0.1:9102",
-		"OWO_DISABLED_FEATURES": "gateway.assets,core.pages",
+		"PORT":                     "8080",
+		"STATIC_DIR":               "/srv/static",
+		"PUBLIC_URL":               "https://iwwwanow.ru",
+		"ADMIN_TOKEN":              "secret-token",
+		"CORE_ADDR":                "127.0.0.1:9101",
+		"RENDERER_ADDR":            "127.0.0.1:9102",
+		"MODULE_MAX_REQUEST_BYTES": "2048",
+		"OWO_DISABLED_FEATURES":    "gateway.assets,core.pages",
 	}))
 	if err != nil {
 		t.Fatalf("LoadGateway overrides error: %v", err)
 	}
 	want := GatewayConfig{
-		Port:             8080,
-		StaticDir:        "/srv/static",
-		PublicURL:        "https://iwwwanow.ru",
-		AdminToken:       "secret-token",
-		CoreAddr:         "127.0.0.1:9101",
-		RendererAddr:     "127.0.0.1:9102",
-		DisabledFeatures: map[string]bool{domain.FeatureGatewayAssets: true},
+		Port:                  8080,
+		StaticDir:             "/srv/static",
+		PublicURL:             "https://iwwwanow.ru",
+		AdminToken:            "secret-token",
+		CoreAddr:              "127.0.0.1:9101",
+		RendererAddr:          "127.0.0.1:9102",
+		ModuleMaxRequestBytes: 2048,
+		DisabledFeatures:      map[string]bool{domain.FeatureGatewayAssets: true},
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("LoadGateway overrides = %+v, want %+v", cfg, want)
@@ -102,6 +105,9 @@ func TestLoadGatewayValidation(t *testing.T) {
 	}
 	if _, err := LoadGateway(envMap(map[string]string{"OWO_DISABLED_FEATURES": "gateway.missing"})); err == nil {
 		t.Fatal("LoadGateway unknown feature expected error")
+	}
+	if _, err := LoadGateway(envMap(map[string]string{"MODULE_MAX_REQUEST_BYTES": "0"})); err == nil {
+		t.Fatal("LoadGateway invalid MODULE_MAX_REQUEST_BYTES expected error")
 	}
 }
 

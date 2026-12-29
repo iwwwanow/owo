@@ -24,6 +24,7 @@ type ManagerAPI interface {
 	Install(req ext.InstallRequest) (ext.Status, error)
 	Update(req ext.InstallRequest) (ext.Status, error)
 	SetConfig(rel string, patch ext.ConfigPatch) (ext.Status, error)
+	ListCatalog(sourceKind, pin string) ([]ext.CatalogEntry, error)
 }
 
 // GRPCServerOptions configures the ExtensionManager gRPC service.
@@ -45,7 +46,15 @@ func NewGRPCServer(opts GRPCServerOptions) *GRPCServer {
 }
 
 func (s *GRPCServer) requireFeature() error {
-	feature, ok := s.registry.Status(domain.FeatureCoreExtensions)
+	return s.requireFeatureID(domain.FeatureCoreExtensions)
+}
+
+func (s *GRPCServer) requireScriptLibraryFeature() error {
+	return s.requireFeatureID(domain.FeatureCoreScriptLibrary)
+}
+
+func (s *GRPCServer) requireFeatureID(featureID string) error {
+	feature, ok := s.registry.Status(featureID)
 	if ok && feature.State == domain.FeatureStateActive {
 		return nil
 	}
@@ -53,9 +62,9 @@ func (s *GRPCServer) requireFeature() error {
 	if ok && feature.Reason != "" {
 		reason = feature.Reason
 	}
-	st := status.New(codes.FailedPrecondition, "feature core.extensions unavailable: "+reason)
+	st := status.New(codes.FailedPrecondition, "feature "+featureID+" unavailable: "+reason)
 	st, _ = st.WithDetails(&contracts.FeatureUnavailable{
-		FeatureId: domain.FeatureCoreExtensions,
+		FeatureId: featureID,
 		Reason:    reason,
 	})
 	return st.Err()
@@ -109,6 +118,11 @@ func (s *GRPCServer) InstallExtension(_ context.Context, req *contracts.InstallE
 	if err := s.requireFeature(); err != nil {
 		return nil, err
 	}
+	if req.GetSourceKind() != ext.SourceLocal {
+		if err := s.requireScriptLibraryFeature(); err != nil {
+			return nil, err
+		}
+	}
 	item, err := s.manager.Install(ext.InstallRequest{
 		Path: req.GetPath(), SourceKind: req.GetSourceKind(), Location: req.GetLocation(), Pin: req.GetPin(),
 	})
@@ -122,6 +136,11 @@ func (s *GRPCServer) UpdateExtension(_ context.Context, req *contracts.UpdateExt
 	if err := s.requireFeature(); err != nil {
 		return nil, err
 	}
+	if req.GetSourceKind() != ext.SourceLocal {
+		if err := s.requireScriptLibraryFeature(); err != nil {
+			return nil, err
+		}
+	}
 	item, err := s.manager.Update(ext.InstallRequest{
 		Path: req.GetPath(), SourceKind: req.GetSourceKind(), Location: req.GetLocation(), Pin: req.GetPin(),
 	})
@@ -129,6 +148,28 @@ func (s *GRPCServer) UpdateExtension(_ context.Context, req *contracts.UpdateExt
 		return nil, mapManagerError(err)
 	}
 	return &contracts.ExtensionStatusResponse{Extension: statusToProto(item)}, nil
+}
+
+func (s *GRPCServer) ListCatalogExtensions(_ context.Context, req *contracts.ListCatalogExtensionsRequest) (*contracts.ListCatalogExtensionsResponse, error) {
+	if err := s.requireFeature(); err != nil {
+		return nil, err
+	}
+	if err := s.requireScriptLibraryFeature(); err != nil {
+		return nil, err
+	}
+	entries, err := s.manager.ListCatalog(req.GetSourceKind(), req.GetPin())
+	if err != nil {
+		return nil, mapManagerError(err)
+	}
+	out := make([]*contracts.CatalogEntry, len(entries))
+	for i, entry := range entries {
+		out[i] = &contracts.CatalogEntry{
+			Path: entry.Path, Name: entry.Name, Description: entry.Description,
+			Type: string(entry.Type), Version: entry.Version,
+			ApiVersion: int32(entry.APIVersion), Error: entry.Error,
+		}
+	}
+	return &contracts.ListCatalogExtensionsResponse{Entries: out}, nil
 }
 
 func (s *GRPCServer) SetExtensionConfig(_ context.Context, req *contracts.SetExtensionConfigRequest) (*contracts.ExtensionStatusResponse, error) {

@@ -7,9 +7,10 @@ import (
 )
 
 const (
-	DefaultCoreAddr           = "127.0.0.1:9001"
-	DefaultRendererListenAddr = "127.0.0.1:9002"
-	DefaultRendererAddr       = "127.0.0.1:9002"
+	DefaultCoreAddr              = "127.0.0.1:9001"
+	DefaultRendererListenAddr    = "127.0.0.1:9002"
+	DefaultRendererAddr          = "127.0.0.1:9002"
+	DefaultModuleMaxRequestBytes = int64(1 << 20)
 )
 
 // ParsePort parses an optional TCP port, falling back to fallback when raw is

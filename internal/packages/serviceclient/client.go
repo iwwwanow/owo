@@ -27,6 +27,7 @@ type Client struct {
 	Core       contracts.CoreClient
 	Renderer   contracts.RendererClient
 	Extensions contracts.ExtensionManagerClient
+	Modules    contracts.ServerModulesClient
 }
 
 // New wraps an existing connection.
@@ -37,6 +38,7 @@ func New(conn *grpc.ClientConn) *Client {
 		Core:       contracts.NewCoreClient(conn),
 		Renderer:   contracts.NewRendererClient(conn),
 		Extensions: contracts.NewExtensionManagerClient(conn),
+		Modules:    contracts.NewServerModulesClient(conn),
 	}
 }
 
@@ -187,6 +189,17 @@ func (r *UploadReader) Close() error {
 // BackupMetadata is the metadata sent first on a Backup stream.
 type BackupMetadata struct {
 	Filename string
+	Group    string
+}
+
+// BackupGroupInfo describes one downloadable backup group.
+type BackupGroupInfo struct {
+	Name         string
+	Description  string
+	Available    bool
+	FileCount    uint64
+	SizeBytes    uint64
+	LastModified time.Time
 }
 
 // BackupReader streams a backup archive.
@@ -198,10 +211,19 @@ type BackupReader struct {
 	done     bool
 }
 
-// Backup opens a backup stream and reads its metadata message.
+// Backup opens a backup stream for the default uploads group.
 func (c *Client) Backup(ctx context.Context) (*BackupReader, error) {
+	return c.backup(ctx, "")
+}
+
+// BackupGroup opens a backup stream for one group or "all".
+func (c *Client) BackupGroup(ctx context.Context, group string) (*BackupReader, error) {
+	return c.backup(ctx, group)
+}
+
+func (c *Client) backup(ctx context.Context, group string) (*BackupReader, error) {
 	streamCtx, cancel := context.WithCancel(ctx)
-	stream, err := c.Core.Backup(streamCtx, &contracts.BackupRequest{})
+	stream, err := c.Core.Backup(streamCtx, &contracts.BackupRequest{Group: group})
 	if err != nil {
 		cancel()
 		return nil, err
@@ -219,8 +241,31 @@ func (c *Client) Backup(ctx context.Context) (*BackupReader, error) {
 	return &BackupReader{
 		stream:   stream,
 		cancel:   cancel,
-		metadata: BackupMetadata{Filename: kind.Metadata.GetFilename()},
+		metadata: BackupMetadata{Filename: kind.Metadata.GetFilename(), Group: kind.Metadata.GetGroup()},
 	}, nil
+}
+
+// GetBackupIndex returns metadata for all backup groups.
+func (c *Client) GetBackupIndex(ctx context.Context) ([]BackupGroupInfo, error) {
+	resp, err := c.Core.GetBackupIndex(ctx, &contracts.GetBackupIndexRequest{})
+	if err != nil {
+		return nil, err
+	}
+	groups := make([]BackupGroupInfo, 0, len(resp.GetGroups()))
+	for _, g := range resp.GetGroups() {
+		info := BackupGroupInfo{
+			Name:        g.GetName(),
+			Description: g.GetDescription(),
+			Available:   g.GetAvailable(),
+			FileCount:   g.GetFileCount(),
+			SizeBytes:   g.GetSizeBytes(),
+		}
+		if g.GetLastModified() != nil {
+			info.LastModified = g.GetLastModified().AsTime()
+		}
+		groups = append(groups, info)
+	}
+	return groups, nil
 }
 
 // Metadata returns the backup stream metadata.

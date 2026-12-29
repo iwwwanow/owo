@@ -19,11 +19,12 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ExtensionManager_ListExtensions_FullMethodName     = "/owo.v1.ExtensionManager/ListExtensions"
-	ExtensionManager_GetExtension_FullMethodName       = "/owo.v1.ExtensionManager/GetExtension"
-	ExtensionManager_InstallExtension_FullMethodName   = "/owo.v1.ExtensionManager/InstallExtension"
-	ExtensionManager_UpdateExtension_FullMethodName    = "/owo.v1.ExtensionManager/UpdateExtension"
-	ExtensionManager_SetExtensionConfig_FullMethodName = "/owo.v1.ExtensionManager/SetExtensionConfig"
+	ExtensionManager_ListExtensions_FullMethodName        = "/owo.v1.ExtensionManager/ListExtensions"
+	ExtensionManager_GetExtension_FullMethodName          = "/owo.v1.ExtensionManager/GetExtension"
+	ExtensionManager_InstallExtension_FullMethodName      = "/owo.v1.ExtensionManager/InstallExtension"
+	ExtensionManager_UpdateExtension_FullMethodName       = "/owo.v1.ExtensionManager/UpdateExtension"
+	ExtensionManager_SetExtensionConfig_FullMethodName    = "/owo.v1.ExtensionManager/SetExtensionConfig"
+	ExtensionManager_ListCatalogExtensions_FullMethodName = "/owo.v1.ExtensionManager/ListCatalogExtensions"
 )
 
 // ExtensionManagerClient is the client API for ExtensionManager service.
@@ -38,6 +39,7 @@ type ExtensionManagerClient interface {
 	InstallExtension(ctx context.Context, in *InstallExtensionRequest, opts ...grpc.CallOption) (*ExtensionStatusResponse, error)
 	UpdateExtension(ctx context.Context, in *UpdateExtensionRequest, opts ...grpc.CallOption) (*ExtensionStatusResponse, error)
 	SetExtensionConfig(ctx context.Context, in *SetExtensionConfigRequest, opts ...grpc.CallOption) (*ExtensionStatusResponse, error)
+	ListCatalogExtensions(ctx context.Context, in *ListCatalogExtensionsRequest, opts ...grpc.CallOption) (*ListCatalogExtensionsResponse, error)
 }
 
 type extensionManagerClient struct {
@@ -98,6 +100,16 @@ func (c *extensionManagerClient) SetExtensionConfig(ctx context.Context, in *Set
 	return out, nil
 }
 
+func (c *extensionManagerClient) ListCatalogExtensions(ctx context.Context, in *ListCatalogExtensionsRequest, opts ...grpc.CallOption) (*ListCatalogExtensionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCatalogExtensionsResponse)
+	err := c.cc.Invoke(ctx, ExtensionManager_ListCatalogExtensions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ExtensionManagerServer is the server API for ExtensionManager service.
 // All implementations must embed UnimplementedExtensionManagerServer
 // for forward compatibility.
@@ -110,6 +122,7 @@ type ExtensionManagerServer interface {
 	InstallExtension(context.Context, *InstallExtensionRequest) (*ExtensionStatusResponse, error)
 	UpdateExtension(context.Context, *UpdateExtensionRequest) (*ExtensionStatusResponse, error)
 	SetExtensionConfig(context.Context, *SetExtensionConfigRequest) (*ExtensionStatusResponse, error)
+	ListCatalogExtensions(context.Context, *ListCatalogExtensionsRequest) (*ListCatalogExtensionsResponse, error)
 	mustEmbedUnimplementedExtensionManagerServer()
 }
 
@@ -134,6 +147,9 @@ func (UnimplementedExtensionManagerServer) UpdateExtension(context.Context, *Upd
 }
 func (UnimplementedExtensionManagerServer) SetExtensionConfig(context.Context, *SetExtensionConfigRequest) (*ExtensionStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetExtensionConfig not implemented")
+}
+func (UnimplementedExtensionManagerServer) ListCatalogExtensions(context.Context, *ListCatalogExtensionsRequest) (*ListCatalogExtensionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCatalogExtensions not implemented")
 }
 func (UnimplementedExtensionManagerServer) mustEmbedUnimplementedExtensionManagerServer() {}
 func (UnimplementedExtensionManagerServer) testEmbeddedByValue()                          {}
@@ -246,6 +262,24 @@ func _ExtensionManager_SetExtensionConfig_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ExtensionManager_ListCatalogExtensions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCatalogExtensionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ExtensionManagerServer).ListCatalogExtensions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ExtensionManager_ListCatalogExtensions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ExtensionManagerServer).ListCatalogExtensions(ctx, req.(*ListCatalogExtensionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ExtensionManager_ServiceDesc is the grpc.ServiceDesc for ExtensionManager service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -272,6 +306,10 @@ var ExtensionManager_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetExtensionConfig",
 			Handler:    _ExtensionManager_SetExtensionConfig_Handler,
+		},
+		{
+			MethodName: "ListCatalogExtensions",
+			Handler:    _ExtensionManager_ListCatalogExtensions_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

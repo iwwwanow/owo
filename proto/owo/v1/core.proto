@@ -12,6 +12,7 @@ import "owo/v1/types.proto";
 service Core {
   rpc GetPageData(GetPageDataRequest) returns (GetPageDataResponse);
   rpc OpenUpload(OpenUploadRequest) returns (stream OpenUploadResponse);
+  rpc GetBackupIndex(GetBackupIndexRequest) returns (GetBackupIndexResponse);
   rpc Backup(BackupRequest) returns (stream BackupResponse);
   rpc ClearCache(ClearCacheRequest) returns (ClearCacheResponse);
   rpc ListSitemapEntries(ListSitemapEntriesRequest) returns (ListSitemapEntriesResponse);
@@ -20,6 +21,7 @@ service Core {
   rpc ClaimGitPulls(ClaimGitPullsRequest) returns (ClaimGitPullsResponse);
   rpc CompleteGitPull(CompleteGitPullRequest) returns (CompleteGitPullResponse);
   rpc ReportResourceChanges(ReportResourceChangesRequest) returns (ReportResourceChangesResponse);
+  rpc ReportResourceDeletes(ReportResourceChangesRequest) returns (ReportResourceChangesResponse);
 }
 
 message GetPageDataRequest {
@@ -66,11 +68,30 @@ message OpenUploadResponse {
   }
 }
 
-message BackupRequest {}
+message BackupRequest {
+  // group selects uploads, keys, data, private, extensions, logs or all.
+  string group = 1;
+}
+
+message GetBackupIndexRequest {}
+
+message BackupGroup {
+  string name = 1;
+  string description = 2;
+  bool available = 3;
+  uint64 file_count = 4;
+  uint64 size_bytes = 5;
+  google.protobuf.Timestamp last_modified = 6;
+}
+
+message GetBackupIndexResponse {
+  repeated BackupGroup groups = 1;
+}
 
 // BackupMetadata is the first message of a Backup stream.
 message BackupMetadata {
   string filename = 1;
+  string group = 2;
 }
 
 // BackupResponse streams archive metadata first, then zip archive bytes.

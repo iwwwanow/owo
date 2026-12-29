@@ -17,34 +17,44 @@ implementation and deployment questions stay in the linked backlog notes.
 ## Services
 
 - **core** — platform engine and owner of state: instance config and storage,
-  events catalog, event log/outbox and delivery (event recording is currently
-  an in-memory minimal log pending durable outbox work), extension
-  manifests/permissions/trust, Lua runtime and module data API, module OpenAPI
+  versioned events catalog, durable SQLite outbox and delivery (`data/events.db`),
+  extension manifests/permissions/trust, in-process Lua server module runtime
+  (`gopher-lua`) and module data API (`data/<scope>/module.db`), module OpenAPI
   part, keys and secrets, diagnostics, service feature registry, and the
   in-memory git repository projections and pull command queue. It does not
-  serve public HTTP, render HTML or run background jobs.
-- **gateway** — thin HTTP facade: public HTTP contract and its own OpenAPI
-  (static `swag` part), auth, HTTP-level routing/validation, translation to
-  core gRPC calls, streaming responses. It holds no business logic, state or
-  database. Admin extension management routes live under the reserved
+  serve public HTTP, render HTML or own background jobs beyond the event
+  dispatcher/module reloader.
+- **gateway** — thin HTTP facade: public HTTP contract and its own OpenAPI 3.1
+  document (static part generated from Go declarations in
+  `internal/packages/openapi31`), auth, HTTP-level routing/validation,
+  translation to core gRPC calls, module route dispatch and OpenAPI merge,
+  grouped backup endpoints, streaming responses. It holds no business logic,
+  state or database. Admin extension management routes live under the reserved
   `/admin/extensions` prefix (`GET /admin/extensions`,
-  `GET|PATCH /admin/extensions/item/{path}`, `POST /admin/extensions/install`,
-  `POST /admin/extensions/update`) and reuse Bearer `ADMIN_TOKEN`; install,
-  update and status extend the write deadline through
-  `http.NewResponseController` (the response writer wrapper supports `Unwrap`).
+  `GET /admin/extensions/catalog`, `GET|PATCH /admin/extensions/item/{path}`,
+  `POST /admin/extensions/install`, `POST /admin/extensions/update`) and reuse
+  Bearer `ADMIN_TOKEN`; the catalog route additionally requires
+  `gateway.script-library`. List, catalog, install, update and status extend the
+  write deadline through `http.NewResponseController` (the response writer
+  wrapper supports `Unwrap`). Gateway checks reserved routes before
+  `?static`/`?api` and dispatching to active server modules; `.env`/`.env.*` are
+  hidden everywhere.
 - **renderer** — HTML presentation: templates, markdown, SEO/head, client
   scripts and optional rendering of features. It has no durable state.
 - **worker** — background work: periodic uploads scanner and git status/pull
-  queue, future `.env` encryption. It owns `data/worker.db`
-  (`OWO_ROOT/data/worker.db`) and does not
-  serve public HTTP or own the content model. The git worker initializes
-  declared repositories from ready remotes, reconciles stat snapshots
-  `(mtime_ns, ctime_ns, size, inode, mode)` in SQLite, uses `fsnotify` only as
-  a latency hint with full rescan on errors/overflow, claims queued pulls from
-  core, and pushes projections/events and `resource.changed` batches with
-  `source: "git"` and `path`. Features: `worker.cache-cleanup` (requires
-  `core.cache`) and `worker.git` (requires `core.git`); conservative defaults
-  are configurable (`SCAN_INTERVAL`, `GIT_PULL_TIMEOUT`, `GIT_PULL_TTL`,
+  queue, private directory mirror and `.env` encryption. It owns `data/worker.db`
+  (`OWO_ROOT/data/worker.db`) and does not serve public HTTP or own the content
+  model. The git worker initializes declared repositories from ready remotes,
+  reconciles stat snapshots `(mtime_ns, ctime_ns, size, inode, mode)` in SQLite,
+  uses `fsnotify` only as a latency hint with full rescan on errors/overflow,
+  claims queued pulls from core, and pushes projections/events and
+  `resource.changed`/`resource.deleted` batches with `source: "git"` and `path`.
+  Features: `worker.cache-cleanup` (requires `core.cache`), `worker.git`
+  (requires `core.git`) and `worker.private` (requires `core.server-modules`,
+  mirrors uploads directory structure into `private/` and encrypts
+  `uploads/<scope>/.env` to `private/<scope>/.env.encrypted` with
+  `keys/secrets.key`); conservative defaults are configurable (`SCAN_INTERVAL`,
+  `PRIVATE_SCAN_INTERVAL`, `GIT_PULL_TIMEOUT`, `GIT_PULL_TTL`,
   `GIT_PULL_BACKOFF_MIN/MAX`, watcher debounce and poll interval). Uploads are
   treated as owner-trusted configuration for git with hooks/fsmonitor disabled
   and protocols restricted; untrusted uploads, private-repo auth and default
@@ -54,19 +64,28 @@ implementation and deployment questions stay in the linked backlog notes.
   `journal/backlog/2026-12-28_git-defaults-open-question.md`).
 - `domain` is not a service.
 - **CLI (`cmd/cli`, binary `owo`)** — gRPC client for core operations:
-  `owo extensions [--json] list|status|install|update|enable|disable|set`
-  (feature-gated by `core.extensions`, `CORE_ADDR` default
-  `127.0.0.1:9001`).
+  `owo extensions [--json] list|status|install|update|catalog|enable|disable|set`
+  (feature-gated by `core.extensions` and `core.script-library`, `CORE_ADDR`
+  default `127.0.0.1:9001`); `install`/`update` accept `--source
+  local|native|community` and `--pin`, `catalog` accepts `--source
+  native|community --pin PIN`; `owo openapi [--base file]` prints the merged
+  OpenAPI 3.1 document using the embedded static gateway spec by default.
 - **Extension manager (core)** — owns the extension contract: strict
-  `config.yaml` manifest/owner config, `OWO` marker, local source validation,
-  revision store under `extensions/` (schema A), staging/backup in
-  `uploads/.owo.tmp`, generic `KeyStore` under `keys/`, and the gRPC
-  `ExtensionManager` service. Shared contracts live in
+  `config.yaml` manifest/owner config, `OWO` marker, local/upload and remote
+  catalog source validation (`native` from `iwwwanow/owo`, `community` from
+  `OWO_COMMUNITY_CATALOG_URL`), archive download/extraction with redirect,
+  path and size limits, catalog listing, revision store under `extensions/`
+  (schema A) with an active-revision pointer under `extensions/state/`,
+  staging/backup in `uploads/.owo.tmp`, generic `KeyStore` under `keys/`, and
+  the gRPC `ExtensionManager` service. Shared contracts live in
   `internal/packages/layout` and `internal/packages/extensions`; key handling is
-  in `internal/packages/keystore`. Features `core.extensions` and
-  `gateway.extensions` are active; `core.server-modules`, `core.events`,
-  `core.script-library`, `gateway.server-modules` and `admin.panel` are reserved
-  disabled (`admin.panel` is published only when service `admin` registers).
+  in `internal/packages/keystore`. Features `core.extensions`,
+  `gateway.extensions`, `core.script-library`, `gateway.script-library`,
+  `core.server-modules`, `core.events`, `gateway.server-modules` and
+  `worker.private` are active; `admin.panel` remains reserved disabled
+  (`admin.panel` is published only when service `admin` registers). Browser
+  sandboxing of untrusted client scripts is deferred to a separate task and not
+  implemented here.
 
 ## Dependencies and ownership
 
@@ -75,13 +94,15 @@ implementation and deployment questions stay in the linked backlog notes.
   events, and pulls queued commands from core. Core does not call worker for
   per-request health checks: business use cases read the feature registry and
   projections through ports, and domain stays free of I/O.
-- OpenAPI split: core owns the module OpenAPI part (route descriptors and
-  schemas from Lua route declarations); gateway owns the OpenAPI contract of
-  its own HTTP API. Publication/merge of the two remains open
-  (`journal/backlog/2026-12-24_server-modules-runtime.md`).
-- Backup belongs to core; gateway exposes only the HTTP route, backup includes
-  `owo.keys/` and stays a streaming archive without separate backup storage
-  (`journal/backlog/2026-12-25_backup-core-streaming-keys.md`).
+- OpenAPI split: core owns the module OpenAPI fragment (operations generated
+  from active loaded Lua route declarations); gateway owns the static OpenAPI
+  3.1 gateway document generated by `internal/packages/openapi31`. Gateway
+  `GET /openapi.json` and CLI `owo openapi` merge the active module fragment
+  into the static document; disabled/unavailable modules are omitted.
+- Backup belongs to core; gateway exposes `GET /backup` (JSON group index) and
+  `GET /backup/{group}`/`/backup/all` (streaming zip with SQLite snapshots).
+  Core owns group selection, exclusions, limits and one-at-a-time protection;
+  gateway maps errors and holds no backup state.
 - Storage layout and groups are in
   [Extension architecture](./extensions.md#instance-layout).
 

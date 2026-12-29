@@ -26,8 +26,11 @@ func TestLoadWorkerDefaults(t *testing.T) {
 		CoreAddr:             config.DefaultCoreAddr,
 		CacheCleanupInterval: DefaultCacheCleanupInterval,
 		PublicDir:            layout.FromEnv(envMap(nil)).Uploads,
+		PrivateDir:           layout.FromEnv(envMap(nil)).Private,
+		KeysDir:              layout.FromEnv(envMap(nil)).Keys,
 		WorkerDBPath:         filepath.Join(layout.FromEnv(envMap(nil)).Data, "worker.db"),
 		ScanInterval:         DefaultScanInterval,
+		PrivateScanInterval:  DefaultPrivateScanInterval,
 		GitPullTimeout:       DefaultGitPullTimeout,
 		GitWatchDebounce:     DefaultGitWatchDebounce,
 		WorkerPollInterval:   DefaultWorkerPollInterval,
@@ -45,8 +48,11 @@ func TestLoadWorkerOverrides(t *testing.T) {
 		"CORE_ADDR":              "127.0.0.1:9101",
 		"CACHE_CLEANUP_INTERVAL": "30m",
 		"PUBLIC_DIR":             "/srv/uploads",
+		"PRIVATE_DIR":            "/srv/private",
+		"KEYS_DIR":               "/srv/keys",
 		"WORKER_DB_PATH":         "/srv/data/worker.db",
 		"SCAN_INTERVAL":          "10m",
+		"PRIVATE_SCAN_INTERVAL":  "1m",
 		"GIT_PULL_TIMEOUT":       "30s",
 		"GIT_WATCH_DEBOUNCE":     "2s",
 		"WORKER_POLL_INTERVAL":   "5s",
@@ -61,8 +67,11 @@ func TestLoadWorkerOverrides(t *testing.T) {
 		CoreAddr:             "127.0.0.1:9101",
 		CacheCleanupInterval: 30 * time.Minute,
 		PublicDir:            "/srv/uploads",
+		PrivateDir:           "/srv/private",
+		KeysDir:              "/srv/keys",
 		WorkerDBPath:         "/srv/data/worker.db",
 		ScanInterval:         10 * time.Minute,
+		PrivateScanInterval:  time.Minute,
 		GitPullTimeout:       30 * time.Second,
 		GitWatchDebounce:     2 * time.Second,
 		WorkerPollInterval:   5 * time.Second,
@@ -80,17 +89,20 @@ func TestLoadWorkerRootLayout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadWorker root error: %v", err)
 	}
-	if cfg.PublicDir != "/srv/owo/uploads" || cfg.WorkerDBPath != "/srv/owo/data/worker.db" {
-		t.Errorf("worker layout paths = %q, %q", cfg.PublicDir, cfg.WorkerDBPath)
+	if cfg.PublicDir != "/srv/owo/uploads" || cfg.PrivateDir != "/srv/owo/private" ||
+		cfg.KeysDir != "/srv/owo/keys" || cfg.WorkerDBPath != "/srv/owo/data/worker.db" {
+		t.Errorf("worker layout paths = %q, %q, %q, %q", cfg.PublicDir, cfg.PrivateDir, cfg.KeysDir, cfg.WorkerDBPath)
 	}
 	cfg, err = LoadWorker(envMap(map[string]string{
-		"OWO_ROOT": "/srv/owo", "PUBLIC_DIR": "/custom/uploads", "WORKER_DB_PATH": "/custom/db.sqlite",
+		"OWO_ROOT": "/srv/owo", "PUBLIC_DIR": "/custom/uploads", "PRIVATE_DIR": "/custom/private",
+		"KEYS_DIR": "/custom/keys", "WORKER_DB_PATH": "/custom/db.sqlite",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.PublicDir != "/custom/uploads" || cfg.WorkerDBPath != "/custom/db.sqlite" {
-		t.Errorf("worker overrides = %q, %q", cfg.PublicDir, cfg.WorkerDBPath)
+	if cfg.PublicDir != "/custom/uploads" || cfg.PrivateDir != "/custom/private" ||
+		cfg.KeysDir != "/custom/keys" || cfg.WorkerDBPath != "/custom/db.sqlite" {
+		t.Errorf("worker overrides = %q, %q, %q, %q", cfg.PublicDir, cfg.PrivateDir, cfg.KeysDir, cfg.WorkerDBPath)
 	}
 }
 
@@ -102,7 +114,7 @@ func TestLoadWorkerValidation(t *testing.T) {
 			}
 		})
 	}
-	for _, key := range []string{"SCAN_INTERVAL", "GIT_PULL_TIMEOUT", "GIT_WATCH_DEBOUNCE", "WORKER_POLL_INTERVAL", "GIT_PULL_BACKOFF_MIN", "GIT_PULL_BACKOFF_MAX"} {
+	for _, key := range []string{"SCAN_INTERVAL", "PRIVATE_SCAN_INTERVAL", "GIT_PULL_TIMEOUT", "GIT_WATCH_DEBOUNCE", "WORKER_POLL_INTERVAL", "GIT_PULL_BACKOFF_MIN", "GIT_PULL_BACKOFF_MAX"} {
 		t.Run("invalid/"+key, func(t *testing.T) {
 			if _, err := LoadWorker(envMap(map[string]string{key: "0s"})); err == nil {
 				t.Fatalf("LoadWorker(%s=0s) expected error", key)
