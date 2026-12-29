@@ -11,7 +11,7 @@ Environment variables are read once at service startup. Each service reads only 
 | `PORT` | gateway | `3000` | HTTP server port (the Docker image sets `PORT=8080`) |
 | `STATIC_DIR` | gateway | `/var/www/owo/static` | Path to application static files served under `/assets/` |
 | `PUBLIC_URL` | gateway | — | Public base URL for canonical/OG URLs, `robots.txt` and `sitemap.xml`, for example `https://example.com`. Falls back to `SITE_URL`, then to the request `Host` and `X-Forwarded-Proto`/TLS |
-| `ADMIN_TOKEN` | gateway | — | Bearer token for `GET /backup` and `POST /cache/clear`; both routes return `404` when unset |
+| `ADMIN_TOKEN` | gateway | — | Bearer token for `/backup`, `/cache/clear` and `/admin/extensions*`; routes return `404` when unset |
 | `CORE_ADDR` | gateway, renderer, worker | `127.0.0.1:9001` | Core gRPC address |
 | `RENDERER_ADDR` | gateway | `127.0.0.1:9002` | Renderer gRPC address |
 | `CORE_LISTEN_ADDR` | core | `127.0.0.1:9001` | Core gRPC listen address |
@@ -25,6 +25,11 @@ Environment variables are read once at service startup. Each service reads only 
 | `PRIVATE_DIR` | core | `$OWO_ROOT/private` | Private instance files directory |
 | `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed uploads size for `/backup`; larger returns `413` |
 | `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup`; more returns `413` |
+| `OWO_COMMUNITY_CATALOG_URL` | core | — | External community catalog repository URL (`https://github.com/<owner>/<repo>`); empty disables the community source with a clear error |
+| `CATALOG_ARCHIVE_MAX_BYTES` | core | `67108864` | Maximum downloaded catalog archive size in bytes (64 MiB); larger returns `413` |
+| `CATALOG_EXTRACTED_MAX_BYTES` | core | `134217728` | Maximum total extracted catalog size in bytes (128 MiB); larger returns `413` |
+| `CATALOG_MAX_FILES` | core | `10000` | Maximum number of files extracted from a catalog archive; larger returns `413` |
+| `CATALOG_HTTP_TIMEOUT` | core | `2m` | Timeout for one catalog archive download (Go duration) |
 | `FEATURE_LEASE_TTL` | core | `30s` | Feature registration lease TTL; clients take the TTL from the registration response |
 | `RENDERER_LISTEN_ADDR` | renderer | `127.0.0.1:9002` | Renderer gRPC listen address |
 | `TEMPLATES_DIR` | renderer | `/var/www/owo/templates` | Path to page templates |
@@ -39,7 +44,7 @@ Environment variables are read once at service startup. Each service reads only 
 | `WORKER_POLL_INTERVAL` | worker | `2s` | Interval for polling core for queued git pulls (Go duration) |
 | `TZ` | all | `Europe/Moscow` | Timezone |
 
-`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES` and `BACKUP_MAX_FILES` must be positive integers. All git-pull/scan durations above must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
+`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES`, `BACKUP_MAX_FILES`, `CATALOG_ARCHIVE_MAX_BYTES`, `CATALOG_EXTRACTED_MAX_BYTES` and `CATALOG_MAX_FILES` must be positive integers; `OWO_COMMUNITY_CATALOG_URL` must be a GitHub repository URL `https://github.com/<owner>/<repo>` without credentials, query, fragment or extra path. All git-pull/scan and `CATALOG_HTTP_TIMEOUT` durations above must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
 
 `OWO_ROOT` defaults to `/var/www/owo`; per-group override variables win over the root-derived defaults (used for dev/tests). Existing installations with the legacy `owo.data`/`owo.keys` names are not migrated automatically: move uploads and recreate the layout with `scripts/install.sh update`. `scripts/dev.sh` uses `OWO_ROOT=$ROOT/tmp/owo` with `PUBLIC_DIR=test/uploads` and `WORKER_DB_PATH=$OWO_ROOT/data/worker.db`.
 

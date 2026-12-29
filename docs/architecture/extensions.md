@@ -156,37 +156,69 @@ and restore remain open
 ## Delivery, registries and trust
 
 - Native extensions live in the `extensions/` directory of the public
-  `iwwwanow/owo` repository; repository tags/commits pin the native registry, and
-  an instance keeps an installed local copy for offline runtime.
-- Community extensions come from an external public catalog/registry (planned
-  GitHub repository). The registry is the discovery and update source, not a
-  runtime dependency.
+  `iwwwanow/owo` repository (the repository ships extracted client scripts);
+  repository tags/commits pin the native registry, and an instance keeps an
+  installed local copy for offline runtime. Native catalog entries are client
+  extensions with a strict `config.yaml` and `index.js` OWO marker.
+- Community extensions come from an external public GitHub catalog whose
+  repository URL is configured per instance with `OWO_COMMUNITY_CATALOG_URL`
+  (catalog directory `extensions/`). The registry is the discovery and update
+  source, not a runtime dependency; without the variable the community source
+  is unavailable with a clear error.
+- Remote sources (`native`/`community`) download a GitHub tar.gz archive for the
+  requested tag or full commit pin over HTTPS through an injectable HTTP client.
+  Redirects must stay HTTPS on `github.com`/`codeload.github.com` (at most five,
+  no downgrade). Downloads stream into `uploads/.owo.tmp/`; extraction accepts
+  only regular files and directories under one archive root, rejects traversal,
+  symlinks/special files and duplicates, and enforces configurable limits
+  (`CATALOG_ARCHIVE_MAX_BYTES` 64 MiB, `CATALOG_EXTRACTED_MAX_BYTES` 128 MiB,
+  `CATALOG_MAX_FILES` 10000, `CATALOG_HTTP_TIMEOUT` 2m). Only `type: client`
+  extensions are accepted from the script library. `pin` is required: a tag
+  (a leading `refs/tags/` is stripped, `/` is allowed in tag segments) or a full
+  40-hex commit; branch refs and unsafe pin characters are rejected. Catalog
+  listing accepts `source native|community` and a pin, returns entries with a
+  per-entry `error` field for broken/unsupported entries, and fails the call on
+  unavailable sources or bad pins; `source=local` is rejected.
 - An instance stores an installed copy pinned by version/commit/hash, so runtime
   works offline and reproducibly, and backup and git integration capture the
   state. Installed revisions live under `extensions/` using schema A:
   `<sha256(sourceURL)>/<sha256(modulePath)>/<sha256(payload)>`, with metadata
   (`source`, `location`, `pin`, `contentHash`, `installedAt`, `committedAt`,
-  staged/committed status) in a sibling `.meta.json`. The active copy in
-  `uploads/<path>` is a copy, not a symlink; all revisions are kept for now.
-  Staging and the previous active copy live in `uploads/.owo.tmp/` (excluded
-  from listing/content, `?static`/OpenUpload, backup, git scanner, sitemap and
-  the manager scan), are cleaned/recovered on startup or the next operation,
-  and the empty `.owo.tmp` root is removed after operations. `Recover` ignores
-  a non-directory `.owo.tmp` and invalid backup entries instead of failing core
-  startup; OpenSSH `internal-sftp` still exposes the directory while it exists
-  or if a client creates it (`journal/backlog/2026-12-29_service-tmp-sftp-exclusion.md`).
-  The payload hash covers regular files with a normalized `config.yaml` whose
-  owner fields are stripped; an update with the same hash and valid owner
-  config is idempotent and creates no new revision. The 500 MiB per-instance
-  limit belongs to master mode and is not enforced in the ordinary prelude
-  iteration (`journal/backlog/2026-12-29_extension-revision-layout-and-limit.md`,
+  staged/committed status) in a sibling `.meta.json`. Source `local` keeps
+  uploads-relative `location`; remote `location` is `<name>` under `extensions/`
+  and is stored as `extensions/<name>` in revision metadata. The active copy in
+  `uploads/<path>` is a copy, not a symlink; all revisions are kept for now. An
+  active-revision pointer under `extensions/state/` selects the revision that
+  matches the active content when the same payload comes from different
+  sources; installs without a pointer fall back to scanning revisions, and
+  `InstalledAt` is preserved. Staging and the previous active copy live in
+  `uploads/.owo.tmp/` (excluded from listing/content, `?static`/OpenUpload,
+  backup, git scanner, sitemap and the manager scan), are cleaned/recovered on
+  startup or the next operation, and the empty `.owo.tmp` root is removed after
+  operations. `Recover` ignores a non-directory `.owo.tmp` and invalid backup
+  entries instead of failing core startup; OpenSSH `internal-sftp` still exposes
+  the directory while it exists or if a client creates it
+  (`journal/backlog/2026-12-29_service-tmp-sftp-exclusion.md`). The payload hash
+  covers regular files with a normalized `config.yaml` whose owner fields are
+  stripped; an update with the same hash and valid owner config reuses the
+  revision, updates `pin`/`location` in metadata after successful activation,
+  and creates no new revision; a new payload keeps the old revision. The
+  500 MiB per-instance limit belongs to master mode and is not enforced in the
+  ordinary prelude iteration
+  (`journal/backlog/2026-12-29_extension-revision-layout-and-limit.md`,
   `journal/backlog/2026-12-29_instance-disk-quota-scope.md`).
-- Local and community extensions are untrusted by default and run in a sandbox.
-  Trust is configured by the instance owner in `config.yaml` inside the module
+- Local and community extensions are untrusted by default (`trusted: false`);
+  native extensions installed fresh default to `trusted: true`. Trust is
+  configured by the instance owner in `config.yaml` inside the module
   directory (`<dir>/config.yaml`). Trust from downloaded files/archives is
   ignored, and install/update must preserve the owner's config. Permissions are
-  declared in the manifest, enforced by the host and deny by default. Sandbox
-  mechanics and resource limits are open
+  declared in the manifest, enforced by the host and deny by default. Browser
+  sandbox mechanics for untrusted client scripts are not implemented yet:
+  `trusted` defaults, owner control and explicit attachment through
+  `.meta/index.js` are available, while the sandbox itself is deferred to a
+  separate task
+  (`journal/backlog/2026-12-29_community-client-sandbox-open-question.md`);
+  sandbox mechanics and resource limits in general remain open
   (`journal/backlog/2026-12-24_extension-security-and-limits.md`).
 - Lua modules interact with the host only through `owo.*` (no `os`, `io`,
   `package`, `debug`, `loadfile`, `dofile`); each module has its own
@@ -240,32 +272,41 @@ and restore remain open
 ## Management contract (prelude)
 
 - gRPC `owo.v1.ExtensionManager` (core): `ListExtensions`, `GetExtension`,
-  `InstallExtension`, `UpdateExtension`, `SetExtensionConfig`; unavailable
-  `core.extensions` returns `FailedPrecondition` with `FeatureUnavailable`.
+  `InstallExtension`, `UpdateExtension`, `SetExtensionConfig`,
+  `ListCatalogExtensions`; unavailable `core.extensions` returns
+  `FailedPrecondition` with `FeatureUnavailable`. Script-library operations
+  (native/community install/update and catalog listing) also require active
+  `core.script-library`; local install/update still works with only
+  `core.extensions`.
 - Gateway HTTP routes under reserved prefix `/admin/extensions` (checked before
   `?static`/`?api`/content routes): `GET /admin/extensions`,
+  `GET /admin/extensions/catalog?source=...&pin=...`,
   `GET|PATCH /admin/extensions/item/{path}`,
   `POST /admin/extensions/install`, `POST /admin/extensions/update`. Auth uses
   the same Bearer `ADMIN_TOKEN` as `/backup` and `/cache/clear`; order is
   feature check (404), unset token (404), method check (405 with `Allow`), token
-  check (401). `{path}` segments are URL-escaped from `EscapedPath`, unescaped
-  per segment and reject `.`/`..`/empty/backslash/NUL/broken escapes/escapes
-  outside uploads. Status codes: invalid/manifest 400, not found 404, conflict
-  409, limit 413, internal 500. PATCH semantics: missing fields stay unchanged;
-  `allowlist: []` clears; `params.<name>: null` resets to the default (or drops
-  the owner value); `params: null` and `allowlist: null` are 400. Install/update
-  support local uploads-relative sources only in the prelude; native/community
-  resolvers are the script library iteration.
-- CLI `owo extensions [--json] list|status|install|update|enable|disable|set`
+  check (401). The catalog route additionally requires `gateway.script-library`
+  (which requires `gateway.extensions` and `core.script-library`), checked
+  before unset token/method/auth. `{path}` segments are URL-escaped from
+  `EscapedPath`, unescaped per segment and reject `.`/`..`/empty/backslash/NUL/
+  broken escapes/escapes outside uploads. Status codes: invalid/manifest 400,
+  not found 404, conflict 409, limit 413, internal 500. PATCH semantics: missing
+  fields stay unchanged; `allowlist: []` clears; `params.<name>: null` resets to
+  the default (or drops the owner value); `params: null` and `allowlist: null`
+  are 400. Install/update accept `sourceKind` `local|native|community` and a
+  `pin` for remote sources; native/community resolve archives by pin.
+- CLI `owo extensions [--json] list|status|install|update|catalog|enable|disable|set`
   calls core gRPC (`CORE_ADDR`, default `127.0.0.1:9001`), prints human-readable
-  output or JSON and exits nonzero on errors.
-- Features: `core.extensions` and `gateway.extensions` are active in the
-  prelude; `core.server-modules`, `core.events`, `core.script-library`,
+  output or JSON and exits nonzero on errors. `install`/`update` accept
+  `--source local|native|community` and `--pin`; `catalog --source
+  native|community --pin PIN` lists catalog entries.
+- Features: `core.extensions`, `gateway.extensions`, `core.script-library` and
+  `gateway.script-library` are active; `core.server-modules`, `core.events`,
   `gateway.server-modules` and `admin.panel` are reserved with `enabled: false`
   and can be named in `OWO_DISABLED_FEATURES`; `admin.panel` is not published
   in `ListFeatures` until a service `admin` registers in the admin-panel
-  iteration. OpenAPI remains Swagger 2.0 in the prelude; OpenAPI 3.1 is the
-  server-modules iteration.
+  iteration. OpenAPI remains Swagger 2.0 until the server-modules iteration
+  moves it to OpenAPI 3.1.
 
 ## HTTP access
 
