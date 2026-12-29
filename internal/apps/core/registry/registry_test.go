@@ -648,3 +648,28 @@ func TestConcurrentDisabledAndLease(t *testing.T) {
 		t.Errorf("worker.cache-cleanup = %+v, want disabled", status)
 	}
 }
+
+func TestAdminPanelReservedUntilAdminRegisters(t *testing.T) {
+	clock := newFakeClock()
+	reg := New(Options{LeaseTTL: time.Minute, Clock: clock.Now})
+	if _, ok := reg.Status(domain.FeatureAdminPanel); ok {
+		t.Fatal("admin.panel must not be listed before the admin service registers")
+	}
+	_, statuses, err := reg.Register(RegisterRequest{
+		Service:    domain.ServiceAdmin,
+		InstanceID: "a1",
+		Features:   domain.Catalog(domain.ServiceAdmin),
+	})
+	if err != nil {
+		t.Fatalf("register admin: %v", err)
+	}
+	status := findStatus(t, statuses, domain.FeatureAdminPanel)
+	if status.State != domain.FeatureStateInactive || status.Enabled || status.Reason != domain.FeatureReasonDisabled {
+		t.Errorf("admin.panel = %+v, want reserved disabled", status)
+	}
+	// Registering admin does not activate reserved core server modules.
+	got := findStatus(t, statuses, domain.FeatureCoreServerModules)
+	if got.State != domain.FeatureStateInactive || got.Enabled {
+		t.Errorf("core.server-modules = %+v, want reserved disabled", got)
+	}
+}
