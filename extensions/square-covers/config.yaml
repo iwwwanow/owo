@@ -1,0 +1,5 @@
+name: square-covers
+description: Keep collection cover images square
+type: client
+version: "1.0.0"
+apiVersion: 1

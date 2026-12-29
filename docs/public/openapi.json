@@ -169,6 +169,32 @@
         ],
         "type": "object"
       },
+      "gateway.extensionCatalogEntry": {
+        "properties": {
+          "apiVersion": {
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "gateway.extensionConfigPatch": {
         "properties": {
           "allowlist": {
@@ -498,9 +524,118 @@
         ]
       }
     },
+    "/admin/extensions/catalog": {
+      "get": {
+        "description": "Lists extensions available in the native or community catalog at the requested pin. Requires Authorization: Bearer \u003cADMIN_TOKEN\u003e; returns 404 when ADMIN_TOKEN is unset, gateway.extensions is inactive, or gateway.script-library is inactive.",
+        "parameters": [
+          {
+            "description": "catalog source (native or community)",
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "tag or commit pin",
+            "in": "query",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/gateway.extensionCatalogEntry"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "not found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "method not allowed"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "limit exceeded"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "internal error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List catalog extensions",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/extensions/install": {
       "post": {
-        "description": "Installs a local uploads-relative source directory into the target path. Requires Authorization: Bearer \u003cADMIN_TOKEN\u003e.",
+        "description": "Installs a local uploads-relative source directory or native/community catalog extension (with pin) into the target path. Requires Authorization: Bearer \u003cADMIN_TOKEN\u003e.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -790,7 +925,7 @@
     },
     "/admin/extensions/update": {
       "post": {
-        "description": "Updates an existing extension from a local uploads-relative source while preserving owner config.",
+        "description": "Updates an existing extension from a local uploads-relative source or native/community catalog extension with a pin while preserving owner config.",
         "requestBody": {
           "content": {
             "application/json": {

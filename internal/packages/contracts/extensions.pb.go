@@ -58,6 +58,194 @@ func (*ListExtensionsRequest) Descriptor() ([]byte, []int) {
 	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{0}
 }
 
+type ListCatalogExtensionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SourceKind    string                 `protobuf:"bytes,1,opt,name=source_kind,json=sourceKind,proto3" json:"source_kind,omitempty"`
+	Pin           string                 `protobuf:"bytes,2,opt,name=pin,proto3" json:"pin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCatalogExtensionsRequest) Reset() {
+	*x = ListCatalogExtensionsRequest{}
+	mi := &file_owo_v1_extensions_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCatalogExtensionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCatalogExtensionsRequest) ProtoMessage() {}
+
+func (x *ListCatalogExtensionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_extensions_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCatalogExtensionsRequest.ProtoReflect.Descriptor instead.
+func (*ListCatalogExtensionsRequest) Descriptor() ([]byte, []int) {
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListCatalogExtensionsRequest) GetSourceKind() string {
+	if x != nil {
+		return x.SourceKind
+	}
+	return ""
+}
+
+func (x *ListCatalogExtensionsRequest) GetPin() string {
+	if x != nil {
+		return x.Pin
+	}
+	return ""
+}
+
+type CatalogEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Type          string                 `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	Version       string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	ApiVersion    int32                  `protobuf:"varint,6,opt,name=api_version,json=apiVersion,proto3" json:"api_version,omitempty"`
+	Error         string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogEntry) Reset() {
+	*x = CatalogEntry{}
+	mi := &file_owo_v1_extensions_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogEntry) ProtoMessage() {}
+
+func (x *CatalogEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_extensions_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogEntry.ProtoReflect.Descriptor instead.
+func (*CatalogEntry) Descriptor() ([]byte, []int) {
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *CatalogEntry) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *CatalogEntry) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CatalogEntry) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *CatalogEntry) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *CatalogEntry) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *CatalogEntry) GetApiVersion() int32 {
+	if x != nil {
+		return x.ApiVersion
+	}
+	return 0
+}
+
+func (x *CatalogEntry) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type ListCatalogExtensionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Entries       []*CatalogEntry        `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCatalogExtensionsResponse) Reset() {
+	*x = ListCatalogExtensionsResponse{}
+	mi := &file_owo_v1_extensions_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCatalogExtensionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCatalogExtensionsResponse) ProtoMessage() {}
+
+func (x *ListCatalogExtensionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_owo_v1_extensions_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCatalogExtensionsResponse.ProtoReflect.Descriptor instead.
+func (*ListCatalogExtensionsResponse) Descriptor() ([]byte, []int) {
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListCatalogExtensionsResponse) GetEntries() []*CatalogEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
 type ListExtensionsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Extensions    []*ExtensionStatus     `protobuf:"bytes,1,rep,name=extensions,proto3" json:"extensions,omitempty"`
@@ -67,7 +255,7 @@ type ListExtensionsResponse struct {
 
 func (x *ListExtensionsResponse) Reset() {
 	*x = ListExtensionsResponse{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[1]
+	mi := &file_owo_v1_extensions_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -79,7 +267,7 @@ func (x *ListExtensionsResponse) String() string {
 func (*ListExtensionsResponse) ProtoMessage() {}
 
 func (x *ListExtensionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[1]
+	mi := &file_owo_v1_extensions_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -92,7 +280,7 @@ func (x *ListExtensionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListExtensionsResponse.ProtoReflect.Descriptor instead.
 func (*ListExtensionsResponse) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{1}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListExtensionsResponse) GetExtensions() []*ExtensionStatus {
@@ -111,7 +299,7 @@ type GetExtensionRequest struct {
 
 func (x *GetExtensionRequest) Reset() {
 	*x = GetExtensionRequest{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[2]
+	mi := &file_owo_v1_extensions_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -123,7 +311,7 @@ func (x *GetExtensionRequest) String() string {
 func (*GetExtensionRequest) ProtoMessage() {}
 
 func (x *GetExtensionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[2]
+	mi := &file_owo_v1_extensions_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -136,7 +324,7 @@ func (x *GetExtensionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExtensionRequest.ProtoReflect.Descriptor instead.
 func (*GetExtensionRequest) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{2}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetExtensionRequest) GetPath() string {
@@ -155,7 +343,7 @@ type GetExtensionResponse struct {
 
 func (x *GetExtensionResponse) Reset() {
 	*x = GetExtensionResponse{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[3]
+	mi := &file_owo_v1_extensions_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -167,7 +355,7 @@ func (x *GetExtensionResponse) String() string {
 func (*GetExtensionResponse) ProtoMessage() {}
 
 func (x *GetExtensionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[3]
+	mi := &file_owo_v1_extensions_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -180,7 +368,7 @@ func (x *GetExtensionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExtensionResponse.ProtoReflect.Descriptor instead.
 func (*GetExtensionResponse) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{3}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetExtensionResponse) GetExtension() *ExtensionStatus {
@@ -202,7 +390,7 @@ type InstallExtensionRequest struct {
 
 func (x *InstallExtensionRequest) Reset() {
 	*x = InstallExtensionRequest{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[4]
+	mi := &file_owo_v1_extensions_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -214,7 +402,7 @@ func (x *InstallExtensionRequest) String() string {
 func (*InstallExtensionRequest) ProtoMessage() {}
 
 func (x *InstallExtensionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[4]
+	mi := &file_owo_v1_extensions_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -227,7 +415,7 @@ func (x *InstallExtensionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallExtensionRequest.ProtoReflect.Descriptor instead.
 func (*InstallExtensionRequest) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{4}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *InstallExtensionRequest) GetPath() string {
@@ -270,7 +458,7 @@ type UpdateExtensionRequest struct {
 
 func (x *UpdateExtensionRequest) Reset() {
 	*x = UpdateExtensionRequest{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[5]
+	mi := &file_owo_v1_extensions_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -282,7 +470,7 @@ func (x *UpdateExtensionRequest) String() string {
 func (*UpdateExtensionRequest) ProtoMessage() {}
 
 func (x *UpdateExtensionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[5]
+	mi := &file_owo_v1_extensions_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -295,7 +483,7 @@ func (x *UpdateExtensionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateExtensionRequest.ProtoReflect.Descriptor instead.
 func (*UpdateExtensionRequest) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{5}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateExtensionRequest) GetPath() string {
@@ -335,7 +523,7 @@ type ExtensionStatusResponse struct {
 
 func (x *ExtensionStatusResponse) Reset() {
 	*x = ExtensionStatusResponse{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[6]
+	mi := &file_owo_v1_extensions_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +535,7 @@ func (x *ExtensionStatusResponse) String() string {
 func (*ExtensionStatusResponse) ProtoMessage() {}
 
 func (x *ExtensionStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[6]
+	mi := &file_owo_v1_extensions_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +548,7 @@ func (x *ExtensionStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtensionStatusResponse.ProtoReflect.Descriptor instead.
 func (*ExtensionStatusResponse) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{6}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ExtensionStatusResponse) GetExtension() *ExtensionStatus {
@@ -386,7 +574,7 @@ type Value struct {
 
 func (x *Value) Reset() {
 	*x = Value{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[7]
+	mi := &file_owo_v1_extensions_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -398,7 +586,7 @@ func (x *Value) String() string {
 func (*Value) ProtoMessage() {}
 
 func (x *Value) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[7]
+	mi := &file_owo_v1_extensions_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -411,7 +599,7 @@ func (x *Value) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Value.ProtoReflect.Descriptor instead.
 func (*Value) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{7}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Value) GetKind() isValue_Kind {
@@ -500,7 +688,7 @@ type RevisionInfo struct {
 
 func (x *RevisionInfo) Reset() {
 	*x = RevisionInfo{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[8]
+	mi := &file_owo_v1_extensions_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -512,7 +700,7 @@ func (x *RevisionInfo) String() string {
 func (*RevisionInfo) ProtoMessage() {}
 
 func (x *RevisionInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[8]
+	mi := &file_owo_v1_extensions_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -525,7 +713,7 @@ func (x *RevisionInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevisionInfo.ProtoReflect.Descriptor instead.
 func (*RevisionInfo) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{8}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RevisionInfo) GetSourceKind() string {
@@ -595,7 +783,7 @@ type ParamStatus struct {
 
 func (x *ParamStatus) Reset() {
 	*x = ParamStatus{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[9]
+	mi := &file_owo_v1_extensions_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +795,7 @@ func (x *ParamStatus) String() string {
 func (*ParamStatus) ProtoMessage() {}
 
 func (x *ParamStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[9]
+	mi := &file_owo_v1_extensions_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +808,7 @@ func (x *ParamStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParamStatus.ProtoReflect.Descriptor instead.
 func (*ParamStatus) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{9}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ParamStatus) GetName() string {
@@ -716,7 +904,7 @@ type ExtensionStatus struct {
 
 func (x *ExtensionStatus) Reset() {
 	*x = ExtensionStatus{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[10]
+	mi := &file_owo_v1_extensions_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -728,7 +916,7 @@ func (x *ExtensionStatus) String() string {
 func (*ExtensionStatus) ProtoMessage() {}
 
 func (x *ExtensionStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[10]
+	mi := &file_owo_v1_extensions_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -741,7 +929,7 @@ func (x *ExtensionStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtensionStatus.ProtoReflect.Descriptor instead.
 func (*ExtensionStatus) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{10}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ExtensionStatus) GetPath() string {
@@ -858,7 +1046,7 @@ type AllowlistPatch struct {
 
 func (x *AllowlistPatch) Reset() {
 	*x = AllowlistPatch{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[11]
+	mi := &file_owo_v1_extensions_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -870,7 +1058,7 @@ func (x *AllowlistPatch) String() string {
 func (*AllowlistPatch) ProtoMessage() {}
 
 func (x *AllowlistPatch) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[11]
+	mi := &file_owo_v1_extensions_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -883,7 +1071,7 @@ func (x *AllowlistPatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllowlistPatch.ProtoReflect.Descriptor instead.
 func (*AllowlistPatch) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{11}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AllowlistPatch) GetEntries() []string {
@@ -904,7 +1092,7 @@ type ParamPatch struct {
 
 func (x *ParamPatch) Reset() {
 	*x = ParamPatch{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[12]
+	mi := &file_owo_v1_extensions_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1104,7 @@ func (x *ParamPatch) String() string {
 func (*ParamPatch) ProtoMessage() {}
 
 func (x *ParamPatch) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[12]
+	mi := &file_owo_v1_extensions_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1117,7 @@ func (x *ParamPatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParamPatch.ProtoReflect.Descriptor instead.
 func (*ParamPatch) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{12}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ParamPatch) GetValue() *Value {
@@ -951,7 +1139,7 @@ type ExtensionConfigPatch struct {
 
 func (x *ExtensionConfigPatch) Reset() {
 	*x = ExtensionConfigPatch{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[13]
+	mi := &file_owo_v1_extensions_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -963,7 +1151,7 @@ func (x *ExtensionConfigPatch) String() string {
 func (*ExtensionConfigPatch) ProtoMessage() {}
 
 func (x *ExtensionConfigPatch) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[13]
+	mi := &file_owo_v1_extensions_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -976,7 +1164,7 @@ func (x *ExtensionConfigPatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtensionConfigPatch.ProtoReflect.Descriptor instead.
 func (*ExtensionConfigPatch) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{13}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ExtensionConfigPatch) GetEnabled() bool {
@@ -1017,7 +1205,7 @@ type SetExtensionConfigRequest struct {
 
 func (x *SetExtensionConfigRequest) Reset() {
 	*x = SetExtensionConfigRequest{}
-	mi := &file_owo_v1_extensions_proto_msgTypes[14]
+	mi := &file_owo_v1_extensions_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1217,7 @@ func (x *SetExtensionConfigRequest) String() string {
 func (*SetExtensionConfigRequest) ProtoMessage() {}
 
 func (x *SetExtensionConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_owo_v1_extensions_proto_msgTypes[14]
+	mi := &file_owo_v1_extensions_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1230,7 @@ func (x *SetExtensionConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetExtensionConfigRequest.ProtoReflect.Descriptor instead.
 func (*SetExtensionConfigRequest) Descriptor() ([]byte, []int) {
-	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{14}
+	return file_owo_v1_extensions_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SetExtensionConfigRequest) GetPath() string {
@@ -1065,6 +1253,21 @@ const file_owo_v1_extensions_proto_rawDesc = "" +
 	"\n" +
 	"\x17owo/v1/extensions.proto\x12\x06owo.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
 	"\x15ListExtensionsRequest\"Q\n" +
+	"\x1cListCatalogExtensionsRequest\x12\x1f\n" +
+	"\vsource_kind\x18\x01 \x01(\tR\n" +
+	"sourceKind\x12\x10\n" +
+	"\x03pin\x18\x02 \x01(\tR\x03pin\"\xbd\x01\n" +
+	"\fCatalogEntry\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x12\n" +
+	"\x04type\x18\x04 \x01(\tR\x04type\x12\x18\n" +
+	"\aversion\x18\x05 \x01(\tR\aversion\x12\x1f\n" +
+	"\vapi_version\x18\x06 \x01(\x05R\n" +
+	"apiVersion\x12\x14\n" +
+	"\x05error\x18\a \x01(\tR\x05error\"O\n" +
+	"\x1dListCatalogExtensionsResponse\x12.\n" +
+	"\aentries\x18\x01 \x03(\v2\x14.owo.v1.CatalogEntryR\aentries\"Q\n" +
 	"\x16ListExtensionsResponse\x127\n" +
 	"\n" +
 	"extensions\x18\x01 \x03(\v2\x17.owo.v1.ExtensionStatusR\n" +
@@ -1152,13 +1355,14 @@ const file_owo_v1_extensions_proto_rawDesc = "" +
 	"\b_trusted\"c\n" +
 	"\x19SetExtensionConfigRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x122\n" +
-	"\x05patch\x18\x02 \x01(\v2\x1c.owo.v1.ExtensionConfigPatchR\x05patch2\xb2\x03\n" +
+	"\x05patch\x18\x02 \x01(\v2\x1c.owo.v1.ExtensionConfigPatchR\x05patch2\x98\x04\n" +
 	"\x10ExtensionManager\x12O\n" +
 	"\x0eListExtensions\x12\x1d.owo.v1.ListExtensionsRequest\x1a\x1e.owo.v1.ListExtensionsResponse\x12I\n" +
 	"\fGetExtension\x12\x1b.owo.v1.GetExtensionRequest\x1a\x1c.owo.v1.GetExtensionResponse\x12T\n" +
 	"\x10InstallExtension\x12\x1f.owo.v1.InstallExtensionRequest\x1a\x1f.owo.v1.ExtensionStatusResponse\x12R\n" +
 	"\x0fUpdateExtension\x12\x1e.owo.v1.UpdateExtensionRequest\x1a\x1f.owo.v1.ExtensionStatusResponse\x12X\n" +
-	"\x12SetExtensionConfig\x12!.owo.v1.SetExtensionConfigRequest\x1a\x1f.owo.v1.ExtensionStatusResponseB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
+	"\x12SetExtensionConfig\x12!.owo.v1.SetExtensionConfigRequest\x1a\x1f.owo.v1.ExtensionStatusResponse\x12d\n" +
+	"\x15ListCatalogExtensions\x12$.owo.v1.ListCatalogExtensionsRequest\x1a%.owo.v1.ListCatalogExtensionsResponseB?Z=github.com/iwwwanow/owo/internal/packages/contracts;contractsb\x06proto3"
 
 var (
 	file_owo_v1_extensions_proto_rawDescOnce sync.Once
@@ -1172,57 +1376,63 @@ func file_owo_v1_extensions_proto_rawDescGZIP() []byte {
 	return file_owo_v1_extensions_proto_rawDescData
 }
 
-var file_owo_v1_extensions_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_owo_v1_extensions_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_owo_v1_extensions_proto_goTypes = []any{
-	(*ListExtensionsRequest)(nil),     // 0: owo.v1.ListExtensionsRequest
-	(*ListExtensionsResponse)(nil),    // 1: owo.v1.ListExtensionsResponse
-	(*GetExtensionRequest)(nil),       // 2: owo.v1.GetExtensionRequest
-	(*GetExtensionResponse)(nil),      // 3: owo.v1.GetExtensionResponse
-	(*InstallExtensionRequest)(nil),   // 4: owo.v1.InstallExtensionRequest
-	(*UpdateExtensionRequest)(nil),    // 5: owo.v1.UpdateExtensionRequest
-	(*ExtensionStatusResponse)(nil),   // 6: owo.v1.ExtensionStatusResponse
-	(*Value)(nil),                     // 7: owo.v1.Value
-	(*RevisionInfo)(nil),              // 8: owo.v1.RevisionInfo
-	(*ParamStatus)(nil),               // 9: owo.v1.ParamStatus
-	(*ExtensionStatus)(nil),           // 10: owo.v1.ExtensionStatus
-	(*AllowlistPatch)(nil),            // 11: owo.v1.AllowlistPatch
-	(*ParamPatch)(nil),                // 12: owo.v1.ParamPatch
-	(*ExtensionConfigPatch)(nil),      // 13: owo.v1.ExtensionConfigPatch
-	(*SetExtensionConfigRequest)(nil), // 14: owo.v1.SetExtensionConfigRequest
-	nil,                               // 15: owo.v1.ExtensionConfigPatch.ParamsEntry
-	(*timestamppb.Timestamp)(nil),     // 16: google.protobuf.Timestamp
+	(*ListExtensionsRequest)(nil),         // 0: owo.v1.ListExtensionsRequest
+	(*ListCatalogExtensionsRequest)(nil),  // 1: owo.v1.ListCatalogExtensionsRequest
+	(*CatalogEntry)(nil),                  // 2: owo.v1.CatalogEntry
+	(*ListCatalogExtensionsResponse)(nil), // 3: owo.v1.ListCatalogExtensionsResponse
+	(*ListExtensionsResponse)(nil),        // 4: owo.v1.ListExtensionsResponse
+	(*GetExtensionRequest)(nil),           // 5: owo.v1.GetExtensionRequest
+	(*GetExtensionResponse)(nil),          // 6: owo.v1.GetExtensionResponse
+	(*InstallExtensionRequest)(nil),       // 7: owo.v1.InstallExtensionRequest
+	(*UpdateExtensionRequest)(nil),        // 8: owo.v1.UpdateExtensionRequest
+	(*ExtensionStatusResponse)(nil),       // 9: owo.v1.ExtensionStatusResponse
+	(*Value)(nil),                         // 10: owo.v1.Value
+	(*RevisionInfo)(nil),                  // 11: owo.v1.RevisionInfo
+	(*ParamStatus)(nil),                   // 12: owo.v1.ParamStatus
+	(*ExtensionStatus)(nil),               // 13: owo.v1.ExtensionStatus
+	(*AllowlistPatch)(nil),                // 14: owo.v1.AllowlistPatch
+	(*ParamPatch)(nil),                    // 15: owo.v1.ParamPatch
+	(*ExtensionConfigPatch)(nil),          // 16: owo.v1.ExtensionConfigPatch
+	(*SetExtensionConfigRequest)(nil),     // 17: owo.v1.SetExtensionConfigRequest
+	nil,                                   // 18: owo.v1.ExtensionConfigPatch.ParamsEntry
+	(*timestamppb.Timestamp)(nil),         // 19: google.protobuf.Timestamp
 }
 var file_owo_v1_extensions_proto_depIdxs = []int32{
-	10, // 0: owo.v1.ListExtensionsResponse.extensions:type_name -> owo.v1.ExtensionStatus
-	10, // 1: owo.v1.GetExtensionResponse.extension:type_name -> owo.v1.ExtensionStatus
-	10, // 2: owo.v1.ExtensionStatusResponse.extension:type_name -> owo.v1.ExtensionStatus
-	16, // 3: owo.v1.RevisionInfo.installed_at:type_name -> google.protobuf.Timestamp
-	16, // 4: owo.v1.RevisionInfo.committed_at:type_name -> google.protobuf.Timestamp
-	7,  // 5: owo.v1.ParamStatus.default_value:type_name -> owo.v1.Value
-	7,  // 6: owo.v1.ParamStatus.value:type_name -> owo.v1.Value
-	7,  // 7: owo.v1.ParamStatus.effective:type_name -> owo.v1.Value
-	9,  // 8: owo.v1.ExtensionStatus.params:type_name -> owo.v1.ParamStatus
-	8,  // 9: owo.v1.ExtensionStatus.revision:type_name -> owo.v1.RevisionInfo
-	7,  // 10: owo.v1.ParamPatch.value:type_name -> owo.v1.Value
-	11, // 11: owo.v1.ExtensionConfigPatch.allowlist:type_name -> owo.v1.AllowlistPatch
-	15, // 12: owo.v1.ExtensionConfigPatch.params:type_name -> owo.v1.ExtensionConfigPatch.ParamsEntry
-	13, // 13: owo.v1.SetExtensionConfigRequest.patch:type_name -> owo.v1.ExtensionConfigPatch
-	12, // 14: owo.v1.ExtensionConfigPatch.ParamsEntry.value:type_name -> owo.v1.ParamPatch
-	0,  // 15: owo.v1.ExtensionManager.ListExtensions:input_type -> owo.v1.ListExtensionsRequest
-	2,  // 16: owo.v1.ExtensionManager.GetExtension:input_type -> owo.v1.GetExtensionRequest
-	4,  // 17: owo.v1.ExtensionManager.InstallExtension:input_type -> owo.v1.InstallExtensionRequest
-	5,  // 18: owo.v1.ExtensionManager.UpdateExtension:input_type -> owo.v1.UpdateExtensionRequest
-	14, // 19: owo.v1.ExtensionManager.SetExtensionConfig:input_type -> owo.v1.SetExtensionConfigRequest
-	1,  // 20: owo.v1.ExtensionManager.ListExtensions:output_type -> owo.v1.ListExtensionsResponse
-	3,  // 21: owo.v1.ExtensionManager.GetExtension:output_type -> owo.v1.GetExtensionResponse
-	6,  // 22: owo.v1.ExtensionManager.InstallExtension:output_type -> owo.v1.ExtensionStatusResponse
-	6,  // 23: owo.v1.ExtensionManager.UpdateExtension:output_type -> owo.v1.ExtensionStatusResponse
-	6,  // 24: owo.v1.ExtensionManager.SetExtensionConfig:output_type -> owo.v1.ExtensionStatusResponse
-	20, // [20:25] is the sub-list for method output_type
-	15, // [15:20] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	2,  // 0: owo.v1.ListCatalogExtensionsResponse.entries:type_name -> owo.v1.CatalogEntry
+	13, // 1: owo.v1.ListExtensionsResponse.extensions:type_name -> owo.v1.ExtensionStatus
+	13, // 2: owo.v1.GetExtensionResponse.extension:type_name -> owo.v1.ExtensionStatus
+	13, // 3: owo.v1.ExtensionStatusResponse.extension:type_name -> owo.v1.ExtensionStatus
+	19, // 4: owo.v1.RevisionInfo.installed_at:type_name -> google.protobuf.Timestamp
+	19, // 5: owo.v1.RevisionInfo.committed_at:type_name -> google.protobuf.Timestamp
+	10, // 6: owo.v1.ParamStatus.default_value:type_name -> owo.v1.Value
+	10, // 7: owo.v1.ParamStatus.value:type_name -> owo.v1.Value
+	10, // 8: owo.v1.ParamStatus.effective:type_name -> owo.v1.Value
+	12, // 9: owo.v1.ExtensionStatus.params:type_name -> owo.v1.ParamStatus
+	11, // 10: owo.v1.ExtensionStatus.revision:type_name -> owo.v1.RevisionInfo
+	10, // 11: owo.v1.ParamPatch.value:type_name -> owo.v1.Value
+	14, // 12: owo.v1.ExtensionConfigPatch.allowlist:type_name -> owo.v1.AllowlistPatch
+	18, // 13: owo.v1.ExtensionConfigPatch.params:type_name -> owo.v1.ExtensionConfigPatch.ParamsEntry
+	16, // 14: owo.v1.SetExtensionConfigRequest.patch:type_name -> owo.v1.ExtensionConfigPatch
+	15, // 15: owo.v1.ExtensionConfigPatch.ParamsEntry.value:type_name -> owo.v1.ParamPatch
+	0,  // 16: owo.v1.ExtensionManager.ListExtensions:input_type -> owo.v1.ListExtensionsRequest
+	5,  // 17: owo.v1.ExtensionManager.GetExtension:input_type -> owo.v1.GetExtensionRequest
+	7,  // 18: owo.v1.ExtensionManager.InstallExtension:input_type -> owo.v1.InstallExtensionRequest
+	8,  // 19: owo.v1.ExtensionManager.UpdateExtension:input_type -> owo.v1.UpdateExtensionRequest
+	17, // 20: owo.v1.ExtensionManager.SetExtensionConfig:input_type -> owo.v1.SetExtensionConfigRequest
+	1,  // 21: owo.v1.ExtensionManager.ListCatalogExtensions:input_type -> owo.v1.ListCatalogExtensionsRequest
+	4,  // 22: owo.v1.ExtensionManager.ListExtensions:output_type -> owo.v1.ListExtensionsResponse
+	6,  // 23: owo.v1.ExtensionManager.GetExtension:output_type -> owo.v1.GetExtensionResponse
+	9,  // 24: owo.v1.ExtensionManager.InstallExtension:output_type -> owo.v1.ExtensionStatusResponse
+	9,  // 25: owo.v1.ExtensionManager.UpdateExtension:output_type -> owo.v1.ExtensionStatusResponse
+	9,  // 26: owo.v1.ExtensionManager.SetExtensionConfig:output_type -> owo.v1.ExtensionStatusResponse
+	3,  // 27: owo.v1.ExtensionManager.ListCatalogExtensions:output_type -> owo.v1.ListCatalogExtensionsResponse
+	22, // [22:28] is the sub-list for method output_type
+	16, // [16:22] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_owo_v1_extensions_proto_init() }
@@ -1230,20 +1440,20 @@ func file_owo_v1_extensions_proto_init() {
 	if File_owo_v1_extensions_proto != nil {
 		return
 	}
-	file_owo_v1_extensions_proto_msgTypes[7].OneofWrappers = []any{
+	file_owo_v1_extensions_proto_msgTypes[10].OneofWrappers = []any{
 		(*Value_StringValue)(nil),
 		(*Value_IntegerValue)(nil),
 		(*Value_NumberValue)(nil),
 		(*Value_BooleanValue)(nil),
 	}
-	file_owo_v1_extensions_proto_msgTypes[13].OneofWrappers = []any{}
+	file_owo_v1_extensions_proto_msgTypes[16].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_owo_v1_extensions_proto_rawDesc), len(file_owo_v1_extensions_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

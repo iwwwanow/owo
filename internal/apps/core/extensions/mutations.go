@@ -19,6 +19,8 @@ type preparedExtension struct {
 	snapshotDir string
 	activeDir   string
 	sourceURL   string
+	location    string
+	pin         string
 	payloadHash string
 }
 
@@ -92,24 +94,53 @@ func readSourceConfig(sourceFull string) (ext.ParsedConfig, error) {
 	return ext.ParseConfig(data)
 }
 
-func (m *Manager) prepareSnapshotLocked(req ext.InstallRequest, existing *ext.OwnerConfig, txDir, sourceFull string) (preparedExtension, error) {
+func checkSourceMarkerDir(sourceDir string, extType ext.ManifestType) error {
+	entry, _ := ext.EntryFile(extType)
+	entryPath := filepath.Join(sourceDir, entry)
+	info, err := lstatFn(entryPath)
+	if err != nil {
+		return fmt.Errorf("%w: entry file not found", ext.ErrInvalidMarker)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: entry file must be a regular file", ext.ErrInvalidMarker)
+	}
+	data, err := readFileFn(entryPath)
+	if err != nil {
+		return fmt.Errorf("%w: read entry file: %v", ext.ErrInvalidMarker, err)
+	}
+	return ext.CheckMarker(data, extType)
+}
+
+func (m *Manager) prepareSnapshotLocked(req ext.InstallRequest, existing *ext.OwnerConfig, txDir string, source resolvedSource) (preparedExtension, error) {
 	var prepared preparedExtension
-	parsed, err := readSourceConfig(sourceFull)
+	parsed, err := readSourceConfig(source.sourceDir)
 	if err != nil {
 		return prepared, err
 	}
 	manifest := parsed.Manifest
-	if err := checkSourceMarker(sourceFull, m.paths.Uploads, req.Location, manifest.Type); err != nil {
+	if req.SourceKind != ext.SourceLocal && manifest.Type != ext.TypeClient {
+		return prepared, fmt.Errorf("%w: catalog source supports only client extensions, got %q", ext.ErrInvalidArgument, manifest.Type)
+	}
+	if req.SourceKind == ext.SourceLocal {
+		if err := checkSourceMarker(source.sourceDir, m.paths.Uploads, req.Location, manifest.Type); err != nil {
+			return prepared, err
+		}
+	} else if err := checkSourceMarkerDir(source.sourceDir, manifest.Type); err != nil {
 		return prepared, err
 	}
 	owner, err := ext.MergeOwnerConfig(manifest, existing)
 	if err != nil {
 		return prepared, err
 	}
-	if err := m.buildSnapshotLocked(txDir, sourceFull, manifest, owner, &prepared); err != nil {
+	if existing == nil && req.SourceKind == ext.SourceNative {
+		owner.Trusted = true
+	}
+	if err := m.buildSnapshotLocked(txDir, source.sourceDir, manifest, owner, &prepared); err != nil {
 		return prepared, err
 	}
-	prepared.sourceURL = "local:" + req.Location
+	prepared.sourceURL = source.sourceURL
+	prepared.location = source.location
+	prepared.pin = source.pin
 	prepared.manifest = manifest
 	prepared.owner = owner
 	return prepared, nil
@@ -159,13 +190,6 @@ func (m *Manager) stageRevisionLocked(req ext.InstallRequest, prepared preparedE
 	revDir, metaPath := revisionPaths(m.paths.Extensions, prepared.sourceURL, req.Path, prepared.payloadHash)
 	if meta, err := readMeta(metaPath); err == nil && meta.Status == "committed" {
 		if info, statErr := lstatFn(revDir); statErr == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
-			if meta.Pin != req.Pin || meta.Location != req.Location {
-				meta.Pin = req.Pin
-				meta.Location = req.Location
-				if err := writeMetaAtomic(metaPath, meta); err != nil {
-					return "", "", false, fmt.Errorf("update revision metadata: %w", err)
-				}
-			}
 			return revDir, metaPath, false, nil
 		}
 	}
@@ -181,8 +205,8 @@ func (m *Manager) stageRevisionLocked(req ext.InstallRequest, prepared preparedE
 		Schema:      revisionSchema,
 		SourceKind:  req.SourceKind,
 		Source:      prepared.sourceURL,
-		Location:    req.Location,
-		Pin:         req.Pin,
+		Location:    prepared.location,
+		Pin:         prepared.pin,
 		ModulePath:  req.Path,
 		ContentHash: prepared.payloadHash,
 		Status:      "staging",
@@ -211,7 +235,20 @@ func commitRevision(metaPath string) error {
 	return writeMetaAtomic(metaPath, meta)
 }
 
-// Install installs a local extension directory into a new uploads path.
+func updateRevisionIdentity(metaPath, pin, location string) error {
+	meta, err := readMeta(metaPath)
+	if err != nil {
+		return err
+	}
+	if meta.Pin == pin && meta.Location == location {
+		return nil
+	}
+	meta.Pin = pin
+	meta.Location = location
+	return writeMetaAtomic(metaPath, meta)
+}
+
+// Install installs an extension from a source into a new uploads path.
 func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -221,23 +258,39 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 	if err := validateTargetAndSource(req); err != nil {
 		return ext.Status{}, err
 	}
-	sourceFull, err := resolveSource(m.paths.Uploads, req)
+	txDir, err := m.newTx()
 	if err != nil {
 		return ext.Status{}, err
 	}
-	parsedSource, err := readSourceConfig(sourceFull)
+	keepTx := false
+	defer func() {
+		if !keepTx {
+			_ = removeAllFn(txDir)
+			cleanupTmpRoot(m.paths.Uploads)
+		}
+	}()
+	source, err := m.resolveExtensionSourceLocked(req, txDir)
 	if err != nil {
 		return ext.Status{}, err
+	}
+	parsedSource, err := readSourceConfig(source.sourceDir)
+	if err != nil {
+		return ext.Status{}, err
+	}
+	if req.SourceKind != ext.SourceLocal && parsedSource.Manifest.Type != ext.TypeClient {
+		return ext.Status{}, fmt.Errorf("%w: catalog source supports only client extensions, got %q", ext.ErrInvalidArgument, parsedSource.Manifest.Type)
 	}
 	moduleRel := req.Path
-	if parsedSource.Manifest.Type == ext.TypeServer {
-		moduleRel = req.Path + "/.meta"
-	}
+	rootCreated := false
 	var targetFull string
 	if parsedSource.Manifest.Type == ext.TypeServer {
+		moduleRel = req.Path + "/.meta"
 		rootFull, resolveErr := resolveNoSymlink(m.paths.Uploads, req.Path)
 		if resolveErr != nil && !errors.Is(resolveErr, os.ErrNotExist) {
 			return ext.Status{}, fmt.Errorf("stat extension target %q: %w", req.Path, resolveErr)
+		}
+		if resolveErr != nil {
+			rootCreated = true
 		}
 		if resolveErr == nil {
 			info, statErr := lstatFn(rootFull)
@@ -267,18 +320,7 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 			return ext.Status{}, fmt.Errorf("stat extension target %q: %w", req.Path, err)
 		}
 	}
-	txDir, err := m.newTx()
-	if err != nil {
-		return ext.Status{}, err
-	}
-	keepTx := false
-	defer func() {
-		if !keepTx {
-			_ = removeAllFn(txDir)
-			cleanupTmpRoot(m.paths.Uploads)
-		}
-	}()
-	prepared, err := m.prepareSnapshotLocked(req, nil, txDir, sourceFull)
+	prepared, err := m.prepareSnapshotLocked(req, nil, txDir, source)
 	if err != nil {
 		return ext.Status{}, err
 	}
@@ -317,14 +359,37 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 			if removeErr := removeAllFn(targetFull); removeErr != nil {
 				keepTx = true
 			}
+			cleanupFailedInstallRoot(targetFull, rootCreated)
 			removeRevision(metaPath)
 			return ext.Status{}, fmt.Errorf("commit extension %q: %w", req.Path, err)
 		}
+	} else if err := updateRevisionIdentity(metaPath, prepared.pin, prepared.location); err != nil {
+		if removeErr := removeAllFn(targetFull); removeErr != nil {
+			keepTx = true
+		}
+		cleanupFailedInstallRoot(targetFull, rootCreated)
+		return ext.Status{}, fmt.Errorf("update revision metadata for %q: %w", req.Path, err)
+	}
+	if err := writeActiveRevisionFromMeta(m.paths.Extensions, req.Path, metaPath); err != nil {
+		rollbackErr := removeAllFn(targetFull)
+		if rollbackErr != nil {
+			keepTx = true
+		} else {
+			cleanupFailedInstallRoot(targetFull, rootCreated)
+			removeRevision(metaPath)
+		}
+		return ext.Status{}, fmt.Errorf("record active revision for %q: %w", req.Path, err)
 	}
 	return m.buildStatusLocked(req.Path), nil
 }
 
-// Update replaces an existing extension active copy from a local source while
+func cleanupFailedInstallRoot(targetFull string, rootCreated bool) {
+	if rootCreated {
+		_ = removeFn(filepath.Dir(targetFull))
+	}
+}
+
+// Update replaces an existing extension active copy from a source while
 // preserving the owner config.
 func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 	m.mu.Lock()
@@ -364,10 +429,6 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 	if err != nil {
 		return ext.Status{}, fmt.Errorf("%w: %v", ext.ErrInvalidArgument, err)
 	}
-	sourceFull, err := resolveSource(m.paths.Uploads, req)
-	if err != nil {
-		return ext.Status{}, err
-	}
 	txDir, err := m.newTx()
 	if err != nil {
 		return ext.Status{}, err
@@ -379,7 +440,11 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 			cleanupTmpRoot(m.paths.Uploads)
 		}
 	}()
-	prepared, err := m.prepareSnapshotLocked(req, &existing.Owner, txDir, sourceFull)
+	source, err := m.resolveExtensionSourceLocked(req, txDir)
+	if err != nil {
+		return ext.Status{}, err
+	}
+	prepared, err := m.prepareSnapshotLocked(req, &existing.Owner, txDir, source)
 	if err != nil {
 		return ext.Status{}, err
 	}
@@ -402,6 +467,11 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 				removeRevision(metaPath)
 				return ext.Status{}, fmt.Errorf("commit extension %q: %w", req.Path, err)
 			}
+		} else if err := updateRevisionIdentity(metaPath, prepared.pin, prepared.location); err != nil {
+			return ext.Status{}, fmt.Errorf("update revision metadata for %q: %w", req.Path, err)
+		}
+		if err := writeActiveRevisionFromMeta(m.paths.Extensions, req.Path, metaPath); err != nil {
+			return ext.Status{}, fmt.Errorf("record active revision for %q: %w", req.Path, err)
 		}
 		return m.buildStatusLocked(req.Path), nil
 	}
@@ -447,6 +517,27 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 			}
 			return ext.Status{}, fmt.Errorf("commit extension %q: %w", req.Path, err)
 		}
+	} else if err := updateRevisionIdentity(metaPath, prepared.pin, prepared.location); err != nil {
+		rollbackErr := removeAllFn(moduleDir)
+		if rollbackErr == nil {
+			rollbackErr = renameFn(backup, moduleDir)
+		}
+		if rollbackErr != nil {
+			keepTx = true
+		}
+		return ext.Status{}, fmt.Errorf("update revision metadata for %q: %w", req.Path, err)
+	}
+	if err := writeActiveRevisionFromMeta(m.paths.Extensions, req.Path, metaPath); err != nil {
+		rollbackErr := removeAllFn(moduleDir)
+		if rollbackErr == nil {
+			rollbackErr = renameFn(backup, moduleDir)
+		}
+		if rollbackErr != nil {
+			keepTx = true
+		} else if created {
+			removeRevision(metaPath)
+		}
+		return ext.Status{}, fmt.Errorf("record active revision for %q: %w", req.Path, err)
 	}
 	return m.buildStatusLocked(req.Path), nil
 }

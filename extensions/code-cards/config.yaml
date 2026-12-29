@@ -1,0 +1,5 @@
+name: code-cards
+description: Code page card image quality and xtc-toaster tile animation
+type: client
+version: "1.0.0"
+apiVersion: 1

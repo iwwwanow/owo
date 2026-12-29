@@ -31,12 +31,14 @@ implementation and deployment questions stay in the linked backlog notes.
   grouped backup endpoints, streaming responses. It holds no business logic,
   state or database. Admin extension management routes live under the reserved
   `/admin/extensions` prefix (`GET /admin/extensions`,
-  `GET|PATCH /admin/extensions/item/{path}`, `POST /admin/extensions/install`,
-  `POST /admin/extensions/update`) and reuse Bearer `ADMIN_TOKEN`; install,
-  update and status extend the write deadline through
-  `http.NewResponseController` (the response writer wrapper supports `Unwrap`).
-  Gateway checks reserved routes before `?static`/`?api` and dispatching to
-  active server modules; `.env`/`.env.*` are hidden everywhere.
+  `GET /admin/extensions/catalog`, `GET|PATCH /admin/extensions/item/{path}`,
+  `POST /admin/extensions/install`, `POST /admin/extensions/update`) and reuse
+  Bearer `ADMIN_TOKEN`; the catalog route additionally requires
+  `gateway.script-library`. List, catalog, install, update and status extend the
+  write deadline through `http.NewResponseController` (the response writer
+  wrapper supports `Unwrap`). Gateway checks reserved routes before
+  `?static`/`?api` and dispatching to active server modules; `.env`/`.env.*` are
+  hidden everywhere.
 - **renderer** — HTML presentation: templates, markdown, SEO/head, client
   scripts and optional rendering of features. It has no durable state.
 - **worker** — background work: periodic uploads scanner and git status/pull
@@ -62,21 +64,28 @@ implementation and deployment questions stay in the linked backlog notes.
   `journal/backlog/2026-12-28_git-defaults-open-question.md`).
 - `domain` is not a service.
 - **CLI (`cmd/cli`, binary `owo`)** — gRPC client for core operations:
-  `owo extensions [--json] list|status|install|update|enable|disable|set`
-  (feature-gated by `core.extensions`, `CORE_ADDR` default `127.0.0.1:9001`) and
-  `owo openapi [--base file]` (prints the merged OpenAPI 3.1 document using the
-  embedded static gateway spec by default).
+  `owo extensions [--json] list|status|install|update|catalog|enable|disable|set`
+  (feature-gated by `core.extensions` and `core.script-library`, `CORE_ADDR`
+  default `127.0.0.1:9001`); `install`/`update` accept `--source
+  local|native|community` and `--pin`, `catalog` accepts `--source
+  native|community --pin PIN`; `owo openapi [--base file]` prints the merged
+  OpenAPI 3.1 document using the embedded static gateway spec by default.
 - **Extension manager (core)** — owns the extension contract: strict
-  `config.yaml` manifest/owner config, `OWO` marker, local source validation,
-  revision store under `extensions/` (schema A), staging/backup in
-  `uploads/.owo.tmp`, generic `KeyStore` under `keys/`, and the gRPC
-  `ExtensionManager` service. Shared contracts live in
+  `config.yaml` manifest/owner config, `OWO` marker, local/upload and remote
+  catalog source validation (`native` from `iwwwanow/owo`, `community` from
+  `OWO_COMMUNITY_CATALOG_URL`), archive download/extraction with redirect,
+  path and size limits, catalog listing, revision store under `extensions/`
+  (schema A) with an active-revision pointer under `extensions/state/`,
+  staging/backup in `uploads/.owo.tmp`, generic `KeyStore` under `keys/`, and
+  the gRPC `ExtensionManager` service. Shared contracts live in
   `internal/packages/layout` and `internal/packages/extensions`; key handling is
   in `internal/packages/keystore`. Features `core.extensions`,
-  `gateway.extensions`, `core.server-modules`, `core.events`,
-  `gateway.server-modules` and `worker.private` are active;
-  `core.script-library` and `admin.panel` remain reserved disabled (`admin.panel`
-  is published only when service `admin` registers).
+  `gateway.extensions`, `core.script-library`, `gateway.script-library`,
+  `core.server-modules`, `core.events`, `gateway.server-modules` and
+  `worker.private` are active; `admin.panel` remains reserved disabled
+  (`admin.panel` is published only when service `admin` registers). Browser
+  sandboxing of untrusted client scripts is deferred to a separate task and not
+  implemented here.
 
 ## Dependencies and ownership
 

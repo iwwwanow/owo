@@ -444,6 +444,7 @@ type fakeExtensionClient struct {
 	install func(context.Context, ext.InstallRequest) (ext.Status, error)
 	update  func(context.Context, ext.InstallRequest) (ext.Status, error)
 	set     func(context.Context, string, ext.ConfigPatch) (ext.Status, error)
+	catalog func(context.Context, string, string) ([]ext.CatalogEntry, error)
 }
 
 func (f *fakeExtensionClient) ListExtensions(ctx context.Context) ([]ext.Status, error) {
@@ -475,6 +476,71 @@ func (f *fakeExtensionClient) SetExtensionConfig(ctx context.Context, path strin
 		return f.set(ctx, path, patch)
 	}
 	return ext.Status{}, status.Error(codes.Unimplemented, "set")
+}
+func (f *fakeExtensionClient) ListCatalogExtensions(ctx context.Context, sourceKind, pin string) ([]ext.CatalogEntry, error) {
+	if f.catalog != nil {
+		return f.catalog(ctx, sourceKind, pin)
+	}
+	return nil, status.Error(codes.Unimplemented, "catalog")
+}
+
+func TestGatewayCatalogRoute(t *testing.T) {
+	client := &fakeExtensionClient{catalog: func(_ context.Context, source, pin string) ([]ext.CatalogEntry, error) {
+		if source != "native" || pin != "v1" {
+			t.Errorf("catalog args = %q %q", source, pin)
+		}
+		return []ext.CatalogEntry{{
+			Path: "demo", Name: "demo", Description: "desc", Type: ext.TypeClient,
+			Version: "1.0.0", APIVersion: 1,
+		}, {Path: "broken", Error: "bad manifest"}}, nil
+	}}
+	s := newFakeGateway(nil, nil, nil)
+	s.extensions = client
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/admin/extensions/catalog?source=native&pin=v1"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("catalog status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var entries []extensionCatalogEntry
+	if err := json.Unmarshal(rec.Body.Bytes(), &entries); err != nil {
+		t.Fatalf("catalog JSON: %v", err)
+	}
+	if len(entries) != 2 || entries[0].Path != "demo" || entries[0].Type != "client" ||
+		entries[0].APIVersion != 1 || entries[1].Error != "bad manifest" {
+		t.Errorf("catalog entries = %+v", entries)
+	}
+	// Method, auth and feature checks.
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, authorizedRequest(http.MethodPost, "/admin/extensions/catalog?source=native&pin=v1"))
+	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != http.MethodGet {
+		t.Errorf("method status = %d allow=%q", rec.Code, rec.Header().Get("Allow"))
+	}
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/extensions/catalog?source=native&pin=v1", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("unauthorized status = %d", rec.Code)
+	}
+	disabled := newFakeGateway(featureSourceFunc(func(id string) (domain.FeatureStatus, bool, error) {
+		if id == domain.FeatureGatewayScriptLibrary {
+			return domain.FeatureStatus{ID: id, State: domain.FeatureStateInactive, Reason: "disabled"}, true, nil
+		}
+		return domain.FeatureStatus{ID: id, State: domain.FeatureStateActive}, true, nil
+	}), nil, nil)
+	disabled.extensions = client
+	rec = httptest.NewRecorder()
+	disabled.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/admin/extensions/catalog?source=native&pin=v1"))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("disabled feature status = %d", rec.Code)
+	}
+	// Catalog errors map through the shared mapper.
+	s.extensions = &fakeExtensionClient{catalog: func(context.Context, string, string) ([]ext.CatalogEntry, error) {
+		return nil, status.Error(codes.InvalidArgument, "bad source")
+	}}
+	rec = httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, authorizedRequest(http.MethodGet, "/admin/extensions/catalog?source=local&pin=v1"))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("catalog error status = %d", rec.Code)
+	}
 }
 
 func TestGatewayExtensionErrorMapping(t *testing.T) {

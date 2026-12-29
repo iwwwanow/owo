@@ -48,6 +48,12 @@ type CoreConfig struct {
 	ModuleMaxDataBytes     int64
 	ModuleHTTPTimeout      time.Duration
 	ModuleHTTPMaxBytes     int64
+
+	CommunityCatalogURL      string
+	CatalogArchiveMaxBytes   int64
+	CatalogExtractedMaxBytes int64
+	CatalogMaxFiles          int64
+	CatalogHTTPTimeout       time.Duration
 }
 
 // LoadCore reads the runtime configuration of the core service. It reads only
@@ -120,6 +126,26 @@ func LoadCore(getenv func(string) string) (CoreConfig, error) {
 	if err != nil {
 		return CoreConfig{}, err
 	}
+	communityURL, err := config.ParseCatalogURL(getenv(config.EnvCommunityCatalogURL))
+	if err != nil {
+		return CoreConfig{}, fmt.Errorf("%s: %w", config.EnvCommunityCatalogURL, err)
+	}
+	catalogArchiveMax, err := config.ParsePositiveInt(config.EnvCatalogArchiveMaxBytes, getenv(config.EnvCatalogArchiveMaxBytes), config.DefaultCatalogArchiveMaxBytes)
+	if err != nil {
+		return CoreConfig{}, err
+	}
+	catalogExtractedMax, err := config.ParsePositiveInt(config.EnvCatalogExtractedMaxBytes, getenv(config.EnvCatalogExtractedMaxBytes), config.DefaultCatalogExtractedMaxBytes)
+	if err != nil {
+		return CoreConfig{}, err
+	}
+	catalogMaxFiles, err := config.ParsePositiveInt(config.EnvCatalogMaxFiles, getenv(config.EnvCatalogMaxFiles), config.DefaultCatalogMaxFiles)
+	if err != nil {
+		return CoreConfig{}, err
+	}
+	catalogTimeout, err := config.ParsePositiveDuration(config.EnvCatalogHTTPTimeout, getenv(config.EnvCatalogHTTPTimeout), config.DefaultCatalogHTTPTimeout)
+	if err != nil {
+		return CoreConfig{}, err
+	}
 	return CoreConfig{
 		ListenAddr:       config.ValueOrDefault(getenv("CORE_LISTEN_ADDR"), config.DefaultCoreAddr),
 		Layout:           layout.FromEnv(getenv),
@@ -140,5 +166,11 @@ func LoadCore(getenv func(string) string) (CoreConfig, error) {
 		ModuleMaxDataBytes:     moduleMaxDataBytes,
 		ModuleHTTPTimeout:      moduleHTTPTimeout,
 		ModuleHTTPMaxBytes:     moduleHTTPMaxBytes,
+
+		CommunityCatalogURL:      communityURL,
+		CatalogArchiveMaxBytes:   catalogArchiveMax,
+		CatalogExtractedMaxBytes: catalogExtractedMax,
+		CatalogMaxFiles:          catalogMaxFiles,
+		CatalogHTTPTimeout:       catalogTimeout,
 	}, nil
 }

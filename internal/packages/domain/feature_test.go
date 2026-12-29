@@ -22,7 +22,7 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 			{ID: FeatureCoreExtensions, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
 			{ID: FeatureCoreServerModules, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: true},
 			{ID: FeatureCoreEvents, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
-			{ID: FeatureCoreScriptLibrary, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: false},
+			{ID: FeatureCoreScriptLibrary, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: true},
 		},
 		ServiceRenderer: {
 			{ID: FeatureRendererPages, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCorePages, 1)}, Enabled: true},
@@ -40,6 +40,7 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 			{ID: FeatureGatewaySitemap, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureRendererSitemap, 1)}, Enabled: true},
 			{ID: FeatureGatewayExtensions, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: true},
 			{ID: FeatureGatewayServerModules, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreServerModules, 1)}, Enabled: true},
+			{ID: FeatureGatewayScriptLibrary, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureGatewayExtensions, 1), featureReq(FeatureCoreScriptLibrary, 1)}, Enabled: true},
 		},
 		ServiceWorker: {
 			{ID: FeatureWorkerCacheCleanup, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreCache, 1)}, Enabled: true},

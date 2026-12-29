@@ -25,6 +25,11 @@ Environment variables are read once at service startup. Each service reads only 
 | `PRIVATE_DIR` | core, worker | `$OWO_ROOT/private` | Private instance files directory (encrypted `.env.encrypted`, private-only files) |
 | `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed backup size for `/backup/{group}` and `/backup/all`; larger returns `413` |
 | `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup/{group}` and `/backup/all`; more returns `413` |
+| `OWO_COMMUNITY_CATALOG_URL` | core | — | External community catalog repository URL (`https://github.com/<owner>/<repo>`); empty disables the community source with a clear error |
+| `CATALOG_ARCHIVE_MAX_BYTES` | core | `67108864` | Maximum downloaded catalog archive size in bytes (64 MiB); larger returns `413` |
+| `CATALOG_EXTRACTED_MAX_BYTES` | core | `134217728` | Maximum total extracted catalog size in bytes (128 MiB); larger returns `413` |
+| `CATALOG_MAX_FILES` | core | `10000` | Maximum number of files extracted from a catalog archive; larger returns `413` |
+| `CATALOG_HTTP_TIMEOUT` | core | `2m` | Timeout for one catalog archive download (Go duration) |
 | `FEATURE_LEASE_TTL` | core | `30s` | Feature registration lease TTL; clients take the TTL from the registration response |
 | `RENDERER_LISTEN_ADDR` | renderer | `127.0.0.1:9002` | Renderer gRPC listen address |
 | `TEMPLATES_DIR` | renderer | `/var/www/owo/templates` | Path to page templates |
@@ -49,7 +54,7 @@ Environment variables are read once at service startup. Each service reads only 
 | `MODULE_HTTP_MAX_BYTES` | core | `1048576` | Maximum outbound HTTP response size read by a module |
 | `TZ` | all | `Europe/Moscow` | Timezone |
 
-`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES`, `BACKUP_MAX_FILES`, `EVENT_MAX_ATTEMPTS`, `MODULE_MAX_INSTRUCTIONS`, `MODULE_MAX_REQUEST_BYTES`, `MODULE_MAX_RESPONSE_BYTES`, `MODULE_MAX_DATA_BYTES` and `MODULE_HTTP_MAX_BYTES` must be positive integers. All durations (`EVENT_POLL_INTERVAL`, `MODULE_REQUEST_TIMEOUT`, `MODULE_HTTP_TIMEOUT`, `PRIVATE_SCAN_INTERVAL`, git-pull/scan durations) must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
+`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES`, `BACKUP_MAX_FILES`, `CATALOG_ARCHIVE_MAX_BYTES`, `CATALOG_EXTRACTED_MAX_BYTES`, `CATALOG_MAX_FILES`, `EVENT_MAX_ATTEMPTS`, `MODULE_MAX_INSTRUCTIONS`, `MODULE_MAX_REQUEST_BYTES`, `MODULE_MAX_RESPONSE_BYTES`, `MODULE_MAX_DATA_BYTES` and `MODULE_HTTP_MAX_BYTES` must be positive integers; `OWO_COMMUNITY_CATALOG_URL` must be a GitHub repository URL `https://github.com/<owner>/<repo>` without credentials, query, fragment or extra path. All durations (`CATALOG_HTTP_TIMEOUT`, `EVENT_POLL_INTERVAL`, `MODULE_REQUEST_TIMEOUT`, `MODULE_HTTP_TIMEOUT`, `PRIVATE_SCAN_INTERVAL`, git-pull/scan durations) must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
 
 `OWO_ROOT` defaults to `/var/www/owo`; per-group override variables win over the root-derived defaults (used for dev/tests). Existing installations with the legacy `owo.data`/`owo.keys` names are not migrated automatically: move uploads and recreate the layout with `scripts/install.sh update`. `scripts/dev.sh` uses `OWO_ROOT=$ROOT/tmp/owo` with `PUBLIC_DIR=test/uploads` and `WORKER_DB_PATH=$OWO_ROOT/data/worker.db`.
 

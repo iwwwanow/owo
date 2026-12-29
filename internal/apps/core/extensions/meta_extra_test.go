@@ -119,7 +119,8 @@ func TestEnsureDirPathAndMarkerErrors(t *testing.T) {
 func TestPrepareSnapshotSourceConfigError(t *testing.T) {
 	m, _ := setupManager(t)
 	tx := t.TempDir()
-	if _, err := m.prepareSnapshotLocked(ext.InstallRequest{Path: "x", SourceKind: "local", Location: ".sources/x"}, nil, tx, filepath.Join(t.TempDir(), "missing")); !errors.Is(err, ext.ErrInvalidArgument) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	if _, err := m.prepareSnapshotLocked(ext.InstallRequest{Path: "x", SourceKind: "local", Location: ".sources/x"}, nil, tx, resolvedSource{sourceDir: missing, sourceURL: "local:.sources/x", location: ".sources/x"}); !errors.Is(err, ext.ErrInvalidArgument) {
 		t.Fatalf("missing source config = %v", err)
 	}
 }

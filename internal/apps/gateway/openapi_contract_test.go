@@ -33,6 +33,7 @@ var contractRoutes = []contractRoute{
 	{path: "/robots.txt", methods: []string{"get"}, responses: []string{"200", "405"}},
 	{path: "/sitemap.xml", methods: []string{"get"}, responses: []string{"200", "405"}},
 	{path: "/admin/extensions", methods: []string{"get"}, secured: true, responses: []string{"200", "401", "404", "405", "500"}},
+	{path: "/admin/extensions/catalog", methods: []string{"get"}, secured: true, responses: []string{"200", "400", "401", "404", "405", "413", "500"}},
 	{path: "/admin/extensions/install", methods: []string{"post"}, secured: true, responses: []string{"200", "400", "401", "404", "405", "409", "413", "500"}},
 	{path: "/admin/extensions/update", methods: []string{"post"}, secured: true, responses: []string{"200", "400", "401", "404", "405", "413", "500"}},
 	{path: "/admin/extensions/item/{path}", methods: []string{"get", "patch"}, secured: true, responses: []string{"200", "400", "401", "404", "405", "500"}},

@@ -163,3 +163,22 @@ func (c *Client) SetExtensionConfig(ctx context.Context, path string, patch ext.
 	}
 	return extensionStatusFromProto(resp.GetExtension()), nil
 }
+
+// ListCatalogExtensions lists extensions available in a catalog source.
+func (c *Client) ListCatalogExtensions(ctx context.Context, sourceKind, pin string) ([]ext.CatalogEntry, error) {
+	resp, err := c.Extensions.ListCatalogExtensions(ctx, &contracts.ListCatalogExtensionsRequest{
+		SourceKind: sourceKind, Pin: pin,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ext.CatalogEntry, len(resp.GetEntries()))
+	for i, entry := range resp.GetEntries() {
+		out[i] = ext.CatalogEntry{
+			Path: entry.GetPath(), Name: entry.GetName(), Description: entry.GetDescription(),
+			Type: ext.ManifestType(entry.GetType()), Version: entry.GetVersion(),
+			APIVersion: int(entry.GetApiVersion()), Error: entry.GetError(),
+		}
+	}
+	return out, nil
+}

@@ -100,11 +100,12 @@ Set `ADMIN_TOKEN` to enable the admin routes. When the variable is unset, those 
 | `/backup/all` | `GET` | Stream a zip archive of all groups with the same rules as `/backup/{group}`. |
 | `/cache/clear` | `POST` | Clear and recreate the image resize cache; returns `204 No Content`. |
 | `/admin/extensions` | `GET` | List extensions discovered in uploads with status, params and revision |
+| `/admin/extensions/catalog` | `GET` | List available extensions in `native` or `community` catalog at a pin (`?source=native|community&pin=<tag-or-commit>`); requires `gateway.script-library` |
 | `/admin/extensions/item/{path}` | `GET`, `PATCH` | Get status or patch owner config (`enabled`, `trusted`, `allowlist`, `params`; missing fields unchanged, `params.<name>: null` resets to default) |
-| `/admin/extensions/install` | `POST` | Install a local uploads-relative source (`{"path","sourceKind":"local","location","pin"}`); existing target returns `409` |
-| `/admin/extensions/update` | `POST` | Update an existing extension from a local source while preserving owner config |
+| `/admin/extensions/install` | `POST` | Install a source (`{"path","sourceKind":"local|native|community","location","pin"}`); remote `location` is a `<name>` under `extensions/` in the catalog and `pin` is required; existing target returns `409` |
+| `/admin/extensions/update` | `POST` | Update an existing extension from a source while preserving owner config; remote sources require `pin` |
 
-All admin routes require `Authorization: Bearer <ADMIN_TOKEN>`. When the token is unset they return `404`; an inactive gateway feature also returns `404` (checked before method/auth). A missing or invalid token returns `401` with `WWW-Authenticate: Bearer`; a wrong HTTP method returns `405` with `Allow`. Extension routes map invalid/manifest errors to `400`, conflicts to `409`, not found to `404`, limit to `413`, internal errors to `500`; install/update/status extend the write deadline beyond the default `30s`. Exceeding `BACKUP_MAX_BYTES` or `BACKUP_MAX_FILES` returns `413`; a backup filesystem or snapshot failure returns `500` (fail-closed before archive headers). Backup archives are plain zips protected by Bearer auth/TLS; passphrase protection for `keys`/`private` is not implemented in v1.
+All admin routes require `Authorization: Bearer <ADMIN_TOKEN>`. When the token is unset they return `404`; an inactive gateway feature also returns `404` (checked before method/auth); the catalog route additionally requires `gateway.script-library` (`404` if inactive). A missing or invalid token returns `401` with `WWW-Authenticate: Bearer`; a wrong HTTP method returns `405` with `Allow`. Extension routes map invalid/manifest errors to `400`, conflicts to `409`, not found to `404`, limit to `413`, internal errors to `500`; install/update/list/catalog/status extend the write deadline beyond the default `30s`. Native extensions are installed with `trusted: true` by default; community/local extensions are untrusted by default; the owner can change trust with `set`/PATCH; browser sandboxing for untrusted client scripts is not implemented yet and is deferred. Community catalog URL and archive limits are configured with `OWO_COMMUNITY_CATALOG_URL` and `CATALOG_*` variables (see [Configuration](./configuration.md)). Exceeding `BACKUP_MAX_BYTES` or `BACKUP_MAX_FILES` returns `413`; a backup filesystem or snapshot failure returns `500` (fail-closed before archive headers). Backup archives are plain zips protected by Bearer auth/TLS; passphrase protection for `keys`/`private` is not implemented in v1.
 
 ```sh
 curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/backup
@@ -125,8 +126,9 @@ CLI equivalents (gRPC to core, `CORE_ADDR` default `127.0.0.1:9001`):
 ```sh
 owo extensions list [--json]
 owo extensions status <path>
-owo extensions install <path> <location> [--pin PIN]
-owo extensions update <path> <location> [--pin PIN]
+owo extensions install <path> <location> [--source local|native|community] [--pin PIN]
+owo extensions update <path> <location> [--source local|native|community] [--pin PIN]
+owo extensions catalog --source native|community --pin PIN [--json]
 owo extensions enable|disable <path>
 owo extensions set <path> --enabled bool --trusted bool --allowlist host1,host2 --param name=value --reset-param name
 owo openapi [--base file]

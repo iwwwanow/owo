@@ -43,6 +43,7 @@ const (
 	FeatureGatewayRobots        = "gateway.robots"
 	FeatureGatewaySitemap       = "gateway.sitemap"
 	FeatureGatewayExtensions    = "gateway.extensions"
+	FeatureGatewayScriptLibrary = "gateway.script-library"
 	FeatureGatewayServerModules = "gateway.server-modules"
 
 	FeatureWorkerCacheCleanup = "worker.cache-cleanup"
@@ -134,7 +135,7 @@ var featureCatalog = map[string][]Feature{
 		feature(FeatureCoreExtensions, FeatureCoreContent),
 		feature(FeatureCoreServerModules, FeatureCoreExtensions),
 		feature(FeatureCoreEvents, FeatureCoreContent),
-		reservedFeature(FeatureCoreScriptLibrary, FeatureCoreExtensions),
+		feature(FeatureCoreScriptLibrary, FeatureCoreExtensions),
 	},
 	ServiceRenderer: {
 		feature(FeatureRendererPages, FeatureCorePages),
@@ -152,6 +153,7 @@ var featureCatalog = map[string][]Feature{
 		feature(FeatureGatewaySitemap, FeatureRendererSitemap),
 		feature(FeatureGatewayExtensions, FeatureCoreExtensions),
 		feature(FeatureGatewayServerModules, FeatureCoreServerModules),
+		feature(FeatureGatewayScriptLibrary, FeatureGatewayExtensions, FeatureCoreScriptLibrary),
 	},
 	ServiceWorker: {
 		feature(FeatureWorkerCacheCleanup, FeatureCoreCache),
