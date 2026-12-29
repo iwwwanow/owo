@@ -14,21 +14,21 @@ import (
 
 func TestCheckSourceMarkerAndUpdateIdentityErrors(t *testing.T) {
 	dir := t.TempDir()
-	if err := checkSourceMarker(dir, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
+	if err := checkSourceMarkerDir(dir, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
 		t.Errorf("missing marker err = %v", err)
 	}
 	symlinkDir := t.TempDir()
 	if err := os.Symlink("target", filepath.Join(symlinkDir, "index.js")); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkSourceMarker(symlinkDir, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
+	if err := checkSourceMarkerDir(symlinkDir, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
 		t.Errorf("symlink marker err = %v", err)
 	}
 	dirEntry := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dirEntry, "index.js"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkSourceMarker(dirEntry, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
+	if err := checkSourceMarkerDir(dirEntry, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
 		t.Errorf("dir marker err = %v", err)
 	}
 	readErrDir := t.TempDir()
@@ -41,7 +41,7 @@ func TestCheckSourceMarkerAndUpdateIdentityErrors(t *testing.T) {
 		}
 		return os.ReadFile(path)
 	})
-	if err := checkSourceMarker(readErrDir, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
+	if err := checkSourceMarkerDir(readErrDir, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
 		t.Errorf("read marker err = %v", err)
 	}
 	stub(t, &readFileFn, os.ReadFile)
@@ -49,14 +49,14 @@ func TestCheckSourceMarkerAndUpdateIdentityErrors(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(badDir, "index.js"), []byte("bad\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkSourceMarker(badDir, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
+	if err := checkSourceMarkerDir(badDir, ext.TypeClient); !errors.Is(err, ext.ErrInvalidMarker) {
 		t.Errorf("bad marker err = %v", err)
 	}
 	goodDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(goodDir, "index.js"), []byte("// OWO\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := checkSourceMarker(goodDir, ext.TypeClient); err != nil {
+	if err := checkSourceMarkerDir(goodDir, ext.TypeClient); err != nil {
 		t.Errorf("good marker err = %v", err)
 	}
 	if err := updateRevisionIdentity(filepath.Join(t.TempDir(), "missing.meta.json"), "v1", "x"); err == nil {
@@ -333,6 +333,18 @@ func TestLatestRevisionFallbackBranches(t *testing.T) {
 	st, err := m.Get("apps/fallback")
 	if err != nil || st.Revision == nil || st.Revision.SourceKind != ext.SourceLocal {
 		t.Errorf("fallback status = %+v, err = %v", st.Revision, err)
+	}
+}
+
+func TestPrepareSnapshotRejectsRemoteServerType(t *testing.T) {
+	m, _ := setupManager(t)
+	sourceDir := t.TempDir()
+	writeFile(t, filepath.Join(sourceDir, "config.yaml"), strings.Replace(remoteClientConfig, "type: client", "type: server", 1))
+	writeFile(t, filepath.Join(sourceDir, "index.lua"), "-- OWO\ndemo\n")
+	if _, err := m.prepareSnapshotLocked(ext.InstallRequest{
+		Path: "apps/demo", SourceKind: ext.SourceNative, Location: "demo", Pin: "v1",
+	}, nil, t.TempDir(), resolvedSource{sourceDir: sourceDir, sourceURL: "https://github.com/iwwwanow/owo", location: "extensions/demo", pin: "v1"}); !errors.Is(err, ext.ErrInvalidArgument) {
+		t.Errorf("remote server type err = %v", err)
 	}
 }
 

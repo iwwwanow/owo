@@ -19,6 +19,7 @@ type GitCoreClient interface {
 	ClaimGitPulls(ctx context.Context, limit uint32) ([]domain.GitPullCommand, error)
 	CompleteGitPull(ctx context.Context, result domain.GitPullResult) error
 	ReportResourceChanges(ctx context.Context, source string, paths []string) (uint32, error)
+	ReportResourceDeletes(ctx context.Context, source string, paths []string) (uint32, error)
 }
 
 // GitWorkerOptions configures the git scanner and pull worker.
@@ -348,6 +349,15 @@ func (w *GitWorker) reportChanges(ctx context.Context, paths []string) {
 	}
 }
 
+func (w *GitWorker) reportDeletes(ctx context.Context, paths []string) {
+	if len(paths) == 0 || w.core == nil {
+		return
+	}
+	if _, err := w.core.ReportResourceDeletes(ctx, gitEventSource, paths); err != nil {
+		w.logger.Warn("report resource deletes failed", "error", err)
+	}
+}
+
 func (w *GitWorker) pollPulls(ctx context.Context) {
 	if !w.featureActive(ctx) {
 		return
@@ -412,7 +422,7 @@ func (w *GitWorker) pullOne(ctx context.Context, cmd domain.GitPullCommand) {
 }
 
 func (w *GitWorker) handlePullChanges(ctx context.Context, repoPath string, outcome PullOutcome) {
-	if outcome.DiffOK && len(outcome.Changed) > 0 {
+	if outcome.DiffOK && (len(outcome.Changed) > 0 || len(outcome.Deleted) > 0) {
 		initialized, err := w.scanner.Initialized(ctx, repoPath)
 		if err != nil {
 			w.logger.Warn("read snapshot baseline failed", "path", repoPath, "error", err)
@@ -420,8 +430,10 @@ func (w *GitWorker) handlePullChanges(ctx context.Context, repoPath string, outc
 		}
 		if initialized {
 			w.reportChanges(ctx, outcome.Changed)
+			w.reportDeletes(ctx, outcome.Deleted)
 		}
-		suppress := suppressionSet(outcome.Changed, repoPath)
+		all := append(append([]string{}, outcome.Changed...), outcome.Deleted...)
+		suppress := suppressionSet(all, repoPath)
 		changes, scanErr := w.scanner.ScanRepo(ctx, repoPath, suppress)
 		if scanErr != nil {
 			w.logger.Warn("scan repository after pull failed", "path", repoPath, "error", scanErr.Error())

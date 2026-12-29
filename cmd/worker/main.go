@@ -70,6 +70,14 @@ func run() error {
 		BackoffMax:    cfg.GitBackoffMax,
 		Logger:        logger,
 	})
+	privateWorker := worker.NewPrivateWorker(worker.PrivateOptions{
+		UploadsDir:   cfg.PublicDir,
+		PrivateDir:   cfg.PrivateDir,
+		KeysDir:      cfg.KeysDir,
+		ScanInterval: cfg.PrivateScanInterval,
+		Logger:       logger,
+		Features:     client,
+	})
 
 	ctx, stop := notifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -88,11 +96,17 @@ func run() error {
 		defer close(gitDone)
 		gitWorker.Run(ctx)
 	}()
+	privateDone := make(chan struct{})
+	go func() {
+		defer close(privateDone)
+		privateWorker.Run(ctx)
+	}()
 
 	logger.Info("worker starting", "core_addr", cfg.CoreAddr)
 	<-ctx.Done()
 	<-workerDone
 	<-gitDone
+	<-privateDone
 	<-registrarDone
 	return nil
 }

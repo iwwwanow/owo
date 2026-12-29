@@ -91,11 +91,13 @@ The script `scripts/docker-compose-image.sh` starts it. The compose file uses bi
 
 ## Admin endpoints
 
-Set `ADMIN_TOKEN` to enable the admin routes. When the variable is unset, both routes return `404`.
+Set `ADMIN_TOKEN` to enable the admin routes. When the variable is unset, those routes return `404`.
 
 | Route | Method | Description |
 |---|---|---|
-| `/backup` | `GET` | Download a zip archive of all uploads (without `.owo.tmp`). Only one backup runs at a time; a concurrent request returns `429`. Skips invalid/external symlinks and directory symlinks. |
+| `/backup` | `GET` | Return a JSON index of backup groups (`uploads`, `keys`, `data`, `private`, `extensions`, `logs`) with `name`, `description`, `available`, `file_count`, `size_bytes`, `last_modified` (RFC3339). Not blocked by a running archive. |
+| `/backup/{group}` | `GET` | Stream a zip archive of one group with paths prefixed `<group>/...`. SQLite files are snapshotted consistently (`VACUUM INTO`); `.db-wal`/`.db-shm`, `cache/`, `.owo.tmp`, invalid/external/directory symlinks and plaintext `.env`/`.env.*` are excluded (private `.env.encrypted` is included). Unknown/unavailable group returns `404`; limits return `413`; a concurrent archive returns `429`. |
+| `/backup/all` | `GET` | Stream a zip archive of all groups with the same rules as `/backup/{group}`. |
 | `/cache/clear` | `POST` | Clear and recreate the image resize cache; returns `204 No Content`. |
 | `/admin/extensions` | `GET` | List extensions discovered in uploads with status, params and revision |
 | `/admin/extensions/catalog` | `GET` | List available extensions in `native` or `community` catalog at a pin (`?source=native|community&pin=<tag-or-commit>`); requires `gateway.script-library` |
@@ -103,13 +105,21 @@ Set `ADMIN_TOKEN` to enable the admin routes. When the variable is unset, both r
 | `/admin/extensions/install` | `POST` | Install a source (`{"path","sourceKind":"local|native|community","location","pin"}`); remote `location` is a `<name>` under `extensions/` in the catalog and `pin` is required; existing target returns `409` |
 | `/admin/extensions/update` | `POST` | Update an existing extension from a source while preserving owner config; remote sources require `pin` |
 
-All admin routes require `Authorization: Bearer <ADMIN_TOKEN>`. When the token is unset they return `404`; `gateway.extensions` inactive also returns `404` (checked before method/auth); the catalog route additionally requires `gateway.script-library` (`404` if inactive). A missing or invalid token returns `401` with `WWW-Authenticate: Bearer`; a wrong HTTP method returns `405` with `Allow`. Extension routes map invalid/manifest errors to `400`, conflicts to `409`, not found to `404`, limit to `413`, internal errors to `500`; install/update/list/catalog/status extend the write deadline beyond the default `30s`. Native extensions are installed with `trusted: true` by default; community/local extensions are untrusted by default; the owner can change trust with `set`/PATCH; browser sandboxing for untrusted client scripts is not implemented yet and is deferred. Community catalog URL and archive limits are configured with `OWO_COMMUNITY_CATALOG_URL` and `CATALOG_*` variables (see [Configuration](./configuration.md)). Exceeding `BACKUP_MAX_BYTES` or `BACKUP_MAX_FILES` returns `413`; a backup filesystem failure returns `500`.
+All admin routes require `Authorization: Bearer <ADMIN_TOKEN>`. When the token is unset they return `404`; an inactive gateway feature also returns `404` (checked before method/auth); the catalog route additionally requires `gateway.script-library` (`404` if inactive). A missing or invalid token returns `401` with `WWW-Authenticate: Bearer`; a wrong HTTP method returns `405` with `Allow`. Extension routes map invalid/manifest errors to `400`, conflicts to `409`, not found to `404`, limit to `413`, internal errors to `500`; install/update/list/catalog/status extend the write deadline beyond the default `30s`. Native extensions are installed with `trusted: true` by default; community/local extensions are untrusted by default; the owner can change trust with `set`/PATCH; browser sandboxing for untrusted client scripts is not implemented yet and is deferred. Community catalog URL and archive limits are configured with `OWO_COMMUNITY_CATALOG_URL` and `CATALOG_*` variables (see [Configuration](./configuration.md)). Exceeding `BACKUP_MAX_BYTES` or `BACKUP_MAX_FILES` returns `413`; a backup filesystem or snapshot failure returns `500` (fail-closed before archive headers). Backup archives are plain zips protected by Bearer auth/TLS; passphrase protection for `keys`/`private` is not implemented in v1.
 
 ```sh
-curl -H "Authorization: Bearer $ADMIN_TOKEN" -o backup.zip http://localhost:8080/backup
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/backup
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -o uploads.zip http://localhost:8080/backup/uploads
+curl -H "Authorization: Bearer $ADMIN_TOKEN" -o backup.zip http://localhost:8080/backup/all
 curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/cache/clear
 curl -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8080/admin/extensions
 ```
+
+`GET /openapi.json` (feature `gateway.api`) returns the merged OpenAPI 3.1 document: the generated static gateway contract plus operations of active loaded server modules when `gateway.server-modules` is active and core responds; otherwise module operations are omitted and the static contract is returned. `owo openapi [--base file]` prints the same merged document through the CLI.
+
+## Server modules
+
+Server modules are Lua extensions stored in `<scope>/.meta/{config.yaml,index.lua}`; routes are served under `/<scope>/...` without the admin panel. Install and manage them through files/SFTP, `owo extensions ...` or `/admin/extensions*`; set `trusted: true` in `config.yaml` for `owo.http`, `owo.events.emit` and `owo.env` (permission `secrets.read`). The owner puts `.env` in `uploads/<scope>/`; the worker (feature `worker.private`, requires `core.server-modules`) mirrors directories into `private/` and encrypts `.env` to `private/<scope>/.env.encrypted` using `keys/secrets.key`, removing plaintext after success. Module data is stored in `data/<scope>/module.db`; module logs go to `logs/<scope>/module.jsonl`. See [Server modules](../architecture/server-modules.md) and [Content and `.meta`](./content.md#server-modules).
 
 CLI equivalents (gRPC to core, `CORE_ADDR` default `127.0.0.1:9001`):
 
@@ -121,6 +131,7 @@ owo extensions update <path> <location> [--source local|native|community] [--pin
 owo extensions catalog --source native|community --pin PIN [--json]
 owo extensions enable|disable <path>
 owo extensions set <path> --enabled bool --trusted bool --allowlist host1,host2 --param name=value --reset-param name
+owo openapi [--base file]
 ```
 
 ## Image cache
@@ -135,7 +146,7 @@ When owo runs behind a reverse proxy, set `PUBLIC_URL` (or `SITE_URL`) to the pu
 
 The repository uses GitHub Actions in `.github/workflows/release.yml`. On push to `master`, the `Test` job runs `go vet ./...`, `go build ./...`, `go test -race -coverprofile=coverage.out ./...` and enforces `total: (statements) 100.0%`. Semantic Release publishes a GitHub release; when a release is created, a Docker job builds multi-platform images and pushes `ghcr.io/iwwwanow/owo:<version>` and `:latest`.
 
-`scripts/smoke-container.sh [image]` exercises a built image end to end (HTTP routes, `?api`, resize, admin endpoints, SEO tags, SFTP uploads, symlink aliases, service restarts, fail-closed gateway without core/renderer, graceful stop and host key persistence).
+`scripts/smoke-container.sh [image]` exercises a built image end to end (HTTP routes, `?api`, resize, admin endpoints including backup index/groups, SEO tags, SFTP uploads, symlink aliases, service restarts, fail-closed gateway without core/renderer, graceful stop and host key persistence). Container smoke checks are not run on every change. See [Infrastructure](./infrastructure.md#local-verification).
 
 ## Development
 

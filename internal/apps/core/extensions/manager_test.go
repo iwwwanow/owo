@@ -71,6 +71,9 @@ func writeSource(t *testing.T, paths layout.Paths, location, config, entryName, 
 
 func writeServerSource(t *testing.T, paths layout.Paths, location, config string) {
 	t.Helper()
+	if !strings.HasPrefix(location, ".sources/") {
+		location = location + "/.meta"
+	}
 	writeSource(t, paths, location, config, "index.lua", "-- OWO\ndemo\n")
 }
 
@@ -108,7 +111,7 @@ func TestInstallListGetUpdateAndSetConfig(t *testing.T) {
 		t.Error("scope children default should be false")
 	}
 
-	active := filepath.Join(paths.Uploads, "apps", "demo")
+	active := filepath.Join(paths.Uploads, "apps", "demo", ".meta")
 	info, err := os.Lstat(active)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		t.Fatalf("active copy is not a real directory: %v %v", info, err)
@@ -336,10 +339,10 @@ func TestInstallUpdateErrors(t *testing.T) {
 		t.Errorf("update no config error = %v", err)
 	}
 	// Incompatible owner config on update: remove a param that has owner value.
-	writeFile(t, filepath.Join(paths.Uploads, "apps", "demo", "config.yaml"), strings.Replace(mustRead(t, filepath.Join(paths.Uploads, "apps", "demo", "config.yaml")), "  threshold:\n    type: integer\n    required: false\n    default: 10\n    value: 25\n", "", 1))
+	writeFile(t, filepath.Join(paths.Uploads, "apps", "demo", ".meta", "config.yaml"), strings.Replace(mustRead(t, filepath.Join(paths.Uploads, "apps", "demo", ".meta", "config.yaml")), "  threshold:\n    type: integer\n    required: false\n    default: 10\n    value: 25\n", "", 1))
 	writeServerSource(t, paths, ".sources/good", strings.Replace(sourceServerConfig, "enabled: false\ntrusted: true\nhttp:\n  allowlist: [evil.example]\n", "", 1))
 	// Also corrupt one existing config case.
-	writeFile(t, filepath.Join(paths.Uploads, "apps", "demo", "config.yaml"), "bad: true\n")
+	writeFile(t, filepath.Join(paths.Uploads, "apps", "demo", ".meta", "config.yaml"), "bad: true\n")
 	if _, err := m.Update(ext.InstallRequest{Path: "apps/demo", SourceKind: "local", Location: ".sources/good"}); !errors.Is(err, ext.ErrInvalidArgument) {
 		t.Errorf("update corrupt active config error = %v", err)
 	}
@@ -404,7 +407,7 @@ func TestSetConfigErrors(t *testing.T) {
 	if _, err := m.SetConfig("noconf", ext.ConfigPatch{}); !errors.Is(err, ext.ErrNotFound) {
 		t.Errorf("noconf error = %v", err)
 	}
-	writeFile(t, filepath.Join(paths.Uploads, "apps", "demo", "config.yaml"), "bad: true\n")
+	writeFile(t, filepath.Join(paths.Uploads, "apps", "demo", ".meta", "config.yaml"), "bad: true\n")
 	if _, err := m.SetConfig("apps/demo", ext.ConfigPatch{}); !errors.Is(err, ext.ErrInvalidArgument) {
 		t.Errorf("invalid config error = %v", err)
 	}
@@ -429,9 +432,9 @@ func TestListAndGetInspection(t *testing.T) {
 	if err := os.Remove(filepath.Join(paths.Uploads, ".sources", "valid", "config.yaml")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(paths.Uploads, "apps", "badmanifest", "config.yaml"), "bad: true\n")
-	writeFile(t, filepath.Join(paths.Uploads, "apps", "badmarker", "config.yaml"), sourceServerConfig)
-	writeFile(t, filepath.Join(paths.Uploads, "apps", "badmarker", "index.lua"), "no marker")
+	writeFile(t, filepath.Join(paths.Uploads, "apps", "badmanifest", ".meta", "config.yaml"), "bad: true\n")
+	writeFile(t, filepath.Join(paths.Uploads, "apps", "badmarker", ".meta", "config.yaml"), sourceServerConfig)
+	writeFile(t, filepath.Join(paths.Uploads, "apps", "badmarker", ".meta", "index.lua"), "no marker")
 	writeFile(t, filepath.Join(paths.Uploads, ".hidden", "config.yaml"), "bad: true\n")
 	writeFile(t, filepath.Join(paths.Uploads, "top.txt"), "x")
 	if err := os.Symlink(filepath.Join(paths.Uploads, "apps"), filepath.Join(paths.Uploads, "alias")); err != nil {
@@ -482,7 +485,7 @@ func TestListAndGetInspection(t *testing.T) {
 	}
 
 	// Config path is a directory rather than regular file.
-	if err := os.MkdirAll(filepath.Join(paths.Uploads, "apps", "dirconfig", "config.yaml"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(paths.Uploads, "apps", "dirconfig", ".meta", "config.yaml"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	dirStatus, err := m.Get("apps/dirconfig")
@@ -713,7 +716,7 @@ func TestRecoverTransactionStates(t *testing.T) {
 
 func TestGetReportsMissingRequiredOwnerValue(t *testing.T) {
 	m, paths := setupManager(t)
-	dir := filepath.Join(paths.Uploads, "apps", "required")
+	dir := filepath.Join(paths.Uploads, "apps", "required", ".meta")
 	writeFile(t, filepath.Join(dir, domain.ConfigFileYAML), `name: required
 type: server
 version: "1"

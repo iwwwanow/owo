@@ -94,3 +94,26 @@ func TestIsServiceTmpPath(t *testing.T) {
 		}
 	}
 }
+
+func TestSensitiveUploadNames(t *testing.T) {
+	for _, name := range []string{".env", ".env.local", ".env.production"} {
+		if !IsSensitiveUploadName(name) {
+			t.Errorf("IsSensitiveUploadName(%q) = false", name)
+		}
+	}
+	for _, name := range []string{"", ".envx", "env", "index.lua", ".meta"} {
+		if IsSensitiveUploadName(name) {
+			t.Errorf("IsSensitiveUploadName(%q) = true", name)
+		}
+	}
+	for _, rel := range []string{".env", "foo/.env", "foo/.env.local/bar", "a/.env.b"} {
+		if !IsSensitiveUploadPath(rel) {
+			t.Errorf("IsSensitiveUploadPath(%q) = false", rel)
+		}
+	}
+	for _, rel := range []string{"", "foo/bar", "config.yaml"} {
+		if IsSensitiveUploadPath(rel) {
+			t.Errorf("IsSensitiveUploadPath(%q) = true", rel)
+		}
+	}
+}

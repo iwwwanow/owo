@@ -32,12 +32,14 @@ Normal instances use a flat layout under `OWO_ROOT` (default `/var/www/owo`):
 
 - `uploads/` — user content root (`PUBLIC_DIR`);
 - `data/` — extension/module data, namespaced by module path
-  (`data/<module-path>/`); worker operations DB is `data/worker.db`;
+  (`data/<module-path>/module.db`); worker operations DB is `data/worker.db`;
+  core events outbox is `data/events.db`;
 - `keys/` — instance/extension encryption keys (owned by `KeyStore`);
 - `extensions/` — installed extension revisions;
 - `logs/` — per-path diagnostics logs;
 - `cache/` — image resize cache (rebuildable, excluded from backup);
-- `private/` — private instance files (reserved group in the prelude).
+- `private/` — private instance files (encrypted `.env.encrypted` per module);
+  worker mirrors uploads directory structure here without private-only files.
 
 Host mapping for master mode (`~/.owo/owo.<scope>` and
 `~/.owo/<instance>.<scope>` mounted into `/var/www/owo/<scope>`) is a later
@@ -48,11 +50,13 @@ Environment overrides for dev/tests: `OWO_ROOT`, `PUBLIC_DIR`, `DATA_DIR`,
 `WORKER_DB_PATH` overrides the worker DB path. New installs create the flat
 target layout directly; old layouts are not migrated (uploads are moved
 manually, `journal/backlog/2026-12-29_install-modes-and-layout-reset.md`).
-Backup belongs to core and includes `keys/` (without keys encrypted data
-cannot be restored); it stays a streaming archive without separate backup
-storage. Remaining backup scope, consistent SQLite copies, archive protection
-and restore remain open
-(`journal/backlog/2026-12-25_backup-core-streaming-keys.md`).
+Backup belongs to core and includes groups `uploads`, `keys`, `data`,
+`private`, `extensions`, `logs` with consistent SQLite snapshots (`VACUUM INTO`)
+and streaming zips; `cache/`, `.owo.tmp`, `.env`/`.env.*` (except
+`private/**/.env.encrypted`), WAL/SHM sidecars and invalid symlinks are
+excluded. `GET /backup` returns the group index, `/backup/{group}` and
+`/backup/all` stream archives; archive passphrase protection and restore remain
+open (`journal/backlog/2026-12-25_backup-core-streaming-keys.md`).
 
 ## Extension kinds
 
@@ -74,9 +78,12 @@ and restore remain open
   `<instance-host>/<dir>/index.js` for a client extension or
   `<instance-host>/<dir>/index.lua` for a server module. The path defines its
   public identity.
-- A server module directory contains `index.lua`; its routes are relative to the
-  module directory and declared in code. For example the route `route-name`
-  becomes `<dir>/route-name` on the instance host.
+- A server module physically stores `index.lua` and `config.yaml` in
+  `<target-dir>/.meta/`; its logical path, URL base and data directory are
+  `<target-dir>`, existing target content is preserved and hashes cover only
+  `.meta`. Its routes are relative to the logical scope and declared in code:
+  `route-name` becomes `<dir>/route-name` on the instance host. A root
+  `uploads/.meta` is forbidden.
 - Extension directories remain ordinary visible directories in the content tree;
   a separate model for private files and hiding is tracked in
   `journal/backlog/2026-12-24_private-files-and-hiding.md`.
@@ -102,7 +109,7 @@ and restore remain open
   - `permissions` (unique identifiers `^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*$`);
   - `events` (unique dotted names `^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$`; only for
     `server`, empty for `client`);
-  - `params` (`name` matching `^[a-z][a-z0-9-]*$` to an object with required
+  - `params` (`name` matching `^[a-z][a-z0-9_-]*$` to an object with required
     `type` `string`/`integer`/`number`/`boolean`, optional `required` boolean
     default `false`, `default`, `description`; `default` must match `type` and a
     required parameter needs a default or owner value in the final config);
@@ -123,11 +130,13 @@ and restore remain open
 - Routes of server modules are not in the manifest: they are declared inline in
   Lua code (`owo.route{...}`), together with their JSON Schema subsets. The host
   registers the routes on module load, validates input/output against the
-  declared schemas and merges operations into `openapi.json` together with the
-  static `swag` part.
-- A module that fails to load produces a warning and a log entry without blocking
-  other modules; per-path diagnostics logs are proposed in
-  `journal/backlog/2026-12-25_per-path-diagnostics-logs.md`.
+  declared schemas and exposes active module operations through
+  `ServerModules.GetOpenAPI` / gateway `GET /openapi.json` merged with the
+  statically generated OpenAPI 3.1 gateway document (`internal/packages/openapi31`).
+- A module that fails to load produces a warning and a per-scope JSONL log entry
+  in `logs/<scope>/module.jsonl` without blocking other modules; rotation and
+  retention remain deferred
+  (`journal/backlog/2026-12-25_per-path-diagnostics-logs.md`).
 
 ## Events
 
@@ -138,16 +147,16 @@ and restore remain open
   module code. Event subscriptions act like a permission: the host delivers and
   accepts only events declared in the manifest and rejects undeclared
   subscriptions.
-- Event payload formats, delivery guarantees, retries, idempotency and external
-  webhooks are open (`journal/backlog/2026-12-24_events-webhooks-lifecycle.md`).
-- The scanner initially emits `resource.changed` per uploads-relative path with
-  payload fields `source: "git"` and `path` (source name agreed 2026-12-25,
-  replaces the working name `git_resource_changed`; the path field is the
-  current implementation). Core currently records these events in memory; a
-  durable outbox, delivery guarantees, retries and idempotency remain open
-  (`journal/backlog/2026-12-24_events-webhooks-lifecycle.md`,
-  `journal/backlog/2026-12-28_core-events-outbox-open-question.md`). Events,
-  catalog and outbox belong to core, not to the api service.
+- Catalog v1 (`resource.changed`, `resource.deleted`, `instance.started`) is
+  implemented with JSON payloads in core's durable SQLite outbox
+  (`data/events.db`, tables `events`/`deliveries`). Delivery is asynchronous
+  at-least-once with stable `event_id`, backoff, max attempts (`EVENT_MAX_ATTEMPTS`)
+  and dead-letter logs; subscriptions are synced from module manifests. The
+  worker scanner/git pull emits `resource.changed`/`resource.deleted` with
+  payload `{source: "git", path}`; core emits `instance.started` after initial
+  module load. External webhooks remain deferred
+  (`journal/backlog/2026-12-24_events-webhooks-lifecycle.md`). Events, catalog
+  and outbox belong to core, not to the api service.
 - Implementation sequence: use cases first, then module code, then the owo
   implementation. Use cases include a graffiti wall and the publication
   "meeting with goddess of flowers 2" for all network users
@@ -200,23 +209,26 @@ and restore remain open
   the directory while it exists or if a client creates it
   (`journal/backlog/2026-12-29_service-tmp-sftp-exclusion.md`). The payload hash
   covers regular files with a normalized `config.yaml` whose owner fields are
-  stripped; an update with the same hash and valid owner config reuses the
-  revision, updates `pin`/`location` in metadata after successful activation,
-  and creates no new revision; a new payload keeps the old revision. The
-  500 MiB per-instance limit belongs to master mode and is not enforced in the
-  ordinary prelude iteration
+  stripped; for server modules it covers only `.meta` files (`index.lua` +
+  normalized `config.yaml`) and install/update into an existing target
+  directory keeps its content. An update with the same hash and valid owner
+  config reuses the revision, updates `pin`/`location` in metadata after
+  successful activation, and creates no new revision; a new payload keeps the
+  old revision. The 500 MiB per-instance limit belongs to master mode and is not
+  enforced in the ordinary prelude iteration
   (`journal/backlog/2026-12-29_extension-revision-layout-and-limit.md`,
   `journal/backlog/2026-12-29_instance-disk-quota-scope.md`).
 - Local and community extensions are untrusted by default (`trusted: false`);
   native extensions installed fresh default to `trusted: true`. Trust is
-  configured by the instance owner in `config.yaml` inside the module
-  directory (`<dir>/config.yaml`). Trust from downloaded files/archives is
-  ignored, and install/update must preserve the owner's config. Permissions are
-  declared in the manifest, enforced by the host and deny by default. Browser
-  sandbox mechanics for untrusted client scripts are not implemented yet:
-  `trusted` defaults, owner control and explicit attachment through
-  `.meta/index.js` are available, while the sandbox itself is deferred to a
-  separate task
+  configured by the instance owner in `config.yaml` inside the module metadata
+  (`<dir>/.meta/config.yaml` for server modules; `<dir>/config.yaml` for client
+  extensions). Trust from downloaded files/archives is ignored, and
+  install/update must preserve the owner's config. Permissions are declared in
+  the manifest, enforced by the host and deny by default; resource limits and
+  request/instruction timeouts are configurable (`MODULE_*`). Browser sandbox
+  mechanics for untrusted client scripts are not implemented yet: `trusted`
+  defaults, owner control and explicit attachment through `.meta/index.js` are
+  available, while the sandbox itself is deferred to a separate task
   (`journal/backlog/2026-12-29_community-client-sandbox-open-question.md`);
   sandbox mechanics and resource limits in general remain open
   (`journal/backlog/2026-12-24_extension-security-and-limits.md`).
@@ -232,42 +244,43 @@ and restore remain open
   the uploads root config from json/yaml/yml to YAML only is a separate backlog
   item (`journal/backlog/2026-12-24_uploads-config-yaml-only.md`).
 - Client scripts need no global enable section; page scripts stay in
-  `.meta/index.js`. Server module enablement, parameters and trust live in
-  `config.yaml` inside the module directory (see
-  [Server modules](./server-modules.md)).
+  `.meta/index.js`.
 - Core owns storage and backup. Extension data is stored in the domain data
   group `<instance>.data/` (for example `iwwwanow.data/`), outside public
-  uploads. There is no separate extension id: the namespace mirrors the module
-  directory path (for example module `uploads/somedir/` stores data
-  in `data/somedir/`). Storage selected: a separate SQLite file per
-  module under `data/<module-path>/`; the file name is open (only
-  `data/worker.db` is fixed so far). Backup belongs to core (api keeps
-  only the HTTP route) and is a streaming archive without separate backup
-  storage; `keys/` is included, otherwise encrypted data cannot be restored
-  (`journal/backlog/2026-12-25_backup-core-streaming-keys.md`). The current
-  `/backup` endpoint still archives uploads only; exact group scope, consistent
-  SQLite copies, archive protection and restore remain open. Data remains
-  encrypted at rest and in backup. Encryption keys are auto-generated and live
-  in `keys/`; key scope (one key per instance vs per-module key) remains
-  open (`journal/backlog/2026-12-24_extension-security-and-limits.md`). The
-  `.env.encrypted` idea for module/webhook secrets is open
+  uploads. There is no separate extension id: the namespace mirrors the logical
+  module path (for example module `uploads/somedir/` stores data in
+  `data/somedir/module.db`). Storage is a separate SQLite file per module (WAL,
+  host migrations, plaintext records via `owo.db`); encryption at rest is
+  deferred by owner decision Q4
+  (`journal/backlog/2026-12-29_module-data-encryption-at-rest.md`). Backup
+  belongs to core (api keeps the HTTP route) and covers grouped instance state
+  (`uploads`, `keys`, `data`, `private`, `extensions`, `logs`) with consistent
+  SQLite `VACUUM INTO` snapshots; `GET /backup` returns the group index and
+  `/backup/{group}`/`/backup/all` stream plain zip archives behind Bearer
+  auth/TLS. `keys/` is included; archive passphrase protection and restore
+  remain open (`journal/backlog/2026-12-25_backup-core-streaming-keys.md`).
+  Module secrets use `.env` in `uploads/<scope>/` -> worker AES-256-GCM
+  encryption with `keys/secrets.key` -> `private/<scope>/.env.encrypted`;
+  plaintext is removed only after success and hidden everywhere meanwhile
   (`journal/backlog/2026-12-25_secrets-env-encrypted.md`). Worker operational
-  data lives in `data/worker.db`: the current SQLite schema stores git
-  repository stat snapshots (path signature, derived parent `max_mtime_ns`,
-  changed-file `sha256`) and baseline markers; other DB names and tables remain
-  open (see [Services and boundaries](./services.md) for service ownership).
-  (`journal/backlog/2026-12-25_worker-service-boundaries.md`).
+  data lives in `data/worker.db` (git stat snapshots and baseline markers);
+  core events outbox lives in `data/events.db`. See
+  [Services and boundaries](./services.md) and
+  `journal/backlog/2026-12-25_worker-service-boundaries.md`.
+- Server module enablement, parameters and trust live in
+  `<scope>/.meta/config.yaml` (see [Server modules](./server-modules.md)).
 
 ## Key store
 
 - `internal/packages/keystore` provides a minimal generic `KeyStore`:
   `EnsureKey(keyID)` / `KeyPath(keyID)` with injectable randomness and path
-  strategy, `crypto/rand` generation of 32 bytes, atomic temp+rename writes,
-  `0600` files in `0700` directories under `keys/`, validation of relative key
-  IDs without path traversal, rejection of symlinks, existing keys with wider
-  permissions or invalid length/zero content, and no key material in errors or
-  logs. Envelope wrapping, master/child distribution and data encryption are
-  outside the prelude (`journal/backlog/2026-12-29_keys-and-secret-levels.md`).
+  strategy, `crypto/rand` generation of 32 bytes, atomic no-clobber publish
+  (temp + hard-link/rename fallback), `0600` files in `0700` directories under
+  `keys/`, validation of relative key IDs without path traversal, rejection of
+  symlinks, existing keys with wider permissions or invalid length/zero content,
+  and no key material in errors or logs. Envelope wrapping, master/child
+  distribution and module data encryption remain open
+  (`journal/backlog/2026-12-29_keys-and-secret-levels.md`).
 
 ## Management contract (prelude)
 
@@ -300,25 +313,30 @@ and restore remain open
   output or JSON and exits nonzero on errors. `install`/`update` accept
   `--source local|native|community` and `--pin`; `catalog --source
   native|community --pin PIN` lists catalog entries.
-- Features: `core.extensions`, `gateway.extensions`, `core.script-library` and
-  `gateway.script-library` are active; `core.server-modules`, `core.events`,
-  `gateway.server-modules` and `admin.panel` are reserved with `enabled: false`
-  and can be named in `OWO_DISABLED_FEATURES`; `admin.panel` is not published
-  in `ListFeatures` until a service `admin` registers in the admin-panel
-  iteration. OpenAPI remains Swagger 2.0 until the server-modules iteration
-  moves it to OpenAPI 3.1.
+- Features: `core.extensions`, `gateway.extensions`, `core.script-library`,
+  `gateway.script-library`, `core.server-modules`, `core.events`,
+  `gateway.server-modules` and `worker.private` are active; `admin.panel` remains
+  reserved with `enabled: false` and can be named in
+  `OWO_DISABLED_FEATURES`; `admin.panel` is not published in `ListFeatures`
+  until a service `admin` registers in the admin-panel iteration. Gateway and
+  CLI use OpenAPI 3.1 generated by `internal/packages/openapi31`; module
+  operations are merged at runtime.
 
 ## HTTP access
 
-- Client assets must be served to the browser; server module code and extension
-  data must not be available through raw `?static`. The exact policy for
-  `?static` (server/data, `config.*`, `.meta/*`) is deferred to
-  `journal/backlog/2026-12-24_raw-static-access-policy.md`.
+- Client assets must be served to the browser. `.env` and `.env.*` are hidden
+  from all HTTP routes/pages/`?api`, listings, sitemap, backup and git scanner
+  (including symlink aliases resolving to them); `index.lua`, `config.yaml`,
+  `.meta` assets and other files remain served normally. `.owo.tmp` stays
+  hidden. SFTP exposure is outside this policy.
 
 ## Diagnostics
 
-- Per-path diagnostics logs (one `.jsonl` file per path) live in `logs/` and
-  are proposed in `journal/backlog/2026-12-25_per-path-diagnostics-logs.md`.
+- Per-path diagnostics logs (one `.jsonl` file per path, e.g.
+  `logs/<scope>/module.jsonl`) live in `logs/` and record module load/runtime
+  errors, quota failures and `owo.log` output without secret values; rotation
+  and retention remain deferred
+  (`journal/backlog/2026-12-25_per-path-diagnostics-logs.md`).
 
 ## Compatibility and platform
 

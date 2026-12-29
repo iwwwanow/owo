@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/iwwwanow/owo/internal/apps/core/events"
+	"github.com/iwwwanow/owo/internal/apps/core/modules"
 	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/layout"
 	"google.golang.org/grpc"
@@ -59,7 +61,9 @@ func TestMainWiring(t *testing.T) {
 
 	t.Run("success default address", func(t *testing.T) {
 		canceledNotify()
-		getenv = mapGetenv(map[string]string{})
+		root := t.TempDir()
+		getenv = mapGetenv(map[string]string{"OWO_ROOT": root})
+		ensureLayout = func(p layout.Paths) error { return p.Ensure() }
 		var gotAddr string
 		listen = func(network, addr string) (net.Listener, error) {
 			gotAddr = addr
@@ -79,8 +83,10 @@ func TestMainWiring(t *testing.T) {
 	t.Run("success custom address and env", func(t *testing.T) {
 		canceledNotify()
 		root := t.TempDir()
+		ensureLayout = func(p layout.Paths) error { return p.Ensure() }
 		getenv = mapGetenv(map[string]string{
 			"CORE_LISTEN_ADDR":      "127.0.0.1:0",
+			"OWO_ROOT":              root,
 			"PUBLIC_DIR":            root,
 			"CACHE_DIR":             root,
 			"FEATURE_LEASE_TTL":     "1m",
@@ -248,4 +254,126 @@ func TestServe(t *testing.T) {
 			t.Fatalf("serve error: %v", err)
 		}
 	})
+}
+
+func TestMainWiringErrorsAndBackground(t *testing.T) {
+	saveGlobals(t)
+	logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	oldOpen := openEventStore
+	oldNew := newModuleRuntime
+	oldReload := reloadModules
+	oldSync := syncSubscribers
+	oldStarted := recordStarted
+	oldDispatch := dispatchDelivery
+	oldInterval := moduleReloadInterval
+	t.Cleanup(func() {
+		openEventStore = oldOpen
+		newModuleRuntime = oldNew
+		reloadModules = oldReload
+		syncSubscribers = oldSync
+		recordStarted = oldStarted
+		dispatchDelivery = oldDispatch
+		moduleReloadInterval = oldInterval
+	})
+	setupSuccess := func(t *testing.T) func() {
+		root := t.TempDir()
+		getenv = mapGetenv(map[string]string{"OWO_ROOT": root})
+		ensureLayout = func(p layout.Paths) error { return p.Ensure() }
+		canceledNotify()
+		listen = func(network, addr string) (net.Listener, error) { return net.Listen(network, "127.0.0.1:0") }
+		return func() {
+			exitCode := -1
+			exitFunc = func(code int) { exitCode = code }
+			main()
+			if exitCode != -1 {
+				t.Fatalf("exit code = %d", exitCode)
+			}
+		}
+	}
+	// Open events error.
+	openEventStore = func(events.Options) (*events.Store, error) { return nil, errors.New("open failed") }
+	run := setupSuccess(t)
+	_ = run
+	exitCode := -1
+	exitFunc = func(code int) { exitCode = code }
+	main()
+	if exitCode != 1 {
+		t.Fatalf("open error exit code = %d, want 1", exitCode)
+	}
+	openEventStore = oldOpen
+
+	// Reload initial error and sync/started errors.
+	reloadModules = func(*modules.Runtime) error { return errors.New("reload failed") }
+	syncSubscribers = func(*events.Store, map[string][]string) error { return errors.New("sync failed") }
+	recordStarted = func(*events.Store) error { return errors.New("started failed") }
+	run = setupSuccess(t)
+	run()
+	reloadModules = oldReload
+	syncSubscribers = oldSync
+	recordStarted = oldStarted
+
+	// Watcher loop: error branch and success/sync error branches.
+	ctx, cancel := context.WithCancel(context.Background())
+	rt := &modules.Runtime{}
+	store, err := events.Open(events.Options{DBPath: ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloadModules = func(*modules.Runtime) error { return errors.New("reload loop error") }
+	moduleReloadInterval = time.Millisecond
+	watcherDone := make(chan struct{})
+	go func() {
+		runModuleWatcher(ctx, rt, store, time.Millisecond, logger)
+		close(watcherDone)
+	}()
+	time.Sleep(5 * time.Millisecond)
+	cancel()
+	<-watcherDone
+	_ = store.Close()
+	// Success reload + sync error.
+	reloadModules = func(*modules.Runtime) error { return nil }
+	syncSubscribers = func(*events.Store, map[string][]string) error { return errors.New("sync loop error") }
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	closed, _ := events.Open(events.Options{DBPath: ":memory:"})
+	_ = closed.Close()
+	watcherDone2 := make(chan struct{})
+	go func() {
+		runModuleWatcher(ctx2, rt, closed, time.Millisecond, logger)
+		close(watcherDone2)
+	}()
+	time.Sleep(5 * time.Millisecond)
+	cancel2()
+	<-watcherDone2
+	reloadModules = oldReload
+	syncSubscribers = oldSync
+
+	// runEventLoop invokes the delivery callback.
+	loopStore, err := events.Open(events.Options{DBPath: ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loopStore.SyncSubscribers(map[string][]string{"missing": {"resource.changed"}}); err != nil {
+		t.Fatal(err)
+	}
+	loopCtx, loopCancel := context.WithCancel(context.Background())
+	if _, err := loopStore.RecordResourceChanges(events.SourceGit, []string{"repo/a"}); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		runEventLoop(loopCtx, loopStore, time.Millisecond, rt)
+		close(done)
+	}()
+	time.Sleep(10 * time.Millisecond)
+	loopCancel()
+	<-done
+	_ = loopStore.Close()
+	// dispatchDelivery and moduleEventSink.Emit.
+	if err := dispatchDelivery(context.Background(), rt, events.Delivery{Subscriber: "missing", Name: "x"}); err == nil {
+		t.Fatal("expected dispatch error")
+	}
+	emitter := moduleEventSink{store: closed}
+	if err := emitter.Emit("unknown.event", map[string]any{}); err == nil {
+		t.Fatal("expected emit error")
+	}
 }

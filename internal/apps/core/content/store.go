@@ -36,7 +36,7 @@ func (s *Store) SetLogger(logger *slog.Logger) {
 
 func (s *Store) resolvePath(resourcePath string) (resolvedPath, bool) {
 	fullPath := filepath.Join(s.root, resourcePath)
-	if domain.IsServiceTmpPath(resourcePath) {
+	if domain.IsServiceTmpPath(resourcePath) || domain.IsSensitiveUploadPath(resourcePath) {
 		return resolvedPath{fullPath: fullPath}, false
 	}
 	if _, err := os.Lstat(fullPath); err != nil {
@@ -47,12 +47,15 @@ func (s *Store) resolvePath(resourcePath string) (resolvedPath, bool) {
 		s.logger.Warn("invalid symlink in uploads", "path", resourcePath, "error", err)
 		return resolvedPath{fullPath: fullPath}, false
 	}
-	targetPath, _, err := ResolveWithinRoot(s.root, fullPath)
+	relTarget, _, err := ResolveWithinRoot(s.root, fullPath)
 	if err != nil {
 		s.logger.Warn("uploads path rejected", "path", resourcePath, "error", err)
 		return resolvedPath{fullPath: fullPath}, false
 	}
-	return resolvedPath{fullPath: fullPath, targetPath: targetPath, info: info}, true
+	if domain.IsSensitiveUploadPath(relTarget) {
+		return resolvedPath{fullPath: fullPath}, false
+	}
+	return resolvedPath{fullPath: fullPath, targetPath: relTarget, info: info}, true
 }
 
 // Resource loads a single resource from the store. A missing path keeps
@@ -99,7 +102,7 @@ func (s *Store) Children(resource Resource) []Resource {
 
 	var children []Resource
 	for _, entry := range entries {
-		if entry.Name() == ".git" || entry.Name() == domain.ServiceTmpDir {
+		if entry.Name() == ".git" || entry.Name() == domain.ServiceTmpDir || domain.IsSensitiveUploadName(entry.Name()) {
 			continue
 		}
 		if resource.Path == "" && domain.IsConfigFile(entry.Name()) {
@@ -117,5 +120,8 @@ func (s *Store) Children(resource Resource) []Resource {
 }
 
 func (s *Store) ReadFile(resourcePath string) ([]byte, error) {
+	if domain.IsSensitiveUploadPath(resourcePath) {
+		return nil, os.ErrNotExist
+	}
 	return os.ReadFile(filepath.Join(s.root, resourcePath))
 }

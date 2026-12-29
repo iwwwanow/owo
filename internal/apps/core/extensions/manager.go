@@ -148,6 +148,7 @@ type revisionMeta struct {
 // txState records an active-copy replacement transaction for crash recovery.
 type txState struct {
 	Target          string `json:"target"`
+	TargetDir       string `json:"targetDir,omitempty"`
 	RevisionDir     string `json:"revisionDir"`
 	RevisionMeta    string `json:"revisionMeta"`
 	RevisionCreated bool   `json:"revisionCreated"`
@@ -369,10 +370,14 @@ func (m *Manager) recoverTxLocked(txDir string) error {
 	if err := json.Unmarshal(stateData, &state); err != nil {
 		return nil
 	}
-	if err := layout.ValidateUploadsPath(state.Target); err != nil {
+	targetRel := state.Target
+	if state.TargetDir != "" {
+		targetRel = state.TargetDir
+	}
+	if err := layout.ValidateUploadsPath(targetRel); err != nil {
 		return nil
 	}
-	targetFull, err := ensureParentDirs(m.paths.Uploads, state.Target)
+	targetFull, err := ensureParentDirs(m.paths.Uploads, targetRel)
 	if err != nil {
 		return err
 	}
@@ -658,10 +663,21 @@ func readConfigFile(configPath string) ([]byte, error) {
 	return readFileFn(configPath)
 }
 
+func extensionConfigPath(rootFull string) (moduleDir, configPath string) {
+	moduleDir = rootFull
+	configPath = filepath.Join(rootFull, domain.ConfigFileYAML)
+	metaConfig := filepath.Join(rootFull, ".meta", domain.ConfigFileYAML)
+	if _, err := lstatFn(metaConfig); err == nil || !errors.Is(err, os.ErrNotExist) {
+		moduleDir = filepath.Join(rootFull, ".meta")
+		configPath = metaConfig
+	}
+	return moduleDir, configPath
+}
+
 func (m *Manager) buildStatusLocked(rel string) ext.Status {
-	targetFull := filepath.Join(m.paths.Uploads, filepath.FromSlash(rel))
+	rootFull := filepath.Join(m.paths.Uploads, filepath.FromSlash(rel))
+	moduleDir, configPath := extensionConfigPath(rootFull)
 	status := ext.Status{Path: rel}
-	configPath := filepath.Join(targetFull, domain.ConfigFileYAML)
 	data, err := readConfigFile(configPath)
 	if err != nil {
 		status.Error = err.Error()
@@ -692,7 +708,7 @@ func (m *Manager) buildStatusLocked(rel string) ext.Status {
 	if _, ownerErr := ext.ValidateOwner(manifest, owner); ownerErr != nil {
 		status.Error = ownerErr.Error()
 	}
-	activeHash, hashErr := hashTree(targetFull, func(configRel string, data []byte) ([]byte, error) {
+	activeHash, hashErr := hashTree(moduleDir, func(configRel string, data []byte) ([]byte, error) {
 		if configRel == domain.ConfigFileYAML {
 			return ext.MarshalManifest(manifest), nil
 		}
@@ -803,6 +819,13 @@ func (m *Manager) scanExtensionsLocked(relDir string, out *[]ext.Status) error {
 		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 			continue
 		}
+		serverConfig := filepath.Join(full, ".meta", domain.ConfigFileYAML)
+		if _, err := lstatFn(serverConfig); err == nil {
+			*out = append(*out, m.buildStatusLocked(rel))
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 		configPath := filepath.Join(full, domain.ConfigFileYAML)
 		if _, err := lstatFn(configPath); err == nil {
 			*out = append(*out, m.buildStatusLocked(rel))
@@ -842,7 +865,7 @@ func (m *Manager) getLocked(rel string) (ext.Status, error) {
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return ext.Status{}, fmt.Errorf("%w: extension %q", ext.ErrInvalidArgument, rel)
 	}
-	configPath := filepath.Join(targetFull, domain.ConfigFileYAML)
+	_, configPath := extensionConfigPath(targetFull)
 	if _, err := lstatFn(configPath); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ext.Status{}, fmt.Errorf("%w: extension %q", ext.ErrNotFound, rel)

@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	ext "github.com/iwwwanow/owo/internal/packages/extensions"
+	"github.com/iwwwanow/owo/internal/packages/layout"
 )
 
 type preparedExtension struct {
@@ -40,14 +42,78 @@ func resolveSource(uploadsRoot string, req ext.InstallRequest) (string, error) {
 	return sourceFull, nil
 }
 
-func (m *Manager) prepareSnapshotLocked(req ext.InstallRequest, existing *ext.OwnerConfig, txDir string, source resolvedSource) (preparedExtension, error) {
-	var prepared preparedExtension
-	configPath := filepath.Join(source.sourceDir, domain.ConfigFileYAML)
+func ensureDirPath(root, rel string) (string, error) {
+	if err := layout.ValidateUploadsPath(rel); err != nil {
+		return "", fmt.Errorf("%w: %v", ext.ErrInvalidArgument, err)
+	}
+	current := root
+	for _, segment := range strings.Split(rel, "/") {
+		current = filepath.Join(current, segment)
+		info, err := lstatFn(current)
+		if err == nil {
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				return "", fmt.Errorf("%w: target %q is not a directory", ext.ErrInvalidArgument, rel)
+			}
+			continue
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		if err := mkdirFn(current, 0o755); err != nil {
+			return "", fmt.Errorf("create target %q: %w", rel, err)
+		}
+	}
+	return current, nil
+}
+
+func checkSourceMarker(sourceFull, uploadsRoot, location string, manifestType ext.ManifestType) error {
+	if manifestType != ext.TypeServer {
+		return ext.CheckExtensionMarker(uploadsRoot, location, manifestType)
+	}
+	entryPath := filepath.Join(sourceFull, "index.lua")
+	info, err := lstatFn(entryPath)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ext.ErrInvalidMarker, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: entry file must be a regular file", ext.ErrInvalidMarker)
+	}
+	data, err := readFileFn(entryPath)
+	if err != nil {
+		return fmt.Errorf("%w: read entry file: %v", ext.ErrInvalidMarker, err)
+	}
+	return ext.CheckMarker(data, manifestType)
+}
+
+func readSourceConfig(sourceFull string) (ext.ParsedConfig, error) {
+	configPath := filepath.Join(sourceFull, domain.ConfigFileYAML)
 	data, err := readConfigFile(configPath)
 	if err != nil {
-		return prepared, fmt.Errorf("%w: source config.yaml: %v", ext.ErrInvalidArgument, err)
+		return ext.ParsedConfig{}, fmt.Errorf("%w: source config.yaml: %v", ext.ErrInvalidArgument, err)
 	}
-	parsed, err := ext.ParseConfig(data)
+	return ext.ParseConfig(data)
+}
+
+func checkSourceMarkerDir(sourceDir string, extType ext.ManifestType) error {
+	entry, _ := ext.EntryFile(extType)
+	entryPath := filepath.Join(sourceDir, entry)
+	info, err := lstatFn(entryPath)
+	if err != nil {
+		return fmt.Errorf("%w: entry file not found", ext.ErrInvalidMarker)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: entry file must be a regular file", ext.ErrInvalidMarker)
+	}
+	data, err := readFileFn(entryPath)
+	if err != nil {
+		return fmt.Errorf("%w: read entry file: %v", ext.ErrInvalidMarker, err)
+	}
+	return ext.CheckMarker(data, extType)
+}
+
+func (m *Manager) prepareSnapshotLocked(req ext.InstallRequest, existing *ext.OwnerConfig, txDir string, source resolvedSource) (preparedExtension, error) {
+	var prepared preparedExtension
+	parsed, err := readSourceConfig(source.sourceDir)
 	if err != nil {
 		return prepared, err
 	}
@@ -56,10 +122,10 @@ func (m *Manager) prepareSnapshotLocked(req ext.InstallRequest, existing *ext.Ow
 		return prepared, fmt.Errorf("%w: catalog source supports only client extensions, got %q", ext.ErrInvalidArgument, manifest.Type)
 	}
 	if req.SourceKind == ext.SourceLocal {
-		if err := ext.CheckExtensionMarker(m.paths.Uploads, req.Location, manifest.Type); err != nil {
+		if err := checkSourceMarker(source.sourceDir, m.paths.Uploads, req.Location, manifest.Type); err != nil {
 			return prepared, err
 		}
-	} else if err := checkSourceMarker(source.sourceDir, manifest.Type); err != nil {
+	} else if err := checkSourceMarkerDir(source.sourceDir, manifest.Type); err != nil {
 		return prepared, err
 	}
 	owner, err := ext.MergeOwnerConfig(manifest, existing)
@@ -78,23 +144,6 @@ func (m *Manager) prepareSnapshotLocked(req ext.InstallRequest, existing *ext.Ow
 	prepared.manifest = manifest
 	prepared.owner = owner
 	return prepared, nil
-}
-
-func checkSourceMarker(sourceDir string, extType ext.ManifestType) error {
-	entry, _ := ext.EntryFile(extType)
-	entryPath := filepath.Join(sourceDir, entry)
-	info, err := lstatFn(entryPath)
-	if err != nil {
-		return fmt.Errorf("%w: entry file not found", ext.ErrInvalidMarker)
-	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-		return fmt.Errorf("%w: entry file must be a regular file", ext.ErrInvalidMarker)
-	}
-	data, err := readFileFn(entryPath)
-	if err != nil {
-		return fmt.Errorf("%w: read entry file: %v", ext.ErrInvalidMarker, err)
-	}
-	return ext.CheckMarker(data, extType)
 }
 
 func (m *Manager) buildSnapshotLocked(txDir, sourceFull string, manifest ext.Manifest, owner ext.OwnerConfig, prepared *preparedExtension) error {
@@ -224,14 +273,48 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 	if err != nil {
 		return ext.Status{}, err
 	}
-	targetFull, err := ensureParentDirs(m.paths.Uploads, req.Path)
+	parsedSource, err := readSourceConfig(source.sourceDir)
 	if err != nil {
 		return ext.Status{}, err
 	}
-	if _, err := lstatFn(targetFull); err == nil {
-		return ext.Status{}, fmt.Errorf("%w: extension target %q already exists", ext.ErrAlreadyExists, req.Path)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return ext.Status{}, fmt.Errorf("stat extension target %q: %w", req.Path, err)
+	if req.SourceKind != ext.SourceLocal && parsedSource.Manifest.Type != ext.TypeClient {
+		return ext.Status{}, fmt.Errorf("%w: catalog source supports only client extensions, got %q", ext.ErrInvalidArgument, parsedSource.Manifest.Type)
+	}
+	moduleRel := req.Path
+	var targetFull string
+	if parsedSource.Manifest.Type == ext.TypeServer {
+		moduleRel = req.Path + "/.meta"
+		rootFull, resolveErr := resolveNoSymlink(m.paths.Uploads, req.Path)
+		if resolveErr != nil && !errors.Is(resolveErr, os.ErrNotExist) {
+			return ext.Status{}, fmt.Errorf("stat extension target %q: %w", req.Path, resolveErr)
+		}
+		if resolveErr == nil {
+			info, statErr := lstatFn(rootFull)
+			if statErr != nil {
+				return ext.Status{}, statErr
+			}
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				return ext.Status{}, fmt.Errorf("%w: extension target %q is not a directory", ext.ErrInvalidArgument, req.Path)
+			}
+			targetFull = filepath.Join(rootFull, ".meta")
+			if _, err := lstatFn(targetFull); err == nil {
+				return ext.Status{}, fmt.Errorf("%w: extension target %q already exists", ext.ErrAlreadyExists, req.Path)
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return ext.Status{}, fmt.Errorf("stat extension target %q: %w", req.Path, err)
+			}
+		} else {
+			targetFull = filepath.Join(m.paths.Uploads, filepath.FromSlash(moduleRel))
+		}
+	} else {
+		targetFull, err = ensureParentDirs(m.paths.Uploads, req.Path)
+		if err != nil {
+			return ext.Status{}, err
+		}
+		if _, err := lstatFn(targetFull); err == nil {
+			return ext.Status{}, fmt.Errorf("%w: extension target %q already exists", ext.ErrAlreadyExists, req.Path)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return ext.Status{}, fmt.Errorf("stat extension target %q: %w", req.Path, err)
+		}
 	}
 	prepared, err := m.prepareSnapshotLocked(req, nil, txDir, source)
 	if err != nil {
@@ -242,7 +325,7 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 		return ext.Status{}, err
 	}
 	state := txState{
-		Target: req.Path, RevisionDir: metaPayloadDir(metaPath), RevisionMeta: metaPath,
+		Target: req.Path, TargetDir: moduleRel, RevisionDir: metaPayloadDir(metaPath), RevisionMeta: metaPath,
 		RevisionCreated: created, TargetExisted: false,
 	}
 	if err := writeState(txDir, state); err != nil {
@@ -250,6 +333,16 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 			removeRevision(metaPath)
 		}
 		return ext.Status{}, err
+	}
+	if parsedSource.Manifest.Type == ext.TypeServer {
+		createdRoot, dirErr := ensureDirPath(m.paths.Uploads, req.Path)
+		if dirErr != nil {
+			if created {
+				removeRevision(metaPath)
+			}
+			return ext.Status{}, dirErr
+		}
+		targetFull = filepath.Join(createdRoot, ".meta")
 	}
 	if err := renameFn(prepared.activeDir, targetFull); err != nil {
 		if created {
@@ -283,7 +376,7 @@ func (m *Manager) Install(req ext.InstallRequest) (ext.Status, error) {
 	return m.buildStatusLocked(req.Path), nil
 }
 
-// Update replaces an existing extension active copy from a local source while
+// Update replaces an existing extension active copy from a source while
 // preserving the owner config.
 func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 	m.mu.Lock()
@@ -294,14 +387,14 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 	if err := validateTargetAndSource(req); err != nil {
 		return ext.Status{}, err
 	}
-	targetFull, err := resolveNoSymlink(m.paths.Uploads, req.Path)
+	rootFull, err := resolveNoSymlink(m.paths.Uploads, req.Path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ext.Status{}, fmt.Errorf("%w: extension %q", ext.ErrNotFound, req.Path)
 		}
 		return ext.Status{}, err
 	}
-	targetInfo, err := lstatFn(targetFull)
+	targetInfo, err := lstatFn(rootFull)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ext.Status{}, fmt.Errorf("%w: extension %q", ext.ErrNotFound, req.Path)
@@ -311,7 +404,8 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 	if targetInfo.Mode()&os.ModeSymlink != 0 || !targetInfo.IsDir() {
 		return ext.Status{}, fmt.Errorf("%w: extension %q is not a directory", ext.ErrInvalidArgument, req.Path)
 	}
-	existingBytes, err := readConfigFile(filepath.Join(targetFull, domain.ConfigFileYAML))
+	moduleDir, configPath := extensionConfigPath(rootFull)
+	existingBytes, err := readConfigFile(configPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ext.Status{}, fmt.Errorf("%w: extension %q has no config.yaml", ext.ErrNotFound, req.Path)
@@ -341,11 +435,14 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 	if err != nil {
 		return ext.Status{}, err
 	}
+	if prepared.manifest.Type != existing.Manifest.Type {
+		return ext.Status{}, fmt.Errorf("%w: extension type cannot change", ext.ErrInvalidArgument)
+	}
 	_, metaPath, created, err := m.stageRevisionLocked(req, prepared)
 	if err != nil {
 		return ext.Status{}, err
 	}
-	activeHash, hashErr := hashTree(targetFull, func(rel string, data []byte) ([]byte, error) {
+	activeHash, hashErr := hashTree(moduleDir, func(rel string, data []byte) ([]byte, error) {
 		if rel == domain.ConfigFileYAML {
 			return ext.MarshalManifest(existing.Manifest), nil
 		}
@@ -365,8 +462,10 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 		}
 		return m.buildStatusLocked(req.Path), nil
 	}
+	moduleRel, _ := filepath.Rel(m.paths.Uploads, moduleDir)
+	moduleRel = filepath.ToSlash(moduleRel)
 	state := txState{
-		Target: req.Path, RevisionDir: metaPayloadDir(metaPath), RevisionMeta: metaPath,
+		Target: req.Path, TargetDir: moduleRel, RevisionDir: metaPayloadDir(metaPath), RevisionMeta: metaPath,
 		RevisionCreated: created, TargetExisted: true,
 	}
 	if err := writeState(txDir, state); err != nil {
@@ -376,14 +475,14 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 		return ext.Status{}, err
 	}
 	backup := filepath.Join(txDir, backupDirName)
-	if err := renameFn(targetFull, backup); err != nil {
+	if err := renameFn(moduleDir, backup); err != nil {
 		if created {
 			removeRevision(metaPath)
 		}
 		return ext.Status{}, fmt.Errorf("prepare extension update %q: %w", req.Path, err)
 	}
-	if err := renameFn(prepared.activeDir, targetFull); err != nil {
-		if restoreErr := renameFn(backup, targetFull); restoreErr != nil {
+	if err := renameFn(prepared.activeDir, moduleDir); err != nil {
+		if restoreErr := renameFn(backup, moduleDir); restoreErr != nil {
 			keepTx = true
 			return ext.Status{}, fmt.Errorf("activate extension %q: %w (restore failed: %v)", req.Path, err, restoreErr)
 		}
@@ -394,9 +493,9 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 	}
 	if created {
 		if err := commitRevision(metaPath); err != nil {
-			rollbackErr := removeAllFn(targetFull)
+			rollbackErr := removeAllFn(moduleDir)
 			if rollbackErr == nil {
-				rollbackErr = renameFn(backup, targetFull)
+				rollbackErr = renameFn(backup, moduleDir)
 			}
 			if rollbackErr != nil {
 				keepTx = true
@@ -406,9 +505,9 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 			return ext.Status{}, fmt.Errorf("commit extension %q: %w", req.Path, err)
 		}
 	} else if err := updateRevisionIdentity(metaPath, prepared.pin, prepared.location); err != nil {
-		rollbackErr := removeAllFn(targetFull)
+		rollbackErr := removeAllFn(moduleDir)
 		if rollbackErr == nil {
-			rollbackErr = renameFn(backup, targetFull)
+			rollbackErr = renameFn(backup, moduleDir)
 		}
 		if rollbackErr != nil {
 			keepTx = true
@@ -416,9 +515,9 @@ func (m *Manager) Update(req ext.InstallRequest) (ext.Status, error) {
 		return ext.Status{}, fmt.Errorf("update revision metadata for %q: %w", req.Path, err)
 	}
 	if err := writeActiveRevisionFromMeta(m.paths.Extensions, req.Path, metaPath); err != nil {
-		rollbackErr := removeAllFn(targetFull)
+		rollbackErr := removeAllFn(moduleDir)
 		if rollbackErr == nil {
-			rollbackErr = renameFn(backup, targetFull)
+			rollbackErr = renameFn(backup, moduleDir)
 		}
 		if rollbackErr != nil {
 			keepTx = true
@@ -451,7 +550,7 @@ func (m *Manager) SetConfig(rel string, patch ext.ConfigPatch) (ext.Status, erro
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return ext.Status{}, fmt.Errorf("%w: extension %q is not a directory", ext.ErrInvalidArgument, rel)
 	}
-	configPath := filepath.Join(targetFull, domain.ConfigFileYAML)
+	_, configPath := extensionConfigPath(targetFull)
 	data, err := readConfigFile(configPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

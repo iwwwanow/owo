@@ -66,7 +66,7 @@ func (s *Scanner) ScanRepo(ctx context.Context, repoPath string, suppress map[st
 		if walkErr != nil {
 			return walkErr
 		}
-		if entry.Name() == ".git" || entry.Name() == domain.ServiceTmpDir {
+		if entry.Name() == ".git" || entry.Name() == domain.ServiceTmpDir || domain.IsSensitiveUploadName(entry.Name()) {
 			if entry.IsDir() {
 				return filepath.SkipDir
 			}

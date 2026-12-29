@@ -45,7 +45,7 @@ Creates `./owo/{uploads,data,keys,extensions,logs,cache,private,authorized_keys,
 
 ## Documentation
 
-User documentation lives in `docs/` (VitePress, English) and is published at https://iwwwanow.github.io/owo/. Build with `pnpm docs:build`, preview with `pnpm docs:preview`. The HTTP API is described by swag annotations in Go; `./scripts/generate-openapi.sh` regenerates `docs/public/openapi.json`, and `internal/apps/gateway/openapi_contract_test.go` enforces the contract.
+User documentation lives in `docs/` (VitePress, English) and is published at https://iwwwanow.github.io/owo/. Build with `pnpm docs:build`, preview with `pnpm docs:preview`. The static HTTP API contract is OpenAPI 3.1 generated from declarative Go descriptions in `internal/packages/openapi31`; `./scripts/generate-openapi.sh` regenerates `docs/public/openapi.json` and embedded `internal/packages/openapi31/gateway.json`, and `internal/apps/gateway/openapi_contract_test.go` enforces the contract. At runtime `GET /openapi.json` merges active module operations into the static document.
 
 ## Architecture
 
@@ -55,15 +55,15 @@ User documentation lives in `docs/` (VitePress, English) and is published at htt
 
 The system runs as four services plus a shared client package:
 
-- **core** (`cmd/core`, `internal/apps/core`) — platform engine and state owner: file `Store` (`internal/apps/core/content`), page model (`internal/apps/core/site`), image cache (`internal/apps/core/imagecache`), in-memory feature registry and lease/TTL (`internal/apps/core/registry`), in-memory git projections/pull queue (`internal/apps/core/gitstate`), minimal event log (`internal/apps/core/events`), extension manager/revision store and script catalog sources (`internal/apps/core/extensions`), shared layout/manifest/key store (`internal/packages/{layout,extensions,keystore}`), gRPC `Core`, `ServiceRegistry` and `ExtensionManager`; owns `OWO_ROOT` layout groups, backup limits, catalog source/limit env (`OWO_COMMUNITY_CATALOG_URL`, `CATALOG_*`), `FEATURE_LEASE_TTL`, `GIT_PULL_TTL`/`GIT_PULL_BACKOFF_MIN`/`GIT_PULL_BACKOFF_MAX` and core features (`core.git`, `core.extensions`, `core.script-library`, reserved disabled `core.server-modules`/`core.events`)
+- **core** (`cmd/core`, `internal/apps/core`) — platform engine and state owner: file `Store` (`internal/apps/core/content`), page model (`internal/apps/core/site`), image cache (`internal/apps/core/imagecache`), in-memory feature registry and lease/TTL (`internal/apps/core/registry`), in-memory git projections/pull queue (`internal/apps/core/gitstate`), durable events catalog/outbox (`internal/apps/core/events`, `data/events.db`), extension manager/revision store and script catalog sources (`internal/apps/core/extensions`), Lua server module runtime/sandbox/API/SQLite/routing (`internal/apps/core/modules`, `gopher-lua`, `data/<scope>/module.db`), shared layout/manifest/key store (`internal/packages/{layout,extensions,keystore}`) plus `secretbox`/`diaglog`, gRPC `Core`, `ServiceRegistry`, `ExtensionManager` and `ServerModules`; owns `OWO_ROOT` layout groups, backup index/groups/snapshots, module/event limits, catalog source/limit env (`OWO_COMMUNITY_CATALOG_URL`, `CATALOG_*`), `FEATURE_LEASE_TTL`, `GIT_PULL_TTL`/`GIT_PULL_BACKOFF_MIN`/`GIT_PULL_BACKOFF_MAX` and core features (`core.git`, `core.extensions`, `core.server-modules`, `core.events`, `core.script-library`)
 - **renderer** (`cmd/renderer`, `internal/apps/renderer`) — parses templates once from `TEMPLATES_DIR`, renders HTML/error/sitemap/robots, builds SEO (`title/description`, canonical, OG/Twitter, JSON-LD, `noindex` on errors); gRPC `Renderer`, no durable state, no filesystem reads
-- **gateway** (`cmd/gateway`, `internal/apps/gateway`) — thin HTTP facade: routing, handlers, Bearer admin auth, recovery, feature gate via core `ListFeatures` (fail-closed 404), HTTP contract and swag/OpenAPI annotations; maps gRPC/stream errors; serves `/assets` from `STATIC_DIR`; uploads via `http.ServeContent` adapter; `?static` wins over `?api`, resize symlinks rejected outside uploads; backup skips invalid/external symlinks and directory symlinks; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore/isGit/gitFailed`, page fields `title/description/cover/isGit/gitFailed`, 404 JSON); `robots.txt`/`sitemap.xml` routes; base URL from `PUBLIC_URL`/`SITE_URL` or request `Host` + `X-Forwarded-Proto`/TLS
-- **worker** (`cmd/worker`, `internal/apps/worker`) — background tasks: periodic cache cleanup through core `ClearCache` (`worker.cache-cleanup`, `CACHE_CLEANUP_INTERVAL`), and git scanner/queue (`worker.git`, requires `core.git`): initializes declared repos from ready remotes, reconciles stat snapshots `(mtime_ns, ctime_ns, size, inode, mode)` in SQLite `WORKER_DB_PATH` (`data/worker.db` under `OWO_ROOT`), uses fsnotify only as a debounced hint with full rescan on errors/overflow, claims `git pull --ff-only` commands from core (TTL/backoff/singleflight), reports `resource.changed` events with `source: "git"` and `path`; skipped with a log when its feature is inactive
+- **gateway** (`cmd/gateway`, `internal/apps/gateway`) — thin HTTP facade: routing, handlers, Bearer admin auth, recovery, feature gate via core `ListFeatures` (fail-closed 404), OpenAPI 3.1 static/merged endpoint (`/openapi.json`), module route dispatch (`gateway.server-modules`), backup index/groups (`GET /backup`, `/backup/{group}`, `/backup/all`), maps gRPC/stream errors; serves `/assets` from `STATIC_DIR`; uploads via `http.ServeContent` adapter; `.env`/`.env.*` hidden from all HTTP paths/listings/aliases; `?static` wins over `?api`, reserved routes win over modules, resize symlinks rejected outside uploads; backup skips invalid/external symlinks, directory symlinks, `cache`/`.owo.tmp`/`.db-wal`/`.db-shm` and plaintext `.env*`; `GET /{path}?api` returns page items JSON (`page`, `resources`, `sections`, `demotedResources`, `hiddenResources`, item fields `id/path/title/description/cover/coverIsVideo/isDir/badge/expanded/dividerBefore/isGit/gitFailed`, page fields `title/description/cover/isGit/gitFailed`, 404 JSON); `robots.txt`/`sitemap.xml` routes; base URL from `PUBLIC_URL`/`SITE_URL` or request `Host` + `X-Forwarded-Proto`/TLS
+- **worker** (`cmd/worker`, `internal/apps/worker`) — background tasks: periodic cache cleanup through core `ClearCache` (`worker.cache-cleanup`, `CACHE_CLEANUP_INTERVAL`), git scanner/queue (`worker.git`, requires `core.git`): initializes declared repos from ready remotes, reconciles stat snapshots `(mtime_ns, ctime_ns, size, inode, mode)` in SQLite `WORKER_DB_PATH` (`data/worker.db` under `OWO_ROOT`), uses fsnotify only as a debounced hint with full rescan on errors/overflow, claims `git pull --ff-only` commands from core (TTL/backoff/singleflight), reports `resource.changed`/`resource.deleted` events with `source: "git"` and `path`; private mirror (`worker.private`, requires `core.server-modules`) mirrors uploads directories into `private/` without deleting private-only files and encrypts `.env` to `private/<scope>/.env.encrypted` with `keys/secrets.key`; skipped with a log when its feature is inactive
 - **domain** (`internal/packages/domain`) — pure models and rules without I/O; **text** (`internal/packages/text`) — transliteration; **contracts** (`internal/packages/contracts`) — generated protobuf/gRPC from `proto/owo/v1`
 - **serviceclient** (`internal/packages/serviceclient`) — shared gRPC clients/converters and `Registrar` registration/heartbeat/re-registration with lease TTL from core
 - **config** (`internal/packages/config`, per-service `cmd/<service>/config.go`) — shared parsing helpers and feature flag primitives; per-service loaders `LoadCore`/`LoadGateway`/`LoadRenderer`/`LoadWorker` in `cmd/<service>`; each service reads only its variables and validates `OWO_DISABLED_FEATURES` for its own feature ids
-- **cmd/cli** — `owo` CLI (`help`/`version`, `extensions list|status|install|update|catalog|enable|disable|set` gRPC client, `--source`/`--pin`, `CORE_ADDR`, `--json`)
-- **gateway** admin extension routes — `/admin/extensions` (list), `/admin/extensions/catalog` (GET, `gateway.script-library`), `/admin/extensions/item/{path}` (GET/PATCH), `/admin/extensions/install` and `/admin/extensions/update` (POST, `local|native|community`), Bearer `ADMIN_TOKEN`, feature `gateway.extensions` (requires `core.extensions`) and `gateway.script-library` (requires `gateway.extensions` and `core.script-library`); OpenAPI remains Swagger 2.0 until the server-modules iteration moves it to 3.1
+- **cmd/cli** — `owo` CLI (`help`/`version`, `extensions list|status|install|update|catalog|enable|disable|set` gRPC client, `--source`/`--pin`, `openapi [--base file]` merged OpenAPI 3.1 output, `CORE_ADDR`, `--json`)
+- **gateway** admin extension routes — `/admin/extensions` (list), `/admin/extensions/catalog` (GET, `gateway.script-library`), `/admin/extensions/item/{path}` (GET/PATCH), `/admin/extensions/install` and `/admin/extensions/update` (POST, `local|native|community`), Bearer `ADMIN_TOKEN`, features `gateway.extensions` (requires `core.extensions`) and `gateway.script-library` (requires `gateway.extensions` and `core.script-library`); gateway and CLI use OpenAPI 3.1 generated by `internal/packages/openapi31` with module operations merged at runtime
 
 ### Data flow
 
@@ -77,6 +77,7 @@ Portfolio items live under `PUBLIC_DIR` (production: `/var/www/owo/uploads`, dev
 - `index.html`, `index.css`, `index.js`, `index.md` — static assets injected into the page
 - `header.md`/`header.html` and `footer.md`/`footer.html` — optional trusted header/footer content included on the directory's own page only when `header.extend-content`/`footer.extend-content` is true in the root uploads config (`.md` rendered by `MarkdownToHTML`, `.html` inline raw, md before html; no inheritance, error pages unchanged)
 - `cover.png` / `cover.jpg` / etc. — directory cover image; takes priority over the fallback, which picks the first visible direct image in the directory (no recursive lookup, hidden `.` files skipped) when `.meta/cover.*` is absent
+- `index.lua` + `config.yaml` — server module stored in `<target-dir>/.meta/` with logical scope `<target-dir>`; routes under `/<scope>/...`, data in `data/<scope>/module.db`, logs in `logs/<scope>/module.jsonl`; examples in `examples/server-modules/`
 
 Symlinks in `PUBLIC_DIR` are resource aliases: alias name/path/title and markers/`hide-items` apply to the alias, while kind/content/cover/description/badge come from the target; targets must resolve inside `PUBLIC_DIR` (external/broken/cyclic symlinks hidden with warning); `.link`/`.meta/index.link` are ordinary files (no redirects).
 
@@ -101,20 +102,20 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `PORT` | gateway | `3000` | HTTP server port |
 | `STATIC_DIR` | gateway | `/var/www/owo/static` | Application static files served under `/assets/` |
 | `PUBLIC_URL` | gateway | — | Public base URL for canonical/OG URLs, `robots.txt` and `sitemap.xml` (falls back to `SITE_URL`, then request host/scheme) |
-| `ADMIN_TOKEN` | gateway | — | Bearer token for `/backup`, `/cache/clear` and `/admin/extensions*`; routes return `404` when unset |
+| `ADMIN_TOKEN` | gateway | — | Bearer token for `GET /backup`/`/backup/{group}`, `POST /cache/clear` and `/admin/extensions*`; routes return `404` when unset |
 | `CORE_ADDR` | gateway, renderer, worker | `127.0.0.1:9001` | Core gRPC address |
 | `RENDERER_ADDR` | gateway | `127.0.0.1:9002` | Renderer gRPC address |
 | `CORE_LISTEN_ADDR` | core | `127.0.0.1:9001` | Core gRPC listen address |
 | `OWO_ROOT` | core, worker | `/var/www/owo` | Flat instance layout root (`uploads,data,keys,extensions,logs,cache,private`) |
 | `PUBLIC_DIR` | core, worker | `$OWO_ROOT/uploads` | Path to uploads directory |
 | `DATA_DIR` | core | `$OWO_ROOT/data` | Instance/module data directory |
-| `KEYS_DIR` | core | `$OWO_ROOT/keys` | Key store directory |
+| `KEYS_DIR` | core, worker | `$OWO_ROOT/keys` | Key store directory (`secrets.key` for `.env` encryption) |
 | `EXTENSIONS_DIR` | core | `$OWO_ROOT/extensions` | Installed extension revisions |
 | `LOGS_DIR` | core | `$OWO_ROOT/logs` | Diagnostics logs directory |
 | `CACHE_DIR` | core | `$OWO_ROOT/cache` | Path to image resize cache |
-| `PRIVATE_DIR` | core | `$OWO_ROOT/private` | Private instance files directory |
-| `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed uploads size for `/backup` (`413` above) |
-| `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup` (`413` above) |
+| `PRIVATE_DIR` | core, worker | `$OWO_ROOT/private` | Private instance files directory (`.env.encrypted`, private-only files) |
+| `BACKUP_MAX_BYTES` | core | `1073741824` | Maximum uncompressed backup size for `/backup/{group}`/`/backup/all` (`413` above) |
+| `BACKUP_MAX_FILES` | core | `10000` | Maximum file count for `/backup/{group}`/`/backup/all` (`413` above) |
 | `OWO_COMMUNITY_CATALOG_URL` | core | — | Community catalog GitHub repository URL (`https://github.com/<owner>/<repo>`) |
 | `CATALOG_ARCHIVE_MAX_BYTES` / `CATALOG_EXTRACTED_MAX_BYTES` / `CATALOG_MAX_FILES` | core | `67108864` / `134217728` / `10000` | Catalog archive download/extraction/file limits (`413` above) |
 | `CATALOG_HTTP_TIMEOUT` | core | `2m` | Catalog archive download timeout (Go duration) |
@@ -129,6 +130,16 @@ Templates are loaded from `TEMPLATES_DIR` (`/var/www/owo/templates` by default).
 | `GIT_PULL_TIMEOUT` | worker | `2m` | Timeout for one git operation/pull |
 | `GIT_WATCH_DEBOUNCE` | worker | `1s` | fsnotify dirty debounce |
 | `WORKER_POLL_INTERVAL` | worker | `2s` | Queue poll interval for git pulls |
+| `PRIVATE_SCAN_INTERVAL` | worker | `30s` | Private mirror/`.env` encryption scan interval |
+| `EVENT_MAX_ATTEMPTS` | core | `5` | Max event delivery attempts before dead-letter |
+| `EVENT_POLL_INTERVAL` | core | `1s` | Event outbox poll interval |
+| `MODULE_REQUEST_TIMEOUT` | core | `5s` | Lua call timeout |
+| `MODULE_MAX_INSTRUCTIONS` | core | `1000000` | Lua instruction limit per call |
+| `MODULE_MAX_REQUEST_BYTES` | core, gateway | `1048576` | Module request body limit (`413`); gateway caps before buffering |
+| `MODULE_MAX_RESPONSE_BYTES` | core | `1048576` | Module response body limit (`413`) |
+| `MODULE_MAX_DATA_BYTES` | core | `10485760` | Per-module SQLite data quota |
+| `MODULE_HTTP_TIMEOUT` | core | `5s` | Outbound module HTTP timeout |
+| `MODULE_HTTP_MAX_BYTES` | core | `1048576` | Outbound module HTTP response limit |
 | `OWO_DISABLED_FEATURES` | all | — | Comma-separated feature ids disabled for this service; ids of other services are ignored, unknown ids fail startup |
 | `TZ` | all | `Europe/Moscow` | Timezone |
 

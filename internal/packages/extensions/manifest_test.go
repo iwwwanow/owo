@@ -520,7 +520,10 @@ func TestCheckExtensionMarker(t *testing.T) {
 	if err := CheckExtensionMarker(root, "mod", TypeClient); err != nil {
 		t.Fatalf("client marker: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "mod", "index.lua"), []byte("-- OWO\n"), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "mod", ".meta"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "mod", ".meta", "index.lua"), []byte("-- OWO\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := CheckExtensionMarker(root, "mod", TypeServer); err != nil {

@@ -103,14 +103,16 @@ func run() error {
 	}()
 
 	handler := gateway.New(gateway.Options{
-		Features:   coreClient,
-		Core:       coreClient,
-		Renderer:   rendererClient,
-		Extensions: coreClient,
-		StaticDir:  cfg.StaticDir,
-		PublicURL:  cfg.PublicURL,
-		AdminToken: cfg.AdminToken,
-		Logger:     logger,
+		Features:              coreClient,
+		Core:                  coreClient,
+		Renderer:              rendererClient,
+		Extensions:            coreClient,
+		Modules:               coreClient,
+		StaticDir:             cfg.StaticDir,
+		PublicURL:             cfg.PublicURL,
+		AdminToken:            cfg.AdminToken,
+		ModuleMaxRequestBytes: cfg.ModuleMaxRequestBytes,
+		Logger:                logger,
 	})
 
 	httpServer := &http.Server{

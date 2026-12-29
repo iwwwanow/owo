@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	"github.com/iwwwanow/owo/internal/packages/serviceclient"
 )
@@ -22,7 +23,8 @@ type FeatureSource interface {
 type CoreClient interface {
 	GetPageData(ctx context.Context, path, host string) (domain.PageData, error)
 	OpenUpload(ctx context.Context, req serviceclient.OpenUploadRequest) (*serviceclient.UploadReader, error)
-	Backup(ctx context.Context) (*serviceclient.BackupReader, error)
+	GetBackupIndex(ctx context.Context) ([]serviceclient.BackupGroupInfo, error)
+	BackupGroup(ctx context.Context, group string) (*serviceclient.BackupReader, error)
 	ClearCache(ctx context.Context) error
 	ListSitemapEntries(ctx context.Context) ([]domain.SitemapEntry, error)
 }
@@ -35,28 +37,38 @@ type RendererClient interface {
 	RenderRobots(ctx context.Context, baseURL string) (string, error)
 }
 
+// ModuleClient is the core server module runtime surface used by the gateway.
+type ModuleClient interface {
+	InvokeModuleRoute(ctx context.Context, method, path, query string, body []byte) (serviceclient.ModuleRouteResponse, error)
+	GetModuleOpenAPI(ctx context.Context) ([]byte, error)
+}
+
 // Options configures the gateway server.
 type Options struct {
-	Features   FeatureSource
-	Core       CoreClient
-	Renderer   RendererClient
-	Extensions ExtensionClient
-	StaticDir  string
-	PublicURL  string
-	AdminToken string
-	Logger     *slog.Logger
+	Features              FeatureSource
+	Core                  CoreClient
+	Renderer              RendererClient
+	Extensions            ExtensionClient
+	Modules               ModuleClient
+	StaticDir             string
+	PublicURL             string
+	AdminToken            string
+	ModuleMaxRequestBytes int64
+	Logger                *slog.Logger
 }
 
 // Server is the HTTP gateway over core and renderer.
 type Server struct {
-	features   FeatureSource
-	core       CoreClient
-	renderer   RendererClient
-	extensions ExtensionClient
-	staticDir  string
-	publicURL  string
-	adminToken string
-	logger     *slog.Logger
+	features              FeatureSource
+	core                  CoreClient
+	renderer              RendererClient
+	extensions            ExtensionClient
+	modules               ModuleClient
+	staticDir             string
+	publicURL             string
+	adminToken            string
+	moduleMaxRequestBytes int64
+	logger                *slog.Logger
 }
 
 // New creates a gateway server.
@@ -64,15 +76,20 @@ func New(opts Options) *Server {
 	if opts.Logger == nil {
 		opts.Logger = slog.Default()
 	}
+	if opts.ModuleMaxRequestBytes <= 0 {
+		opts.ModuleMaxRequestBytes = config.DefaultModuleMaxRequestBytes
+	}
 	return &Server{
-		features:   opts.Features,
-		core:       opts.Core,
-		renderer:   opts.Renderer,
-		extensions: opts.Extensions,
-		staticDir:  opts.StaticDir,
-		publicURL:  opts.PublicURL,
-		adminToken: opts.AdminToken,
-		logger:     opts.Logger,
+		features:              opts.Features,
+		core:                  opts.Core,
+		renderer:              opts.Renderer,
+		extensions:            opts.Extensions,
+		modules:               opts.Modules,
+		staticDir:             opts.StaticDir,
+		publicURL:             opts.PublicURL,
+		adminToken:            opts.AdminToken,
+		moduleMaxRequestBytes: opts.ModuleMaxRequestBytes,
+		logger:                opts.Logger,
 	}
 }
 
@@ -164,6 +181,13 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 		s.handleExtensions(w, r)
 		return
 	}
+	if requestPath == "backup" || strings.HasPrefix(requestPath, "backup/") {
+		if !s.requireFeature(w, r, domain.FeatureGatewayBackup) {
+			return
+		}
+		s.handleAdminRoute(w, r, http.MethodGet, s.handleBackup)
+		return
+	}
 
 	switch requestPath {
 	case "robots.txt":
@@ -178,11 +202,8 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		s.handleSitemap(w, r)
 		return
-	case "backup":
-		if !s.requireFeature(w, r, domain.FeatureGatewayBackup) {
-			return
-		}
-		s.handleAdminRoute(w, r, http.MethodGet, s.handleBackup)
+	case "openapi.json":
+		s.handleOpenAPI(w, r)
 		return
 	case "cache/clear":
 		if !s.requireFeature(w, r, domain.FeatureGatewayCache) {
@@ -210,6 +231,13 @@ func (s *Server) processRequest(w http.ResponseWriter, r *http.Request) {
 
 	if r.URL.Query().Has("api") {
 		if !s.requireFeature(w, r, domain.FeatureGatewayAPI) {
+			return
+		}
+	} else if s.featureActive(r, domain.FeatureGatewayServerModules) {
+		if s.handleModuleRoute(w, r, requestPath) {
+			return
+		}
+		if !s.requireFeature(w, r, domain.FeatureGatewayPages) {
 			return
 		}
 	} else if !s.requireFeature(w, r, domain.FeatureGatewayPages) {
