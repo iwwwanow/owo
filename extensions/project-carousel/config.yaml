@@ -1,0 +1,5 @@
+name: project-carousel
+description: Horizontal carousel for project slides
+type: client
+version: "1.0.0"
+apiVersion: 1
