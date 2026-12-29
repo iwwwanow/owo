@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 topics: [server, modules, lua, sqlite, events, openapi, backup]
 ---
 # 2026-12-29 — серверные модули и серверный рантайм
@@ -18,7 +18,7 @@ topics: [server, modules, lua, sqlite, events, openapi, backup]
 8. [x] Заменить swag на генератор OpenAPI 3.1 из Go-описаний: статическая gateway-спека, runtime-слияние операций активных модулей, `/openapi.json` и `owo openapi`, контрактные тесты — `./scripts/generate-openapi.sh && go test -race -coverprofile=coverage.out ./...`; приёмка: повторная генерация без diff, `docs/public/openapi.json` — OpenAPI 3.1 gateway-часть, активные модули видны в runtime-ответе, отключённые/недоступные — нет.
 9. [x] Перевести бэкапы на JSON-индекс, группы и `/backup/all` с консистентным снимком SQLite — `go test -race -coverprofile=coverage.out ./...`; приёмка: `GET /backup` отдаёт индекс, группы и `/backup/all` стримятся zip, `cache`/`.owo.tmp`/невалидные симлинки/`.env`/`.env.*` исключены, лимиты/401/404/429 работают, снимки SQLite открываются, `/backup/keys` содержит ключи, docs и smoke обновлены.
 10. [x] Применить sensitive-файловую политику (`.env`/`.env.*` — любой запрос/листинги/`?api`/sitemap/бэкап/git-сканер) и прогнать use-case интеграционный smoke без админки — `go test -race -coverprofile=coverage.out ./...`; приёмка: `.env`/`.env.*` нигде не отдаются и скрыты, остальные файлы и клиентские `.meta`-ассеты доступны, оба модуля устанавливаются/включаются файлами и CLI, публичные роуты выполняют CRUD без админки.
-11. [ ] Обновить документацию и журнал, пройти полный гейт и ревью, влить ветку в `master`; push — после зелёного CI по согласованию запуска — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: покрытие 100.0% после фильтра `*.pb.go`, генерации без diff, `pnpm docs:build`, замечания `code-reviewer` разобраны, локальный merge `--no-ff` выполнен, push и CI зелёные.
+11. [x] Обновить документацию и журнал, пройти полный гейт и ревью, влить ветку в `master`; push — после зелёного CI по согласованию запуска — `go vet ./... && go build ./... && go test -race -coverprofile=coverage.out ./...`; приёмка: покрытие 100.0% после фильтра `*.pb.go`, генерации без diff, `pnpm docs:build`, замечания `code-reviewer` разобраны, локальный merge `--no-ff` выполнен, push и CI зелёные.
 
 ## Цель и приёмка
 
