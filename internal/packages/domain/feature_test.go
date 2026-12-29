@@ -48,7 +48,8 @@ func TestFeatureCatalogMatchesPlan(t *testing.T) {
 			{ID: FeatureWorkerPrivate, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreServerModules, 1)}, Enabled: true},
 		},
 		ServiceAdmin: {
-			{ID: FeatureAdminPanel, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreExtensions, 1)}, Enabled: false},
+			{ID: FeatureAdminPanel, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureCoreContent, 1)}, Enabled: true},
+			{ID: FeatureAdminExtensions, ContractVersion: 1, Requires: []FeatureRequirement{featureReq(FeatureGatewayExtensions, 1)}, Enabled: true},
 		},
 	}
 

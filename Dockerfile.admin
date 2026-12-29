@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1
+
+FROM --platform=$BUILDPLATFORM node:22.21.0-alpine3.22 AS webbuilder
+WORKDIR /src
+RUN npm install -g pnpm@10.26.1
+COPY web/admin/package.json web/admin/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY web/admin/ ./
+RUN pnpm build
+
+FROM --platform=$BUILDPLATFORM golang:1.24.6 AS gobuilder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /out/admin ./cmd/admin
+
+FROM alpine:3.22.1
+RUN apk add --no-cache ca-certificates \
+	&& addgroup -g 10001 -S owo-admin \
+	&& adduser -u 10001 -S -G owo-admin -H -s /sbin/nologin owo-admin \
+	&& mkdir -p /app/web
+
+WORKDIR /app
+COPY --from=gobuilder /out/admin /app/admin
+COPY --from=webbuilder /src/dist /app/web
+
+USER 10001:10001
+EXPOSE 3001
+
+ENV ADMIN_PORT=3001 \
+	ADMIN_STATIC_DIR=/app/web \
+	CORE_ADDR=127.0.0.1:9001 \
+	GATEWAY_URL=http://127.0.0.1:8080 \
+	SFTP_USER=root \
+	SFTP_ROOT=/var/www/owo/uploads \
+	ADMIN_MAX_EDIT_BYTES=2097152
+
+ENTRYPOINT ["/app/admin"]

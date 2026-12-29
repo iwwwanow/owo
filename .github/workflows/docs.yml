@@ -32,10 +32,17 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4.4.0
         with:
-          node-version: "lts/*"
+          node-version: "22.21.0"
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            web/admin/pnpm-lock.yaml
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Install admin web dependencies
+        run: pnpm --dir web/admin install --frozen-lockfile
+      - name: Build admin web
+        run: pnpm --dir web/admin build
       - name: Generate OpenAPI spec
         run: ./scripts/generate-openapi.sh
       - name: Check OpenAPI spec is up to date

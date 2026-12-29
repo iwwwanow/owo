@@ -1,0 +1,9 @@
+.git
+.gitignore
+.dockerignore
+**/node_modules
+web/admin/.vite
+web/admin/dist
+tmp
+coverage*.out
+coverage.filtered.out

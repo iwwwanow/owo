@@ -50,7 +50,7 @@ sftp> symlink Grafika/_2024/web-project featured-work
 
 `scp` and `rsync` over the same SSH connection also work when the client supports a forced SFTP subsystem. Confirm the host key fingerprint on first connection (`ssh-keyscan -p 2222 -t rsa example.com`).
 
-Graphical SFTP clients often cannot create symlinks; use the SFTP CLI `symlink target alias` command for [resource aliases](./content.md#aliases-symlinks). An admin-panel UI for aliases is planned.
+Graphical SFTP clients often cannot create symlinks; use the SFTP CLI `symlink target alias` command for [resource aliases](./content.md#aliases-symlinks). The optional admin sidecar also creates and removes aliases through its SFTP backend and UI (see [Deployment](./deployment.md#admin-sidecar)).
 
 ## Container lifecycle
 
@@ -70,6 +70,7 @@ The `release.yml` workflow runs on every push to `master`:
 1. `Test` — Go vet, build, tests with race detector and the 100% statement coverage gate.
 2. `Release` — semantic-release creates a GitHub release and tag from Conventional Commits.
 3. `Docker` — when a release is published, builds `linux/amd64` and `linux/arm64` images and pushes `ghcr.io/iwwwanow/owo:<version>` and `:latest`.
+4. `Docker admin` — the independent `docker-admin` job publishes the optional sidecar `ghcr.io/iwwwanow/owo-admin:<version>` and `:latest` for the same release; the `Test` and Docs jobs build `web/admin` first so frontend build failures are caught before release.
 
 ## Local verification
 
@@ -84,3 +85,21 @@ The `release.yml` workflow runs on every push to `master`:
 - absence of zombie processes after repeated SFTP sessions and process restarts;
 - `.env`/`.env.*` hidden from HTTP/listings/sitemap and backup, module data/logs layout and OpenAPI endpoints;
 - graceful container stop.
+
+`scripts/smoke-admin.sh [core-image] [admin-image]` validates the optional admin sidecar with temporary containers and a private network:
+
+- admin registration/`ListFeatures` health (`admin.panel` + `admin.extensions`), static SPA, security headers/CSP and same-origin mutations;
+- SFTP backend file listing/read/atomic write/conflict, long streaming upload/download, mkdir/rename/delete, symlink aliases and traversal/reserved path rejection;
+- visibility across SFTP, gateway HTTP/`?static`/`?api` and admin API, preview page, extensions proxy with escaped paths;
+- stopping admin does not affect core/gateway/SFTP; admin without core, without `ADMIN_TOKEN`, with unreachable gateway, and core without gateway all fail closed with the expected feature states;
+- image checks: non-root UID `10001`, no Node runtime and fail-fast missing configuration.
+
+Admin key and known_hosts setup for a sidecar deployment:
+
+```sh
+ssh-keygen -q -t ed25519 -N "" -f ./owo/admin_key
+cat ./owo/admin_key.pub >> ./owo/authorized_keys
+printf '[owo]:2222 %s\n' "$(awk '{print $1 " " $2}' ./owo/ssh_keys/ssh_host_rsa_key.pub)" > ./owo/admin_known_hosts
+```
+
+Mount `./owo/admin_key` and `./owo/admin_known_hosts` read-only into the admin container only; they must be readable by UID/GID `10001` (for example `chown 10001:10001`). The private key must be unencrypted; the public key goes to core `authorized_keys`. `SFTP_ROOT` must equal core `PUBLIC_DIR`, and `known_hosts` entries must use `[host]:port` for non-standard SSH ports. The admin container mounts no `uploads/data/keys/extensions/logs/private`.

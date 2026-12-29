@@ -649,7 +649,7 @@ func TestConcurrentDisabledAndLease(t *testing.T) {
 	}
 }
 
-func TestAdminPanelReservedUntilAdminRegisters(t *testing.T) {
+func TestAdminFeaturesActivateWhenAdminRegisters(t *testing.T) {
 	clock := newFakeClock()
 	reg := New(Options{LeaseTTL: time.Minute, Clock: clock.Now})
 	if _, ok := reg.Status(domain.FeatureAdminPanel); ok {
@@ -663,9 +663,13 @@ func TestAdminPanelReservedUntilAdminRegisters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("register admin: %v", err)
 	}
-	status := findStatus(t, statuses, domain.FeatureAdminPanel)
-	if status.State != domain.FeatureStateInactive || status.Enabled || status.Reason != domain.FeatureReasonDisabled {
-		t.Errorf("admin.panel = %+v, want reserved disabled", status)
+	panel := findStatus(t, statuses, domain.FeatureAdminPanel)
+	if panel.State != domain.FeatureStateActive || !panel.Enabled {
+		t.Errorf("admin.panel = %+v, want active", panel)
+	}
+	extensions := findStatus(t, statuses, domain.FeatureAdminExtensions)
+	if extensions.State != domain.FeatureStateInactive || !extensions.Enabled || extensions.Reason != domain.FeatureReasonUnknownDependency+": "+domain.FeatureGatewayExtensions {
+		t.Errorf("admin.extensions = %+v, want inactive without gateway", extensions)
 	}
 	// Registering admin does not change core server modules activation.
 	got := findStatus(t, statuses, domain.FeatureCoreServerModules)

@@ -20,6 +20,20 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - name: Setup Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: "22.21.0"
+          cache: pnpm
+          cache-dependency-path: web/admin/pnpm-lock.yaml
+      - name: Build admin web
+        run: |
+          pnpm --dir web/admin install --frozen-lockfile
+          pnpm --dir web/admin build
       - name: Vet
         run: go vet ./...
       - name: Build
@@ -125,3 +139,37 @@ jobs:
             ghcr.io/${{ github.repository }}:latest
           build-args: |
             VERSION=${{ steps.tag_info.outputs.VERSION }}
+
+  docker-admin:
+    name: Build and Push Admin Docker Image
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    # Independent of the core image job; build only when a new release exists.
+    if: needs.release.outputs.new_release_published != 'false'
+    steps:
+      - uses: actions/checkout@v4.3.1
+        with:
+          submodules: true
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push admin image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile.admin
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/${{ github.repository }}-admin:${{ needs.release.outputs.new_release_version }}
+            ghcr.io/${{ github.repository }}-admin:latest
+          build-args: |
+            VERSION=${{ needs.release.outputs.new_release_version }}

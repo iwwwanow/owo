@@ -50,7 +50,8 @@ const (
 	FeatureWorkerGit          = "worker.git"
 	FeatureWorkerPrivate      = "worker.private"
 
-	FeatureAdminPanel = "admin.panel"
+	FeatureAdminPanel      = "admin.panel"
+	FeatureAdminExtensions = "admin.extensions"
 )
 
 // FeatureState is the runtime availability of a feature.
@@ -117,12 +118,6 @@ func feature(id string, deps ...string) Feature {
 	}
 }
 
-func reservedFeature(id string, deps ...string) Feature {
-	f := feature(id, deps...)
-	f.Enabled = false
-	return f
-}
-
 var featureCatalog = map[string][]Feature{
 	ServiceCore: {
 		feature(FeatureCoreContent),
@@ -161,7 +156,8 @@ var featureCatalog = map[string][]Feature{
 		feature(FeatureWorkerPrivate, FeatureCoreServerModules),
 	},
 	ServiceAdmin: {
-		reservedFeature(FeatureAdminPanel, FeatureCoreExtensions),
+		feature(FeatureAdminPanel, FeatureCoreContent),
+		feature(FeatureAdminExtensions, FeatureGatewayExtensions),
 	},
 }
 

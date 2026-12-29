@@ -11,8 +11,8 @@ Environment variables are read once at service startup. Each service reads only 
 | `PORT` | gateway | `3000` | HTTP server port (the Docker image sets `PORT=8080`) |
 | `STATIC_DIR` | gateway | `/var/www/owo/static` | Path to application static files served under `/assets/` |
 | `PUBLIC_URL` | gateway | — | Public base URL for canonical/OG URLs, `robots.txt` and `sitemap.xml`, for example `https://example.com`. Falls back to `SITE_URL`, then to the request `Host` and `X-Forwarded-Proto`/TLS |
-| `ADMIN_TOKEN` | gateway | — | Bearer token for `GET /backup`/`/backup/{group}`, `POST /cache/clear` and `/admin/extensions*`; those routes return `404` when unset |
-| `CORE_ADDR` | gateway, renderer, worker | `127.0.0.1:9001` | Core gRPC address |
+| `ADMIN_TOKEN` | gateway, admin | — | Bearer token for `GET /backup`/`/backup/{group}`, `POST /cache/clear` and `/admin/extensions*`; gateway routes return `404` when unset; admin proxy/extension routes fail closed when unset; never sent to browser |
+| `CORE_ADDR` | gateway, renderer, worker, admin | `127.0.0.1:9001` | Core gRPC address |
 | `RENDERER_ADDR` | gateway | `127.0.0.1:9002` | Renderer gRPC address |
 | `CORE_LISTEN_ADDR` | core | `127.0.0.1:9001` | Core gRPC listen address |
 | `OWO_ROOT` | core, worker | `/var/www/owo` | Flat instance layout root; groups default to `$OWO_ROOT/{uploads,data,keys,extensions,logs,cache,private}` |
@@ -52,9 +52,22 @@ Environment variables are read once at service startup. Each service reads only 
 | `MODULE_MAX_DATA_BYTES` | core | `10485760` | Per-module SQLite data quota (`module.db` plus WAL) |
 | `MODULE_HTTP_TIMEOUT` | core | `5s` | Default outbound `owo.http.request` timeout (Go duration) |
 | `MODULE_HTTP_MAX_BYTES` | core | `1048576` | Maximum outbound HTTP response size read by a module |
+| `ADMIN_PORT` | admin | `3001` | Admin HTTP port (separate origin from gateway) |
+| `ADMIN_PUBLIC_URL` | admin | — (required) | Browser-visible admin origin `http(s)://host[:port]` without path/query; required for same-origin/CSRF checks and CSP |
+| `PREVIEW_BASE_URL` | admin | — (required) | Browser-visible public owo origin for iframe preview and CSP `frame-src`; separate from internal `GATEWAY_URL` |
+| `GATEWAY_URL` | admin | `http://127.0.0.1:8080` | Internal gateway origin used by admin proxy |
+| `SFTP_ADDR` | admin | — (required) | Core container SSH/SFTP address `host:port` |
+| `SFTP_USER` | admin | `root` | SSH user for SFTP |
+| `SFTP_KEY_PATH` | admin | — (required) | Path to unencrypted SFTP client private key, readable by container UID `10001` |
+| `SFTP_KNOWN_HOSTS` | admin | — (required) | Path to `known_hosts` with core host key (`[host]:port` supported) |
+| `SFTP_ROOT` | admin | `/var/www/owo/uploads` | Uploads-relative root; must match core `PUBLIC_DIR` |
+| `ADMIN_SFTP_TIMEOUT` | admin | `15s` | SFTP dial/handshake timeout (Go duration) |
+| `ADMIN_MAX_EDIT_BYTES` | admin | `2097152` | Maximum editable/readable text file size (2 MiB); larger files are streamed for download/upload |
+| `ADMIN_MAX_UPLOAD_BYTES` | admin | `1073741824` | Maximum streaming upload size (1 GiB); larger returns `413` |
+| `ADMIN_STATIC_DIR` | admin | `/app/web` | Built admin SPA directory in the image |
 | `TZ` | all | `Europe/Moscow` | Timezone |
 
-`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. `BACKUP_MAX_BYTES`, `BACKUP_MAX_FILES`, `CATALOG_ARCHIVE_MAX_BYTES`, `CATALOG_EXTRACTED_MAX_BYTES`, `CATALOG_MAX_FILES`, `EVENT_MAX_ATTEMPTS`, `MODULE_MAX_INSTRUCTIONS`, `MODULE_MAX_REQUEST_BYTES`, `MODULE_MAX_RESPONSE_BYTES`, `MODULE_MAX_DATA_BYTES` and `MODULE_HTTP_MAX_BYTES` must be positive integers; `OWO_COMMUNITY_CATALOG_URL` must be a GitHub repository URL `https://github.com/<owner>/<repo>` without credentials, query, fragment or extra path. All durations (`CATALOG_HTTP_TIMEOUT`, `EVENT_POLL_INTERVAL`, `MODULE_REQUEST_TIMEOUT`, `MODULE_HTTP_TIMEOUT`, `PRIVATE_SCAN_INTERVAL`, git-pull/scan durations) must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
+`PUBLIC_URL` and `SITE_URL` must start with `http://` or `https://`. `PORT` must be an integer between 1 and 65535. Admin values are validated at startup: `ADMIN_PORT` must be 1..65535; `ADMIN_PUBLIC_URL`/`PREVIEW_BASE_URL` must be `http(s)` origins without path/query/fragment/userinfo; `GATEWAY_URL` must be an `http(s)` origin; `SFTP_ADDR` must be `host:port`; `SFTP_KEY_PATH` must contain an unencrypted private key; `SFTP_KNOWN_HOSTS` must be non-empty and parse; `SFTP_ROOT` must be an absolute non-root path; `ADMIN_MAX_EDIT_BYTES` and `ADMIN_SFTP_TIMEOUT` must be positive. The admin service reads only its own variables (including `OWO_DISABLED_FEATURES` for `admin.panel`/`admin.extensions`) and fails fast on invalid values. Its container has no mounted data volumes: it reaches core files only through SFTP, gateway routes over HTTP and core features over gRPC `ListFeatures`. `BACKUP_MAX_BYTES`, `BACKUP_MAX_FILES`, `CATALOG_ARCHIVE_MAX_BYTES`, `CATALOG_EXTRACTED_MAX_BYTES`, `CATALOG_MAX_FILES`, `EVENT_MAX_ATTEMPTS`, `MODULE_MAX_INSTRUCTIONS`, `MODULE_MAX_REQUEST_BYTES`, `MODULE_MAX_RESPONSE_BYTES`, `MODULE_MAX_DATA_BYTES` and `MODULE_HTTP_MAX_BYTES` must be positive integers; `OWO_COMMUNITY_CATALOG_URL` must be a GitHub repository URL `https://github.com/<owner>/<repo>` without credentials, query, fragment or extra path. All durations (`CATALOG_HTTP_TIMEOUT`, `EVENT_POLL_INTERVAL`, `MODULE_REQUEST_TIMEOUT`, `MODULE_HTTP_TIMEOUT`, `PRIVATE_SCAN_INTERVAL`, git-pull/scan durations) must be positive Go durations, and `GIT_PULL_BACKOFF_MAX` must be at least `GIT_PULL_BACKOFF_MIN`; invalid values fail startup.
 
 `OWO_ROOT` defaults to `/var/www/owo`; per-group override variables win over the root-derived defaults (used for dev/tests). Existing installations with the legacy `owo.data`/`owo.keys` names are not migrated automatically: move uploads and recreate the layout with `scripts/install.sh update`. `scripts/dev.sh` uses `OWO_ROOT=$ROOT/tmp/owo` with `PUBLIC_DIR=test/uploads` and `WORKER_DB_PATH=$OWO_ROOT/data/worker.db`.
 

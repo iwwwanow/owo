@@ -44,7 +44,7 @@ A symbolic link inside `PUBLIC_DIR` is a resource alias: it behaves as a normal 
 - Targets must resolve inside `PUBLIC_DIR` (`filepath.EvalSymlinks`). External, broken and cyclic symlinks are hidden with a warning in the logs, and backup skips invalid/external symlinks and does not recurse into directory symlinks. Aliases resolving to `.env`/`.env.*` are hidden and never served.
 - `.link` files and `.meta/index.link` are no longer special — they are ordinary files, and previous redirects are removed.
 
-Create aliases with the SFTP CLI, for example `sftp> symlink target alias` (paths relative to uploads). SFTP GUI file explorers often cannot create symlinks; see [Infrastructure](./infrastructure.md).
+Create aliases with the SFTP CLI, for example `sftp> symlink target alias` (paths relative to uploads), or through the optional admin sidecar UI/API, which creates relative targets inside uploads, rejects external/broken/ancestor/cyclic targets and removes only the symlink itself. SFTP GUI file explorers often cannot create symlinks; see [Infrastructure](./infrastructure.md). The headless SFTP/CLI path always remains available without admin.
 
 ```text
 uploads/

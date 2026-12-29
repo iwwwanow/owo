@@ -1,0 +1,65 @@
+# Optional sidecar example. The default Dockerfile, docker-compose.image.yml and
+# scripts/install.sh remain unchanged and do not require the admin panel.
+x-owo-uploads: &owo-uploads /var/www/owo/uploads
+
+services:
+  owo:
+    image: ghcr.io/iwwwanow/owo:latest
+    networks:
+      - owo-internal
+    ports:
+      - "127.0.0.1:${OWO_HTTP_PORT:-8080}:8080"
+    environment:
+      OWO_ROOT: /var/www/owo
+      PUBLIC_DIR: *owo-uploads
+      # The admin container needs the gRPC registry over the private compose network.
+      # Port 9001 is NOT published to the host.
+      CORE_LISTEN_ADDR: 0.0.0.0:9001
+      CACHE_CLEANUP_INTERVAL: 1h
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN}
+    volumes:
+      - ./owo/uploads:/var/www/owo/uploads
+      - ./owo/data:/var/www/owo/data
+      - ./owo/keys:/var/www/owo/keys
+      - ./owo/extensions:/var/www/owo/extensions
+      - ./owo/logs:/var/www/owo/logs
+      - ./owo/cache:/var/www/owo/cache
+      - ./owo/private:/var/www/owo/private
+      # Add the admin client public key to ./owo/authorized_keys.
+      - ./owo/authorized_keys:/root/.ssh/authorized_keys
+      - ./owo/ssh_keys/ssh_host_rsa_key:/etc/ssh/ssh_host_rsa_key
+      - ./owo/ssh_keys/ssh_host_rsa_key.pub:/etc/ssh/ssh_host_rsa_key.pub
+
+  admin:
+    image: ghcr.io/iwwwanow/owo-admin:latest
+    networks:
+      - owo-internal
+    depends_on:
+      - owo
+    # Keep the admin port private; publish the subdomain only through a reverse proxy/VPN
+    # with external authentication.
+    ports:
+      - "127.0.0.1:${ADMIN_HOST_PORT:-3001}:3001"
+    environment:
+      ADMIN_PORT: 3001
+      ADMIN_PUBLIC_URL: ${ADMIN_PUBLIC_URL:?set ADMIN_PUBLIC_URL}
+      PREVIEW_BASE_URL: ${PREVIEW_BASE_URL:?set PREVIEW_BASE_URL}
+      CORE_ADDR: owo:9001
+      GATEWAY_URL: http://owo:8080
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN}
+      SFTP_ADDR: owo:22
+      SFTP_USER: root
+      SFTP_KEY_PATH: /run/secrets/admin_key
+      SFTP_KNOWN_HOSTS: /run/secrets/known_hosts
+      SFTP_ROOT: *owo-uploads
+      ADMIN_MAX_EDIT_BYTES: ${ADMIN_MAX_EDIT_BYTES:-2097152}
+      OWO_DISABLED_FEATURES: ${OWO_DISABLED_FEATURES:-}
+    volumes:
+      # Only the client key and known_hosts are mounted read-only. The key must be
+      # readable by UID/GID 10001 (chown 10001:10001 or 0400 with that owner).
+      - ./owo/admin_key:/run/secrets/admin_key:ro
+      - ./owo/admin_known_hosts:/run/secrets/known_hosts:ro
+
+networks:
+  owo-internal:
+    driver: bridge
