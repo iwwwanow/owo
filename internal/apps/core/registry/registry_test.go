@@ -91,11 +91,11 @@ func TestInitialCoreFeaturesActive(t *testing.T) {
 	if !slices.IsSorted(ids) {
 		t.Errorf("status ids are not sorted: %v", ids)
 	}
-	if len(statuses) != 11 || active != 8 {
-		t.Fatalf("core feature count = %d (active %d), want 11 (active 8)", len(statuses), active)
+	if len(statuses) != 11 || active != 9 {
+		t.Fatalf("core feature count = %d (active %d), want 11 (active 9)", len(statuses), active)
 	}
 	for _, reserved := range []string{
-		domain.FeatureCoreServerModules, domain.FeatureCoreEvents, domain.FeatureCoreScriptLibrary,
+		domain.FeatureCoreServerModules, domain.FeatureCoreEvents,
 	} {
 		if !hasFeature(statuses, reserved) {
 			t.Errorf("reserved feature %q missing from core list", reserved)
@@ -104,7 +104,7 @@ func TestInitialCoreFeaturesActive(t *testing.T) {
 	if hasFeature(statuses, domain.FeatureAdminPanel) {
 		t.Error("admin.panel must not be listed before the admin service registers")
 	}
-	if hasFeature(statuses, domain.FeatureGatewayExtensions) || hasFeature(statuses, domain.FeatureGatewayServerModules) {
+	if hasFeature(statuses, domain.FeatureGatewayExtensions) || hasFeature(statuses, domain.FeatureGatewayScriptLibrary) || hasFeature(statuses, domain.FeatureGatewayServerModules) {
 		t.Error("gateway features must not be listed before gateway registers")
 	}
 	ext := findStatus(t, statuses, domain.FeatureCoreExtensions)

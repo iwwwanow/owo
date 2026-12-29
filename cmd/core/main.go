@@ -60,7 +60,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	extManager := extmgr.New(extmgr.Options{Paths: cfg.Layout, Logger: logger})
+	extManager := extmgr.New(extmgr.Options{
+		Paths:                    cfg.Layout,
+		Logger:                   logger,
+		CommunityCatalogURL:      cfg.CommunityCatalogURL,
+		CatalogArchiveMaxBytes:   cfg.CatalogArchiveMaxBytes,
+		CatalogExtractedMaxBytes: cfg.CatalogExtractedMaxBytes,
+		CatalogMaxFiles:          cfg.CatalogMaxFiles,
+		CatalogHTTPTimeout:       cfg.CatalogHTTPTimeout,
+	})
 	if err := extManager.Recover(); err != nil {
 		return err
 	}

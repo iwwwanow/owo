@@ -29,6 +29,7 @@ type ExtensionClient interface {
 	InstallExtension(ctx context.Context, req ext.InstallRequest) (ext.Status, error)
 	UpdateExtension(ctx context.Context, req ext.InstallRequest) (ext.Status, error)
 	SetExtensionConfig(ctx context.Context, path string, patch ext.ConfigPatch) (ext.Status, error)
+	ListCatalogExtensions(ctx context.Context, sourceKind, pin string) ([]ext.CatalogEntry, error)
 }
 
 type extensionScope struct {
@@ -81,6 +82,16 @@ type extensionInstallRequest struct {
 	SourceKind string `json:"sourceKind"`
 	Location   string `json:"location"`
 	Pin        string `json:"pin"`
+}
+
+type extensionCatalogEntry struct {
+	Path        string `json:"path"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Type        string `json:"type"`
+	Version     string `json:"version"`
+	APIVersion  int    `json:"apiVersion"`
+	Error       string `json:"error"`
 }
 
 type extensionConfigPatch struct {
@@ -345,19 +356,26 @@ func (s *Server) handleExtensions(w http.ResponseWriter, r *http.Request) {
 	if !s.requireFeature(w, r, domain.FeatureGatewayExtensions) {
 		return
 	}
-	if s.adminToken == "" {
-		http.NotFound(w, r)
-		return
-	}
 	escaped := strings.TrimPrefix(r.URL.EscapedPath(), "/")
 	const prefix = "admin/extensions"
 	if escaped != prefix && !strings.HasPrefix(escaped, prefix+"/") {
 		http.NotFound(w, r)
 		return
 	}
+	if escaped == prefix+"/catalog" {
+		if !s.requireFeature(w, r, domain.FeatureGatewayScriptLibrary) {
+			return
+		}
+	}
+	if s.adminToken == "" {
+		http.NotFound(w, r)
+		return
+	}
 	switch {
 	case escaped == prefix:
 		s.adminMethods(w, r, []string{http.MethodGet}, func() { s.handleExtensionList(w, r) })
+	case escaped == prefix+"/catalog":
+		s.adminMethods(w, r, []string{http.MethodGet}, func() { s.handleExtensionCatalog(w, r) })
 	case escaped == prefix+"/install":
 		s.adminMethods(w, r, []string{http.MethodPost}, func() { s.handleExtensionInstall(w, r) })
 	case escaped == prefix+"/update":
@@ -395,6 +413,7 @@ func (s *Server) handleExtensions(w http.ResponseWriter, r *http.Request) {
 // @Failure  500  {string}  string  "internal error"
 // @Router   /admin/extensions [get]
 func (s *Server) handleExtensionList(w http.ResponseWriter, r *http.Request) {
+	s.setExtensionWriteDeadline(w)
 	items, err := s.extensions.ListExtensions(r.Context())
 	if err != nil {
 		s.writeExtensionError(w, r, err)
@@ -432,10 +451,46 @@ func (s *Server) handleExtensionGet(w http.ResponseWriter, r *http.Request, path
 	writeJSON(w, http.StatusOK, extensionStatusToDTO(item))
 }
 
-// handleExtensionInstall installs an extension from a local source.
+// handleExtensionCatalog lists extensions available in a catalog source.
+//
+// @Summary  List catalog extensions
+// @Description  Lists extensions available in the native or community catalog at the requested pin. Requires Authorization: Bearer <ADMIN_TOKEN>; returns 404 when ADMIN_TOKEN is unset, gateway.extensions is inactive, or gateway.script-library is inactive.
+// @Tags     admin
+// @Produce  json
+// @Security BearerAuth
+// @Param    source  query  string  true  "catalog source (native or community)"
+// @Param    pin     query  string  true  "tag or commit pin"
+// @Success  200  {array}   extensionCatalogEntry
+// @Failure  400  {string}  string  "invalid request"
+// @Failure  401  {string}  string  "unauthorized"
+// @Failure  404  {string}  string  "not found"
+// @Failure  405  {string}  string  "method not allowed"
+// @Failure  413  {string}  string  "limit exceeded"
+// @Failure  500  {string}  string  "internal error"
+// @Router   /admin/extensions/catalog [get]
+func (s *Server) handleExtensionCatalog(w http.ResponseWriter, r *http.Request) {
+	s.setExtensionWriteDeadline(w)
+	query := r.URL.Query()
+	entries, err := s.extensions.ListCatalogExtensions(r.Context(), query.Get("source"), query.Get("pin"))
+	if err != nil {
+		s.writeExtensionError(w, r, err)
+		return
+	}
+	out := make([]extensionCatalogEntry, len(entries))
+	for i, entry := range entries {
+		out[i] = extensionCatalogEntry{
+			Path: entry.Path, Name: entry.Name, Description: entry.Description,
+			Type: string(entry.Type), Version: entry.Version,
+			APIVersion: entry.APIVersion, Error: entry.Error,
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// handleExtensionInstall installs an extension from a local or catalog source.
 //
 // @Summary  Install an extension
-// @Description  Installs a local uploads-relative source directory into the target path. Requires Authorization: Bearer <ADMIN_TOKEN>.
+// @Description  Installs a local uploads-relative source directory or native/community catalog extension (with pin) into the target path. Requires Authorization: Bearer <ADMIN_TOKEN>.
 // @Tags     admin
 // @Accept   json
 // @Produce  json
@@ -470,7 +525,7 @@ func (s *Server) handleExtensionInstall(w http.ResponseWriter, r *http.Request) 
 // handleExtensionUpdate updates an existing extension.
 //
 // @Summary  Update an extension
-// @Description  Updates an existing extension from a local uploads-relative source while preserving owner config.
+// @Description  Updates an existing extension from a local uploads-relative source or native/community catalog extension with a pin while preserving owner config.
 // @Tags     admin
 // @Accept   json
 // @Produce  json

@@ -18,10 +18,13 @@ type fakeCLIClient struct {
 	install    func(context.Context, ext.InstallRequest) (ext.Status, error)
 	update     func(context.Context, ext.InstallRequest) (ext.Status, error)
 	set        func(context.Context, string, ext.ConfigPatch) (ext.Status, error)
+	catalog    func(context.Context, string, string) ([]ext.CatalogEntry, error)
 	installReq ext.InstallRequest
 	updateReq  ext.InstallRequest
 	setPath    string
 	setPatch   ext.ConfigPatch
+	catalogSrc string
+	catalogPin string
 }
 
 func (f *fakeCLIClient) ListExtensions(ctx context.Context) ([]ext.Status, error) {
@@ -57,6 +60,14 @@ func (f *fakeCLIClient) SetExtensionConfig(ctx context.Context, path string, pat
 		return f.set(ctx, path, patch)
 	}
 	return ext.Status{}, errors.New("set failed")
+}
+func (f *fakeCLIClient) ListCatalogExtensions(ctx context.Context, sourceKind, pin string) ([]ext.CatalogEntry, error) {
+	f.catalogSrc = sourceKind
+	f.catalogPin = pin
+	if f.catalog != nil {
+		return f.catalog(ctx, sourceKind, pin)
+	}
+	return nil, errors.New("catalog failed")
 }
 
 type fakeCloser struct{ err error }
@@ -338,6 +349,108 @@ func TestRunExtensionsInstallUpdateToggle(t *testing.T) {
 		}
 		if code := runExtensions([]string{"enable", "--json", "a"}, failWriter{}); code != 1 {
 			t.Errorf("toggle json write error code = %d", code)
+		}
+	})
+}
+
+func TestRunExtensionsCatalogAndSourceFlags(t *testing.T) {
+	t.Run("catalog human and json", func(t *testing.T) {
+		client := &fakeCLIClient{catalog: func(context.Context, string, string) ([]ext.CatalogEntry, error) {
+			return []ext.CatalogEntry{
+				{Path: "demo", Name: "demo", Type: ext.TypeClient, Version: "1.0.0", APIVersion: 1},
+				{Path: "broken", Error: "bad config"},
+			}, nil
+		}}
+		withCLIClient(t, client, nil)
+		var buf bytes.Buffer
+		if code := runExtensions([]string{"catalog", "--source", "native", "--pin", "v1"}, &buf); code != 0 {
+			t.Fatalf("catalog code = %d output=%q", code, buf.String())
+		}
+		if !strings.Contains(buf.String(), "demo\tdemo\t1.0.0\ttype=client\tapiVersion=1") || !strings.Contains(buf.String(), "broken") || !strings.Contains(buf.String(), "error=bad config") {
+			t.Errorf("catalog output = %q", buf.String())
+		}
+		if client.catalogSrc != "native" || client.catalogPin != "v1" {
+			t.Errorf("catalog args = %q %q", client.catalogSrc, client.catalogPin)
+		}
+		buf.Reset()
+		if code := runExtensions([]string{"--json", "catalog", "--source", "community", "--pin", "v2"}, &buf); code != 0 {
+			t.Fatalf("catalog json code = %d", code)
+		}
+		if !strings.Contains(buf.String(), `"path": "demo"`) {
+			t.Errorf("catalog json output = %q", buf.String())
+		}
+		if client.catalogSrc != "community" || client.catalogPin != "v2" {
+			t.Errorf("catalog json args = %q %q", client.catalogSrc, client.catalogPin)
+		}
+	})
+	t.Run("catalog nil entries json", func(t *testing.T) {
+		client := &fakeCLIClient{catalog: func(context.Context, string, string) ([]ext.CatalogEntry, error) {
+			return nil, nil
+		}}
+		withCLIClient(t, client, nil)
+		var buf bytes.Buffer
+		if code := runExtensions([]string{"catalog", "--json", "--source", "native", "--pin", "v1"}, &buf); code != 0 || !strings.Contains(buf.String(), "[]") {
+			t.Errorf("nil catalog code=%d output=%q", code, buf.String())
+		}
+	})
+	t.Run("catalog errors", func(t *testing.T) {
+		client := &fakeCLIClient{catalog: func(context.Context, string, string) ([]ext.CatalogEntry, error) {
+			return nil, errors.New("catalog failed")
+		}}
+		withCLIClient(t, client, nil)
+		var buf bytes.Buffer
+		if code := runExtensions([]string{"catalog", "--source", "native", "--pin", "v1"}, &buf); code != 1 || !strings.Contains(buf.String(), "catalog failed") {
+			t.Errorf("catalog error code=%d output=%q", code, buf.String())
+		}
+		client.catalog = func(context.Context, string, string) ([]ext.CatalogEntry, error) {
+			return []ext.CatalogEntry{{Path: "demo"}}, nil
+		}
+		if code := runExtensions([]string{"catalog", "--json", "--source", "native", "--pin", "v1"}, failWriter{}); code != 1 {
+			t.Errorf("catalog json write code = %d", code)
+		}
+	})
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"missing source flag", []string{"catalog", "--pin", "v1"}},
+		{"missing pin flag", []string{"catalog", "--source", "native"}},
+		{"missing source value", []string{"catalog", "--source"}},
+		{"missing pin value", []string{"catalog", "--pin"}},
+		{"unknown option", []string{"catalog", "--bad"}},
+		{"local source", []string{"catalog", "--source", "local", "--pin", "v1"}},
+		{"empty pin", []string{"catalog", "--source", "native", "--pin", ""}},
+	} {
+		t.Run("catalog usage "+tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if code := runExtensions(tc.args, &buf); code != 2 {
+				t.Errorf("code = %d output=%q", code, buf.String())
+			}
+		})
+	}
+	t.Run("install source flags", func(t *testing.T) {
+		client := &fakeCLIClient{
+			install: func(_ context.Context, req ext.InstallRequest) (ext.Status, error) {
+				return ext.Status{Path: req.Path, Name: "demo", Version: "1"}, nil
+			},
+		}
+		withCLIClient(t, client, nil)
+		var buf bytes.Buffer
+		if code := runExtensions([]string{"install", "apps/demo", "demo", "--source", "native", "--pin", "v1"}, &buf); code != 0 {
+			t.Fatalf("install code=%d output=%q", code, buf.String())
+		}
+		if client.installReq.SourceKind != "native" || client.installReq.Pin != "v1" {
+			t.Errorf("install req = %+v", client.installReq)
+		}
+		for _, args := range [][]string{
+			{"install", "a", "b", "--source"},
+			{"install", "a", "b", "--source", "other"},
+			{"install", "a", "b", "--unknown"},
+		} {
+			buf.Reset()
+			if code := runExtensions(args, &buf); code != 2 {
+				t.Errorf("args %v code = %d output=%q", args, code, buf.String())
+			}
 		}
 	})
 }

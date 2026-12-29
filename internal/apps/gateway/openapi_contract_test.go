@@ -96,6 +96,16 @@ var contractRoutes = []contractRoute{
 		secured:   true,
 	},
 	{
+		path:   "/admin/extensions/catalog",
+		method: http.MethodGet,
+		params: []contractParam{
+			{name: "pin", in: "query", typ: "string"},
+			{name: "source", in: "query", typ: "string"},
+		},
+		responses: []string{"200", "400", "401", "404", "405", "413", "500"},
+		secured:   true,
+	},
+	{
 		path:   "/admin/extensions/install",
 		method: http.MethodPost,
 		params: []contractParam{

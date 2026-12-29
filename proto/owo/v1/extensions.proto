@@ -14,9 +14,29 @@ service ExtensionManager {
   rpc InstallExtension(InstallExtensionRequest) returns (ExtensionStatusResponse);
   rpc UpdateExtension(UpdateExtensionRequest) returns (ExtensionStatusResponse);
   rpc SetExtensionConfig(SetExtensionConfigRequest) returns (ExtensionStatusResponse);
+  rpc ListCatalogExtensions(ListCatalogExtensionsRequest) returns (ListCatalogExtensionsResponse);
 }
 
 message ListExtensionsRequest {}
+
+message ListCatalogExtensionsRequest {
+  string source_kind = 1;
+  string pin = 2;
+}
+
+message CatalogEntry {
+  string path = 1;
+  string name = 2;
+  string description = 3;
+  string type = 4;
+  string version = 5;
+  int32 api_version = 6;
+  string error = 7;
+}
+
+message ListCatalogExtensionsResponse {
+  repeated CatalogEntry entries = 1;
+}
 
 message ListExtensionsResponse {
   repeated ExtensionStatus extensions = 1;

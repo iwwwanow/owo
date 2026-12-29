@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -19,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/iwwwanow/owo/internal/packages/config"
 	"github.com/iwwwanow/owo/internal/packages/domain"
 	ext "github.com/iwwwanow/owo/internal/packages/extensions"
 	"github.com/iwwwanow/owo/internal/packages/layout"
@@ -34,32 +37,52 @@ const (
 )
 
 var (
-	lstatFn      = os.Lstat
-	readFileFn   = os.ReadFile
-	writeFileFn  = os.WriteFile
-	mkdirFn      = os.Mkdir
-	mkdirAllFn   = os.MkdirAll
-	mkdirTempFn  = os.MkdirTemp
-	renameFn     = os.Rename
-	removeFn     = os.Remove
-	removeAllFn  = os.RemoveAll
-	readDirFn    = os.ReadDir
-	createTempFn = os.CreateTemp
-	closeFileFn  = func(f *os.File) error { return f.Close() }
-	nowFn        = time.Now
+	lstatFn             = os.Lstat
+	readFileFn          = os.ReadFile
+	writeFileFn         = os.WriteFile
+	mkdirFn             = os.Mkdir
+	mkdirAllFn          = os.MkdirAll
+	mkdirTempFn         = os.MkdirTemp
+	renameFn            = os.Rename
+	removeFn            = os.Remove
+	removeAllFn         = os.RemoveAll
+	readDirFn           = os.ReadDir
+	createTempFn        = os.CreateTemp
+	closeFileFn         = func(f *os.File) error { return f.Close() }
+	openFileExclusiveFn = func(name string, perm os.FileMode) (*os.File, error) {
+		return os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	}
+	openReadFn = func(name string) (io.ReadCloser, error) { return os.Open(name) }
+	nowFn      = time.Now
 )
+
+var httpNewRequestFn = http.NewRequest
 
 // Options configures the extension manager.
 type Options struct {
-	Paths  layout.Paths
-	Logger *slog.Logger
+	Paths                    layout.Paths
+	Logger                   *slog.Logger
+	NativeCatalogURL         string
+	CommunityCatalogURL      string
+	CatalogArchiveMaxBytes   int64
+	CatalogExtractedMaxBytes int64
+	CatalogMaxFiles          int64
+	CatalogHTTPTimeout       time.Duration
+	CatalogFetcher           CatalogFetcher
 }
 
 // Manager owns extension state under the uploads and extensions directories.
 type Manager struct {
-	mu     sync.Mutex
-	paths  layout.Paths
-	logger *slog.Logger
+	mu                       sync.Mutex
+	paths                    layout.Paths
+	logger                   *slog.Logger
+	nativeCatalogURL         string
+	communityCatalogURL      string
+	catalogArchiveMaxBytes   int64
+	catalogExtractedMaxBytes int64
+	catalogMaxFiles          int64
+	catalogHTTPTimeout       time.Duration
+	catalogFetcher           CatalogFetcher
 }
 
 // New creates a manager. Layout directories must be prepared separately with
@@ -69,7 +92,41 @@ func New(opts Options) *Manager {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Manager{paths: opts.Paths, logger: logger}
+	nativeURL := opts.NativeCatalogURL
+	if nativeURL == "" {
+		nativeURL = config.DefaultNativeCatalogURL
+	}
+	archiveMax := opts.CatalogArchiveMaxBytes
+	if archiveMax <= 0 {
+		archiveMax = config.DefaultCatalogArchiveMaxBytes
+	}
+	extractedMax := opts.CatalogExtractedMaxBytes
+	if extractedMax <= 0 {
+		extractedMax = config.DefaultCatalogExtractedMaxBytes
+	}
+	maxFiles := opts.CatalogMaxFiles
+	if maxFiles <= 0 {
+		maxFiles = config.DefaultCatalogMaxFiles
+	}
+	httpTimeout := opts.CatalogHTTPTimeout
+	if httpTimeout <= 0 {
+		httpTimeout = config.DefaultCatalogHTTPTimeout
+	}
+	fetcher := opts.CatalogFetcher
+	if fetcher == nil {
+		fetcher = NewHTTPCatalogFetcher(httpTimeout, nil)
+	}
+	return &Manager{
+		paths:                    opts.Paths,
+		logger:                   logger,
+		nativeCatalogURL:         nativeURL,
+		communityCatalogURL:      opts.CommunityCatalogURL,
+		catalogArchiveMaxBytes:   archiveMax,
+		catalogExtractedMaxBytes: extractedMax,
+		catalogMaxFiles:          maxFiles,
+		catalogHTTPTimeout:       httpTimeout,
+		catalogFetcher:           fetcher,
+	}
 }
 
 // Paths returns the paths used by the manager.
@@ -171,17 +228,23 @@ func ensureParentDirs(root, rel string) (string, error) {
 }
 
 func validateTargetAndSource(req ext.InstallRequest) error {
-	if req.SourceKind != "local" {
+	switch req.SourceKind {
+	case ext.SourceLocal:
+		if err := layout.ValidateUploadsPath(req.Path); err != nil {
+			return fmt.Errorf("%w: %v", ext.ErrInvalidArgument, err)
+		}
+		if err := layout.ValidateUploadsPath(req.Location); err != nil {
+			return fmt.Errorf("%w: %v", ext.ErrInvalidArgument, err)
+		}
+		if req.Location == req.Path || strings.HasPrefix(req.Location, req.Path+"/") || strings.HasPrefix(req.Path, req.Location+"/") {
+			return fmt.Errorf("%w: source and target must not be equal or nested", ext.ErrInvalidArgument)
+		}
+	case ext.SourceNative, ext.SourceCommunity:
+		if err := layout.ValidateUploadsPath(req.Path); err != nil {
+			return fmt.Errorf("%w: %v", ext.ErrInvalidArgument, err)
+		}
+	default:
 		return fmt.Errorf("%w: unsupported source kind %q", ext.ErrInvalidArgument, req.SourceKind)
-	}
-	if err := layout.ValidateUploadsPath(req.Path); err != nil {
-		return fmt.Errorf("%w: %v", ext.ErrInvalidArgument, err)
-	}
-	if err := layout.ValidateUploadsPath(req.Location); err != nil {
-		return fmt.Errorf("%w: %v", ext.ErrInvalidArgument, err)
-	}
-	if req.Location == req.Path || strings.HasPrefix(req.Location, req.Path+"/") || strings.HasPrefix(req.Path, req.Location+"/") {
-		return fmt.Errorf("%w: source and target must not be equal or nested", ext.ErrInvalidArgument)
 	}
 	return nil
 }
@@ -332,6 +395,9 @@ func (m *Manager) recoverTxLocked(txDir string) error {
 			return nil
 		}
 		if revCommitted {
+			if err := writeActiveRevisionFromMeta(m.paths.Extensions, state.Target, state.RevisionMeta); err != nil {
+				return err
+			}
 			return nil
 		}
 		if hasActive {
@@ -359,12 +425,23 @@ func (m *Manager) recoverTxLocked(txDir string) error {
 		if metaErr != nil {
 			_ = removeAllFn(targetFull)
 			removeRevision(state.RevisionMeta)
+			removeActiveRevisionState(m.paths.Extensions, state.Target)
 			return nil
 		}
 		t := nowFn()
 		meta.Status = "committed"
 		meta.CommittedAt = &t
 		if err := writeMetaAtomic(state.RevisionMeta, meta); err != nil {
+			return err
+		}
+		if err := writeActiveRevisionState(m.paths.Extensions, activeRevisionState{
+			ModulePath:  state.Target,
+			SourceKind:  meta.SourceKind,
+			Source:      meta.Source,
+			Location:    meta.Location,
+			Pin:         meta.Pin,
+			ContentHash: meta.ContentHash,
+		}); err != nil {
 			return err
 		}
 	}
@@ -630,6 +707,16 @@ func (m *Manager) buildStatusLocked(rel string) ext.Status {
 
 func (m *Manager) latestRevisionLocked(modulePath, activeHash string) *ext.RevisionInfo {
 	extRoot := m.paths.Extensions
+	if activeHash != "" {
+		if state, err := readActiveRevisionState(extRoot, modulePath); err == nil && state.ContentHash == activeHash {
+			revDir, metaPath := revisionPaths(extRoot, state.Source, modulePath, state.ContentHash)
+			if meta, metaErr := readMeta(metaPath); metaErr == nil && meta.Status == "committed" {
+				if info, statErr := lstatFn(revDir); statErr == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0 {
+					return revisionInfoFromMeta(meta)
+				}
+			}
+		}
+	}
 	sourceEntries, err := readDirFn(extRoot)
 	if err != nil {
 		return nil
@@ -638,7 +725,7 @@ func (m *Manager) latestRevisionLocked(modulePath, activeHash string) *ext.Revis
 	var latest *revisionMeta
 	var matched *revisionMeta
 	for _, sourceEntry := range sourceEntries {
-		if !sourceEntry.IsDir() {
+		if !sourceEntry.IsDir() || sourceEntry.Name() == activeStateDir {
 			continue
 		}
 		moduleDir := filepath.Join(extRoot, sourceEntry.Name(), moduleKey)
@@ -675,18 +762,7 @@ func (m *Manager) latestRevisionLocked(modulePath, activeHash string) *ext.Revis
 	if latest == nil {
 		return nil
 	}
-	info := &ext.RevisionInfo{
-		SourceKind:  latest.SourceKind,
-		Source:      latest.Source,
-		Location:    latest.Location,
-		Pin:         latest.Pin,
-		ContentHash: latest.ContentHash,
-		InstalledAt: latest.InstalledAt,
-	}
-	if latest.CommittedAt != nil {
-		info.CommittedAt = *latest.CommittedAt
-	}
-	return info
+	return revisionInfoFromMeta(*latest)
 }
 
 // List scans uploads for extension directories and returns their statuses.

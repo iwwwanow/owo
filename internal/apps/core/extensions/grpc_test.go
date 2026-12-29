@@ -27,9 +27,12 @@ type fakeManager struct {
 	install     func(ext.InstallRequest) (ext.Status, error)
 	update      func(ext.InstallRequest) (ext.Status, error)
 	setConfig   func(string, ext.ConfigPatch) (ext.Status, error)
+	catalog     func(string, string) ([]ext.CatalogEntry, error)
 	lastRequest ext.InstallRequest
 	lastPatch   ext.ConfigPatch
 	lastPath    string
+	lastSource  string
+	lastPin     string
 }
 
 func (f *fakeManager) List() ([]ext.Status, error) {
@@ -66,6 +69,14 @@ func (f *fakeManager) SetConfig(rel string, patch ext.ConfigPatch) (ext.Status, 
 		return f.setConfig(rel, patch)
 	}
 	return ext.Status{}, nil
+}
+func (f *fakeManager) ListCatalog(sourceKind, pin string) ([]ext.CatalogEntry, error) {
+	f.lastSource = sourceKind
+	f.lastPin = pin
+	if f.catalog != nil {
+		return f.catalog(sourceKind, pin)
+	}
+	return nil, nil
 }
 
 func activeRegistry() fakeFeatureRegistry {
@@ -195,6 +206,10 @@ func TestGRPCExtensionManagerGatingAndErrors(t *testing.T) {
 					_, e := server.SetExtensionConfig(context.Background(), &contracts.SetExtensionConfigRequest{})
 					return e
 				}(),
+				func() error {
+					_, e := server.ListCatalogExtensions(context.Background(), &contracts.ListCatalogExtensionsRequest{})
+					return e
+				}(),
 			}
 			for i, check := range checks {
 				if status.Code(check) != codes.FailedPrecondition {
@@ -251,6 +266,119 @@ func TestGRPCExtensionManagerGatingAndErrors(t *testing.T) {
 	fake.setConfig = func(string, ext.ConfigPatch) (ext.Status, error) { return ext.Status{}, nil }
 	if _, err := server.SetExtensionConfig(context.Background(), &contracts.SetExtensionConfigRequest{Path: "x"}); err != nil {
 		t.Errorf("nil patch: %v", err)
+	}
+}
+
+type mapFeatureRegistry map[string]domain.FeatureStatus
+
+func (m mapFeatureRegistry) Status(id string) (domain.FeatureStatus, bool) {
+	s, ok := m[id]
+	return s, ok
+}
+
+func activeScriptRegistry(scriptActive bool) mapFeatureRegistry {
+	state := domain.FeatureStateActive
+	reason := ""
+	if !scriptActive {
+		state = domain.FeatureStateInactive
+		reason = "disabled"
+	}
+	return mapFeatureRegistry{
+		domain.FeatureCoreExtensions:    {ID: domain.FeatureCoreExtensions, State: domain.FeatureStateActive},
+		domain.FeatureCoreScriptLibrary: {ID: domain.FeatureCoreScriptLibrary, State: state, Reason: reason},
+	}
+}
+
+func TestGRPCScriptLibraryAndCatalog(t *testing.T) {
+	fake := &fakeManager{
+		install: func(ext.InstallRequest) (ext.Status, error) { return ext.Status{Path: "apps/demo"}, nil },
+		update:  func(ext.InstallRequest) (ext.Status, error) { return ext.Status{Path: "apps/demo"}, nil },
+		catalog: func(sourceKind, pin string) ([]ext.CatalogEntry, error) {
+			if sourceKind != "native" || pin != "v1" {
+				t.Errorf("catalog request = %q %q", sourceKind, pin)
+			}
+			return []ext.CatalogEntry{{
+				Path: "demo", Name: "demo", Description: "desc", Type: ext.TypeClient,
+				Version: "1.0.0", APIVersion: 1, Error: "",
+			}}, nil
+		},
+	}
+	server := NewGRPCServer(GRPCServerOptions{Manager: fake, Registry: activeScriptRegistry(true)})
+	if _, err := server.InstallExtension(context.Background(), &contracts.InstallExtensionRequest{
+		Path: "apps/demo", SourceKind: "native", Location: "demo", Pin: "v1",
+	}); err != nil {
+		t.Fatalf("remote install: %v", err)
+	}
+	if fake.lastRequest.SourceKind != "native" {
+		t.Errorf("install request = %+v", fake.lastRequest)
+	}
+	if _, err := server.UpdateExtension(context.Background(), &contracts.UpdateExtensionRequest{
+		Path: "apps/demo", SourceKind: "community", Location: "demo", Pin: "v1",
+	}); err != nil {
+		t.Fatalf("remote update: %v", err)
+	}
+	resp, err := server.ListCatalogExtensions(context.Background(), &contracts.ListCatalogExtensionsRequest{SourceKind: "native", Pin: "v1"})
+	if err != nil {
+		t.Fatalf("catalog: %v", err)
+	}
+	if len(resp.GetEntries()) != 1 || resp.GetEntries()[0].GetPath() != "demo" ||
+		resp.GetEntries()[0].GetType() != "client" || resp.GetEntries()[0].GetApiVersion() != 1 {
+		t.Errorf("catalog response = %+v", resp.GetEntries())
+	}
+	if fake.lastSource != "native" || fake.lastPin != "v1" {
+		t.Errorf("catalog args = %q %q", fake.lastSource, fake.lastPin)
+	}
+	// Default/local install and update still work with script library disabled.
+	disabled := NewGRPCServer(GRPCServerOptions{Manager: fake, Registry: activeScriptRegistry(false)})
+	if _, err := disabled.InstallExtension(context.Background(), &contracts.InstallExtensionRequest{
+		Path: "apps/demo", SourceKind: "local", Location: ".src",
+	}); err != nil {
+		t.Fatalf("local install with script library disabled: %v", err)
+	}
+	if _, err := disabled.UpdateExtension(context.Background(), &contracts.UpdateExtensionRequest{
+		Path: "apps/demo", SourceKind: "local", Location: ".src",
+	}); err != nil {
+		t.Fatalf("local update with script library disabled: %v", err)
+	}
+	for _, call := range []func() error{
+		func() error {
+			_, err := disabled.InstallExtension(context.Background(), &contracts.InstallExtensionRequest{
+				Path: "apps/demo", SourceKind: "native", Location: "demo", Pin: "v1",
+			})
+			return err
+		},
+		func() error {
+			_, err := disabled.UpdateExtension(context.Background(), &contracts.UpdateExtensionRequest{
+				Path: "apps/demo", SourceKind: "community", Location: "demo", Pin: "v1",
+			})
+			return err
+		},
+		func() error {
+			_, err := disabled.ListCatalogExtensions(context.Background(), &contracts.ListCatalogExtensionsRequest{SourceKind: "native", Pin: "v1"})
+			return err
+		},
+	} {
+		if err := call(); status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "core.script-library") {
+			t.Errorf("script library gating err = %v", err)
+		}
+	}
+	// Catalog manager errors map through mapManagerError.
+	for _, tc := range []struct {
+		err  error
+		code codes.Code
+	}{
+		{ext.ErrInvalidArgument, codes.InvalidArgument},
+		{ext.ErrNotFound, codes.NotFound},
+		{ext.ErrLimitExceeded, codes.ResourceExhausted},
+		{errors.New("boom"), codes.Internal},
+	} {
+		srv := NewGRPCServer(GRPCServerOptions{Manager: &fakeManager{
+			catalog: func(string, string) ([]ext.CatalogEntry, error) { return nil, tc.err },
+		}, Registry: activeScriptRegistry(true)})
+		_, err := srv.ListCatalogExtensions(context.Background(), &contracts.ListCatalogExtensionsRequest{SourceKind: "native", Pin: "v1"})
+		if status.Code(err) != tc.code {
+			t.Errorf("catalog map %v = %v, want %v", tc.err, status.Code(err), tc.code)
+		}
 	}
 }
 

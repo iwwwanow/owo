@@ -22,15 +22,20 @@ func TestLoadCoreDefaults(t *testing.T) {
 		t.Fatalf("LoadCore defaults error: %v", err)
 	}
 	want := CoreConfig{
-		ListenAddr:       config.DefaultCoreAddr,
-		Layout:           layout.FromEnv(envMap(nil)),
-		BackupMaxBytes:   DefaultBackupMaxBytes,
-		BackupMaxFiles:   DefaultBackupMaxFiles,
-		FeatureLeaseTTL:  config.DefaultFeatureLeaseTTL,
-		GitPullTTL:       DefaultGitPullTTL,
-		GitBackoffMin:    DefaultGitBackoffMin,
-		GitBackoffMax:    DefaultGitBackoffMax,
-		DisabledFeatures: map[string]bool{},
+		ListenAddr:               config.DefaultCoreAddr,
+		Layout:                   layout.FromEnv(envMap(nil)),
+		BackupMaxBytes:           DefaultBackupMaxBytes,
+		BackupMaxFiles:           DefaultBackupMaxFiles,
+		FeatureLeaseTTL:          config.DefaultFeatureLeaseTTL,
+		GitPullTTL:               DefaultGitPullTTL,
+		GitBackoffMin:            DefaultGitBackoffMin,
+		GitBackoffMax:            DefaultGitBackoffMax,
+		DisabledFeatures:         map[string]bool{},
+		CommunityCatalogURL:      "",
+		CatalogArchiveMaxBytes:   config.DefaultCatalogArchiveMaxBytes,
+		CatalogExtractedMaxBytes: config.DefaultCatalogExtractedMaxBytes,
+		CatalogMaxFiles:          config.DefaultCatalogMaxFiles,
+		CatalogHTTPTimeout:       config.DefaultCatalogHTTPTimeout,
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("LoadCore defaults = %+v, want %+v", cfg, want)
@@ -39,30 +44,40 @@ func TestLoadCoreDefaults(t *testing.T) {
 
 func TestLoadCoreOverrides(t *testing.T) {
 	cfg, err := LoadCore(envMap(map[string]string{
-		"CORE_LISTEN_ADDR":      "0.0.0.0:9101",
-		"PUBLIC_DIR":            "/srv/uploads",
-		"CACHE_DIR":             "/srv/cache",
-		"BACKUP_MAX_BYTES":      "1048576",
-		"BACKUP_MAX_FILES":      "42",
-		"FEATURE_LEASE_TTL":     "45s",
-		"GIT_PULL_TTL":          "2m",
-		"GIT_PULL_BACKOFF_MIN":  "1m",
-		"GIT_PULL_BACKOFF_MAX":  "30m",
-		"OWO_DISABLED_FEATURES": "core.cache,gateway.pages",
+		"CORE_LISTEN_ADDR":            "0.0.0.0:9101",
+		"PUBLIC_DIR":                  "/srv/uploads",
+		"CACHE_DIR":                   "/srv/cache",
+		"BACKUP_MAX_BYTES":            "1048576",
+		"BACKUP_MAX_FILES":            "42",
+		"FEATURE_LEASE_TTL":           "45s",
+		"GIT_PULL_TTL":                "2m",
+		"GIT_PULL_BACKOFF_MIN":        "1m",
+		"GIT_PULL_BACKOFF_MAX":        "30m",
+		"OWO_DISABLED_FEATURES":       "core.cache,gateway.pages",
+		"OWO_COMMUNITY_CATALOG_URL":   "https://github.com/iwwwanow/community-scripts/",
+		"CATALOG_ARCHIVE_MAX_BYTES":   "1234",
+		"CATALOG_EXTRACTED_MAX_BYTES": "5678",
+		"CATALOG_MAX_FILES":           "9",
+		"CATALOG_HTTP_TIMEOUT":        "15s",
 	}))
 	if err != nil {
 		t.Fatalf("LoadCore overrides error: %v", err)
 	}
 	want := CoreConfig{
-		ListenAddr:       "0.0.0.0:9101",
-		Layout:           layout.FromEnv(envMap(map[string]string{"PUBLIC_DIR": "/srv/uploads", "CACHE_DIR": "/srv/cache"})),
-		BackupMaxBytes:   1048576,
-		BackupMaxFiles:   42,
-		FeatureLeaseTTL:  45 * time.Second,
-		GitPullTTL:       2 * time.Minute,
-		GitBackoffMin:    time.Minute,
-		GitBackoffMax:    30 * time.Minute,
-		DisabledFeatures: map[string]bool{domain.FeatureCoreCache: true},
+		ListenAddr:               "0.0.0.0:9101",
+		Layout:                   layout.FromEnv(envMap(map[string]string{"PUBLIC_DIR": "/srv/uploads", "CACHE_DIR": "/srv/cache"})),
+		BackupMaxBytes:           1048576,
+		BackupMaxFiles:           42,
+		FeatureLeaseTTL:          45 * time.Second,
+		GitPullTTL:               2 * time.Minute,
+		GitBackoffMin:            time.Minute,
+		GitBackoffMax:            30 * time.Minute,
+		DisabledFeatures:         map[string]bool{domain.FeatureCoreCache: true},
+		CommunityCatalogURL:      "https://github.com/iwwwanow/community-scripts",
+		CatalogArchiveMaxBytes:   1234,
+		CatalogExtractedMaxBytes: 5678,
+		CatalogMaxFiles:          9,
+		CatalogHTTPTimeout:       15 * time.Second,
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Errorf("LoadCore overrides = %+v, want %+v", cfg, want)
@@ -82,6 +97,11 @@ func TestLoadCoreValidation(t *testing.T) {
 		{"git backoff max", map[string]string{"GIT_PULL_BACKOFF_MAX": "bad"}},
 		{"git backoff order", map[string]string{"GIT_PULL_BACKOFF_MIN": "10m", "GIT_PULL_BACKOFF_MAX": "5m"}},
 		{"disabled features", map[string]string{"OWO_DISABLED_FEATURES": "core.missing"}},
+		{"community url", map[string]string{"OWO_COMMUNITY_CATALOG_URL": "http://example.com/a/b"}},
+		{"catalog archive bytes", map[string]string{"CATALOG_ARCHIVE_MAX_BYTES": "bad"}},
+		{"catalog extracted bytes", map[string]string{"CATALOG_EXTRACTED_MAX_BYTES": "0"}},
+		{"catalog max files", map[string]string{"CATALOG_MAX_FILES": "bad"}},
+		{"catalog timeout", map[string]string{"CATALOG_HTTP_TIMEOUT": "bad"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := LoadCore(envMap(tc.env)); err == nil {

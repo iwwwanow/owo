@@ -19,15 +19,20 @@ const (
 
 // CoreConfig is the runtime configuration of the core service.
 type CoreConfig struct {
-	ListenAddr       string
-	Layout           layout.Paths
-	BackupMaxBytes   int64
-	BackupMaxFiles   int64
-	FeatureLeaseTTL  time.Duration
-	GitPullTTL       time.Duration
-	GitBackoffMin    time.Duration
-	GitBackoffMax    time.Duration
-	DisabledFeatures map[string]bool
+	ListenAddr               string
+	Layout                   layout.Paths
+	BackupMaxBytes           int64
+	BackupMaxFiles           int64
+	FeatureLeaseTTL          time.Duration
+	GitPullTTL               time.Duration
+	GitBackoffMin            time.Duration
+	GitBackoffMax            time.Duration
+	DisabledFeatures         map[string]bool
+	CommunityCatalogURL      string
+	CatalogArchiveMaxBytes   int64
+	CatalogExtractedMaxBytes int64
+	CatalogMaxFiles          int64
+	CatalogHTTPTimeout       time.Duration
 }
 
 // LoadCore reads the runtime configuration of the core service. It reads only
@@ -64,15 +69,40 @@ func LoadCore(getenv func(string) string) (CoreConfig, error) {
 	if err != nil {
 		return CoreConfig{}, err
 	}
+	communityURL, err := config.ParseCatalogURL(getenv(config.EnvCommunityCatalogURL))
+	if err != nil {
+		return CoreConfig{}, fmt.Errorf("%s: %w", config.EnvCommunityCatalogURL, err)
+	}
+	catalogArchiveMax, err := config.ParsePositiveInt(config.EnvCatalogArchiveMaxBytes, getenv(config.EnvCatalogArchiveMaxBytes), config.DefaultCatalogArchiveMaxBytes)
+	if err != nil {
+		return CoreConfig{}, err
+	}
+	catalogExtractedMax, err := config.ParsePositiveInt(config.EnvCatalogExtractedMaxBytes, getenv(config.EnvCatalogExtractedMaxBytes), config.DefaultCatalogExtractedMaxBytes)
+	if err != nil {
+		return CoreConfig{}, err
+	}
+	catalogMaxFiles, err := config.ParsePositiveInt(config.EnvCatalogMaxFiles, getenv(config.EnvCatalogMaxFiles), config.DefaultCatalogMaxFiles)
+	if err != nil {
+		return CoreConfig{}, err
+	}
+	catalogTimeout, err := config.ParsePositiveDuration(config.EnvCatalogHTTPTimeout, getenv(config.EnvCatalogHTTPTimeout), config.DefaultCatalogHTTPTimeout)
+	if err != nil {
+		return CoreConfig{}, err
+	}
 	return CoreConfig{
-		ListenAddr:       config.ValueOrDefault(getenv("CORE_LISTEN_ADDR"), config.DefaultCoreAddr),
-		Layout:           layout.FromEnv(getenv),
-		BackupMaxBytes:   maxBytes,
-		BackupMaxFiles:   maxFiles,
-		FeatureLeaseTTL:  leaseTTL,
-		GitPullTTL:       gitPullTTL,
-		GitBackoffMin:    gitBackoffMin,
-		GitBackoffMax:    gitBackoffMax,
-		DisabledFeatures: disabled,
+		ListenAddr:               config.ValueOrDefault(getenv("CORE_LISTEN_ADDR"), config.DefaultCoreAddr),
+		Layout:                   layout.FromEnv(getenv),
+		BackupMaxBytes:           maxBytes,
+		BackupMaxFiles:           maxFiles,
+		FeatureLeaseTTL:          leaseTTL,
+		GitPullTTL:               gitPullTTL,
+		GitBackoffMin:            gitBackoffMin,
+		GitBackoffMax:            gitBackoffMax,
+		DisabledFeatures:         disabled,
+		CommunityCatalogURL:      communityURL,
+		CatalogArchiveMaxBytes:   catalogArchiveMax,
+		CatalogExtractedMaxBytes: catalogExtractedMax,
+		CatalogMaxFiles:          catalogMaxFiles,
+		CatalogHTTPTimeout:       catalogTimeout,
 	}, nil
 }

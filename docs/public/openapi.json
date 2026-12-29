@@ -123,6 +123,86 @@
                 }
             }
         },
+        "/admin/extensions/catalog": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists extensions available in the native or community catalog at the requested pin. Requires Authorization: Bearer \u003cADMIN_TOKEN\u003e; returns 404 when ADMIN_TOKEN is unset, gateway.extensions is inactive, or gateway.script-library is inactive.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "List catalog extensions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "catalog source (native or community)",
+                        "name": "source",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "tag or commit pin",
+                        "name": "pin",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/gateway.extensionCatalogEntry"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "405": {
+                        "description": "method not allowed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "413": {
+                        "description": "limit exceeded",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "internal error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/extensions/install": {
             "post": {
                 "security": [
@@ -130,7 +210,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Installs a local uploads-relative source directory into the target path. Requires Authorization: Bearer \u003cADMIN_TOKEN\u003e.",
+                "description": "Installs a local uploads-relative source directory or native/community catalog extension (with pin) into the target path. Requires Authorization: Bearer \u003cADMIN_TOKEN\u003e.",
                 "consumes": [
                     "application/json"
                 ],
@@ -349,7 +429,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Updates an existing extension from a local uploads-relative source while preserving owner config.",
+                "description": "Updates an existing extension from a local uploads-relative source or native/community catalog extension with a pin while preserving owner config.",
                 "consumes": [
                     "application/json"
                 ],
@@ -806,6 +886,32 @@
                     }
                 },
                 "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "gateway.extensionCatalogEntry": {
+            "type": "object",
+            "properties": {
+                "apiVersion": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "version": {
                     "type": "string"
                 }
             }
